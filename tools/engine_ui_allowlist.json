@@ -1,0 +1,163 @@
+{
+ "_note": "引擎→UI 门面能力的白名单。新增一项必须 --update，让「引擎能调哪个 UI 能力」这一步在 diff 里可见。patch 段是引擎直接改写 UI 全局实现的位置，棘轮只准降。",
+ "allow": [
+  "applyCurrentTaskHighlight",
+  "applyFontScale",
+  "applyGroupStates",
+  "applyMinimalMode",
+  "applySettingsToUI",
+  "applySkinsToDOM",
+  "bioText",
+  "centerYearHeat",
+  "checkBiographyEvents",
+  "checkImmersiveLiveEvent",
+  "cleanupEmptyDiaries",
+  "closeModal",
+  "closeNoiseModal",
+  "closeSharePoster",
+  "escapeHtml",
+  "forceSaveDiary",
+  "forceSaveTodoDetail",
+  "formatPartnerRank",
+  "fxVibrate",
+  "getFlowDuration",
+  "getGridValue",
+  "getTreeTitle",
+  "hideImmersiveTransition",
+  "hideTreePlantPreview",
+  "immersiveCheckStale",
+  "immersiveIsActive",
+  "immersiveOnTomatoSettled",
+  "immersivePickRandomScript",
+  "maybeShowCareModal",
+  "openTreeNameModal",
+  "playSound",
+  "playTreeGrowAnim",
+  "refreshTodoSelect",
+  "remindEnqueue",
+  "remindFocusRunning",
+  "remindPurge",
+  "remindSnoozeUntil",
+  "renderCountdowns",
+  "renderDifficultyPicker",
+  "renderDurationSuggestion",
+  "renderEncourage",
+  "renderFinishSubs",
+  "renderGhostBar",
+  "renderGridPicker",
+  "renderHabits",
+  "renderImmersiveProgress",
+  "renderImmersiveSettingsNote",
+  "renderImportedScriptsBox",
+  "renderLogs",
+  "renderMustDoSection",
+  "renderPlanCountdowns",
+  "renderPlanMustRows",
+  "renderRankSystem",
+  "renderRerollUI",
+  "renderStarPath",
+  "renderStats",
+  "renderTeamSystem",
+  "renderTimerBadge",
+  "renderTimerRankStrip",
+  "renderTimerSubs",
+  "renderTimerTree",
+  "renderTodos",
+  "renderTreeSection",
+  "renderTreeShop",
+  "renderWeeklyBadges",
+  "restoreLastView",
+  "rollHabitSubs",
+  "saveSettings",
+  "showBreakEndRitual",
+  "showChest",
+  "showCountdown321",
+  "showFlowtimeDone",
+  "showFocusQuote",
+  "showGift",
+  "showImmersiveCard",
+  "showImmersiveTransition",
+  "showLevelUpToast",
+  "showModal",
+  "showPomodoroCelebration",
+  "showRankFeedback",
+  "showRankUpCelebration",
+  "showRestFact",
+  "showSettleSummary",
+  "showSubRankUp",
+  "showToast",
+  "showTreeMilestone",
+  "showTreePlantPreview",
+  "switchPlanTab",
+  "switchView",
+  "syncDifficultyWithDuration",
+  "syncFlowDurUI",
+  "syncFreeTypeUI",
+  "tbOnViewSwitch",
+  "toggleGroup",
+  "toggleHabit",
+  "toggleTodo",
+  "toggleTodoExpand",
+  "triggerGacha",
+  "updateChromeTheme",
+  "updateHonorEffects",
+  "updateImmersiveInterruptHint",
+  "updateImmersiveScene",
+  "updateMicroModeUI",
+  "updateRoundStats",
+  "updateSortBarUI",
+  "updateTeamCountdown",
+  "updateTodayStats"
+ ],
+ "patch": [
+  {
+   "file": "engine_init",
+   "name": "applySettingsToUI"
+  },
+  {
+   "file": "engine_init",
+   "name": "renderTodos"
+  },
+  {
+   "file": "enh571_自律增强",
+   "name": "playSound"
+  },
+  {
+   "file": "enh571_自律增强",
+   "name": "renderStats"
+  },
+  {
+   "file": "enh572_性能打磨",
+   "name": "renderStats"
+  },
+  {
+   "file": "enh572_性能打磨",
+   "name": "toggleDarkMode"
+  },
+  {
+   "file": "enh572_性能打磨",
+   "name": "updateTodayStats"
+  },
+  {
+   "file": "journey_渐进解锁",
+   "name": "jumpToBlock"
+  },
+  {
+   "file": "journey_渐进解锁",
+   "name": "renderTimerBadge"
+  },
+  {
+   "file": "journey_渐进解锁",
+   "name": "renderTimerRankStrip"
+  },
+  {
+   "file": "journey_渐进解锁",
+   "name": "showGift"
+  },
+  {
+   "file": "journey_渐进解锁",
+   "name": "switchStatsSubTab"
+  }
+ ],
+ "patch_count": 12
+}

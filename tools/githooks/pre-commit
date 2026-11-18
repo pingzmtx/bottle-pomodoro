@@ -1,0 +1,163 @@
+#!/bin/sh
+# pre-commit 门禁：提交前机械验证，**不依赖任何人（人或 AI）记得跑工具**。
+# 安装：python3 tools/install_hooks.py   （见该文件说明：本挂载点无执行位，需走 core.hooksPath）
+#
+# 为什么要有这条：本项目的铁律是"只改 src，public/ 是产物"。
+# 但「记得重建产物」这件事，只要靠人/靠 AI 记性，迟早漏一次 ——
+# 漏了的后果是：仓库存着旧成品，线上跑的是旧的，而测试全绿（测的是新 src）。
+# 所以把它做成机器门禁：漏了就直接提交不上去。
+#
+# 2026-10-22 变更：发布物从单文件 index.html 改为多产物 public/。
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# --diff-filter=ACMR：只看新增/修改/重命名，**排除删除(D)**。
+# 为什么：闸门 0 查「有没有把凭据/垃圾暂存进来」，删除一个旧的 .bak 是好事，不该拦。
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+# 闸门 0（2026-11-15）：暂存区不许出现凭据 / 备份 / 日志 / 系统垃圾。
+# 上线脚本原来用 `git add -A`，语义是「把工作区里没被忽略的东西全推进**公开**仓库」；
+# 现改成显式白名单（add -u + 受管目录）。这里是第二道锁：
+# 有人 `git add -f` 绕过 .gitignore、或 .gitignore 本身被改坏时，必须红在这里，而不是红在历史上。
+# 只查 ACMR：删除一个旧的 .bak 是好事，不该拦。
+leak=$(echo "$staged" | grep -Ei '(^|/)\.publish-token$|(^|/)\.ver_seq\.json$|\.(bak|log|pyc|pyo)$|(^|/)\.DS_Store$|(^|/)__pycache__/' || true)
+if [ -n "$leak" ]; then
+  echo "[pre-commit] ❌ 暂存区里有不该进公开仓库的文件："
+  echo "$leak" | sed 's/^/             /'
+  echo "             凭据/备份/日志/系统垃圾。已拦下，什么都没写进历史。"
+  echo "             修法：git restore --staged <文件>；并确认 .gitignore 没被改坏。"
+  exit 1
+fi
+
+# 闸门 0b（2026-11-17）：tools/ 与 src/ 下不许有「未跟踪的源文件」。
+# 为什么：c0f4829 新增 tools/where.py，但提交用的是 `git add -u`（含 `git add -u src/scripts
+# <产物>`）—— -u 只收**已跟踪文件**的修改，新文件不在内。结果 AGENTS.md 已经写着
+# `python3 tools/where.py "热力图"`，而 HEAD 里没有这个文件；同一提交 72 个文件都进了，
+# 唯独最重要的新增交付物没进，全部门禁照绿（tools/ 不在 pubsync 作用域，verify 也没有 where 段）。
+# 这与 ebd4de2 漏 assets/engine.js 是同一机制：**pathspec 漏了某个路径**。
+# 不猜"你想不想提交它"，只要求：要么 git add，要么移到 /tmp；确实不入库的写进 .gitignore。
+# 覆盖三种「文件没进历史」的形态（初版只覆盖 ASCII 的 py/js/json，实测三种全漏）：
+#   ?? 未跟踪    —— 用 ls-files -o -z，-z 不做中文转义（porcelain 对非 ASCII 会加引号，$2 带引号就匹配不上）
+#   A  intent-to-add（git add -N）—— index 里是空 blob，status 显示 ` A` 而不是 `??`，可直接 commit 却无内容
+#   扩展名不限   —— tools/ 与 src/ 本来就只放源文件，.sh/.mjs/.html 同样是源
+untracked=$(git ls-files --others --exclude-standard -z -- src tools | tr '\0' '\n')
+ita=$(git ls-files -s -z -- src tools | tr '\0' '\n' \
+      | awk '$2=="e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"{sub(/^[^\t]*\t/,"");print}')
+untracked=$(printf '%s\n%s\n' "$untracked" "$ita" | sed '/^$/d' | sort -u)
+if [ -n "$untracked" ]; then
+  echo "[pre-commit] ❌ tools/ 或 src/ 下有未跟踪的源文件（不会进本次提交）："
+  echo "$untracked" | sed 's/^/             /'
+  echo "             修法：git add <文件>；临时草稿请移到 /tmp；"
+  echo "             确实不入库的，写进 .gitignore（之后不再显示为 ??）。"
+  exit 1
+fi
+
+# 2026-11-14 删除「闸门 0：单文件 index.html 不许入库」。
+# 原判据是"发布物是 public/，根目录 index.html 只是单文件预览"——错的是判据本身：
+# GitHub Pages legacy 只从仓库根目录或 /docs 发布，本仓库 /docs 已放工程文档，
+# 所以站点**就是**根目录那份 index.html（线上一直如此）。判据错 → 拦的是正确操作，
+# 每次发版都得绕钩子（--no-verify 连闸门 1/2 一起关掉，风险更大）。
+# 删掉闸门 0 不降低保护：产物新鲜度由闸门 1+2 的逐字节比对守住。
+
+# 闸门 1+2：产物新鲜度 —— 按 src 重新渲染到临时目录，与盘上 public/ 逐文件逐字节比对。
+# 这条连"public/ 已重建但内容还是旧的"也拦得住；文件名带内容哈希，名字不对也算不一致。
+#
+# 2026-11-15 删掉了原「闸门 1」：它判的是 `staged` 里有没有 `public/`，而 public/ 自
+# 2026-10-22 起就在 .gitignore 里 —— 那个 `if` 分支**永远不可达**，且它的提示
+# 「git add public」会直接撞 .gitignore 报错。判据与闸门 2 完全相同，没必要留两段。
+if ! python3 tools/build.py --check >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ 产物陈旧：src 与 public/ 不一致（改了源码没重建，或重建了没落地）。"
+  echo "             修法：python3 tools/build.py && python3 tools/promote.py --apply && git add -u"
+  echo "             自查：python3 tools/build.py --check"
+  exit 1
+fi
+
+# 闸门 3：发布物落地 —— public/ 与**仓库根目录**的同名产物逐字节比对。
+# 闸门 1+2 只证明「public/ 能由 src/ 精确重建」，它管不到「根目录那份线上站点更新了没」。
+# 这是两件事：build.py 只写 public/，而 Pages 发的是根目录。2026-11-14 实测两者
+# 漂了一整代（根目录 sw.js BUILD_ID=423fad73c0d3，public/ 是 2bfbe006368f），
+# 后果完全静默：CACHE 名不变 → 老用户永远命中旧缓存，P1 之后所有修复对他们没发出去；
+# PRECACHE 还指着已删除的 style.cb9ccd30ce86.css → 离线打开缺样式。
+# 判据双向：漏同步（public 有根目录没有/不同）与残骸（根目录有 public 不产）都拦。
+if ! python3 tools/check_public_sync.py >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ 根目录产物与 public/ 不一致（发布物没落地，线上会发旧的）。"
+  echo "             排查：python3 tools/check_public_sync.py"
+  echo "             修法：python3 tools/promote.py --apply && git add -u"
+  exit 1
+fi
+# 闸门 3b（2026-11-16）：暂存区 vs public/。
+# 上面那条比的是**工作区**根目录 —— 而 promote.py 写的就是工作区，所以它跑完必然相等，
+# 这条判据对「提交进历史的是新的还是旧的」完全无感。实测 a7d39db 就是这样漏的：
+# 提交时 git add 只列了 assets/app.js config.js sw.js，漏掉 assets/engine.js（差 10 字节），
+# 三处门禁全绿、git status 只多一行 M。线上因此跑着旧 engine。
+# 判据换成「将要提交的那份 = public/」，无论谁用什么 git add 路径提交都绕不过。
+if ! python3 tools/check_public_sync.py --staged >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ 暂存区里的产物不是最新的（将要提交的那份 ≠ public/）。"
+  echo "             排查：python3 tools/check_public_sync.py --staged"
+  echo "             修法：git add -u   （已跟踪产物的修改一次全进暂存区）"
+  exit 1
+fi
+
+echo "[pre-commit] 跑快档全绿链（全部静态段，只跳过 smoke）..."
+if ! python3 tools/build.py --lint >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ lint 失败，提交被拦。"
+  exit 1
+fi
+if ! node tools/tests/unit_pure.js >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ unit 失败，提交被拦。"
+  exit 1
+fi
+# 用例元数据门禁：@case 的 tier/owner 漏写或写错 → 这条用例永远选不中（假绿）。
+if ! python3 tools/check_case_meta.py >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ 冒烟用例元数据不全（tier/owner）：新用例漏写 owner = 以后永远选不中。"
+  echo "             排查：python3 tools/check_case_meta.py"
+  exit 1
+fi
+# AST 调用图自检：解析必须全过 + 所有模块都要登记层级。
+# 注意：这里**不校验**硬违例数量（架构债是既成事实，不该拦提交），
+# 只保证工具本身没被改坏、新模块忘登记层级。
+if ! node tools/callgraph_ast.js --selfcheck >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ callgraph 自检失败（解析错误 / 有模块未登记层级），提交被拦。"
+  echo "             排查：node tools/callgraph_ast.js --selfcheck"
+  exit 1
+fi
+# 顶层加载顺序：69 个脚本拼成一个 <script>，函数体调用与顺序无关，
+# 但顶层语句在加载期求值 —— 引用后面才定义的东西 = ReferenceError/TDZ。
+# 拆文件时最容易踩：把「被前面文件在顶层引用」的符号搬进新文件，产物字节不变、check 全绿。
+if ! python3 tools/check_toplevel_order.py >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ 顶层加载顺序违例（引用了排在更后面的文件里的符号）。"
+  echo "             排查：python3 tools/check_toplevel_order.py -v"
+  exit 1
+fi
+# 文档「已挂链」清单必须与 tools/verify.py 一致（名单由脚本生成，人改不了）。
+if ! python3 tools/gen_verify_chain.py --check >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ AGENTS.md 的「已挂链」列表与 verify.py 不一致。"
+  echo "             修法：python3 tools/gen_verify_chain.py --write"
+  exit 1
+fi
+# 颜色令牌棘轮：组件规则里的裸色值只准降不准升（基线 src/css_token_baseline.json）。
+# 与 verify.py 的 csstok 段同源——两边都挂，是因为钩子会被绕过/未安装，
+# 而链也会被"只提交不跑 verify"绕过；两条入口都要有。
+if ! python3 tools/check_css_tokens.py >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ 颜色令牌超基线（新增了裸色值）。"
+  echo "             排查：python3 tools/check_css_tokens.py"
+  echo "             修法：换成令牌；确属新词汇 → 先补令牌，或调基线并在改动说明写明理由。"
+  exit 1
+fi
+# 派生令牌冻死：写在 :root 的 `--x: var(--y)` 永远拿 html 那一份 y，body.dark-mode 追不上。
+# 2026-11-14 的深色标题回归（对比度 1.01:1）就是这一条，静态可判，必须机器守。
+if ! python3 tools/check_derived_tokens.py >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ 有派生令牌声明在依赖项的上一层级（深色/主题翻不动）。"
+  echo "             排查：python3 tools/check_derived_tokens.py"
+  echo "             修法：把这条派生从 :root 移到 body（与 --border / --fill-primary 同层）。"
+  exit 1
+fi
+# 弹窗结构收编：应用内弹窗必须同构（h3 标题 + .modal-buttons 容器 + .modal-btn 变体）。
+# 37 个弹窗各写各的样式时，暗色模式补丁只能一处一处数着打 —— 靠记性必然漏。
+if ! python3 tools/check_modal_unify.py >/dev/null 2>&1; then
+  echo "[pre-commit] ❌ 有弹窗偏离统一结构（标题/按钮容器/按钮类）。"
+  echo "             排查：python3 tools/check_modal_unify.py"
+  echo "             确实该例外（视觉类弹窗）→ 写进 tools/modal_unify_allow.json 并注明理由。"
+  exit 1
+fi
+echo "[pre-commit] ✅ 快档通过，允许提交。"
+exit 0

@@ -1,0 +1,35 @@
+{
+ "_note": "innerHTML 注入基线 v2：签名级（file+表达式集合）。勿手改，用 --write-baseline 重建。",
+ "files": [
+  "journey_渐进解锁",
+  "ui_addrecord"
+ ],
+ "signatures": [
+  [
+   "journey_渐进解锁",
+   "nxt.name"
+  ],
+  [
+   "ui_addrecord",
+   "bestBadge.icon",
+   "bestBadge.name"
+  ]
+ ],
+ "detail": [
+  {
+   "file": "ui_addrecord",
+   "line": 762,
+   "exprs": [
+    "bestBadge.icon",
+    "bestBadge.name"
+   ]
+  },
+  {
+   "file": "journey_渐进解锁",
+   "line": 379,
+   "exprs": [
+    "nxt.name"
+   ]
+  }
+ ]
+}

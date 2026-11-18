@@ -1,0 +1,143 @@
+{
+  "generated_from": "index.html",
+  "template": "template.html",
+  "script_dir": "scripts",
+  "marker": "<!--@@__JSS_{n}__@@-->",
+  "slots": [
+    {
+      "slot": 1,
+      "open": "<script data-page-node-id=\"RPiSmVnAWjcdXFnPsji9He\" data-pnid-children=\"HnAB3wi6KCyMsYiZkvTjWL\">",
+      "close": "</script>",
+      "files": [
+        "ui_facade.js",
+        "delegate.js",
+        "engine_prelude.js",
+        "dom_util.js",
+        "storage.js",
+        "goal_progress.js",
+        "engine_data.js",
+        "achievements.js",
+        "sync.js",
+        "engine_timer.js",
+        "engine_features.js",
+        "engine_record_link.js",
+        "engine_plan_analysis.js",
+        "engine_tree_rank.js",
+        "engine_rank_schedule.js",
+        "engine_day_rollover.js",
+        "engine_task_exchange.js",
+        "engine_tree_shop.js",
+        "engine_stats.js",
+        "engine_util.js",
+        "engine_team.js",
+        "engine_rank_bot.js",
+        "engine_ui.js",
+        "ui_view.js",
+        "ui_timerpanel.js",
+        "ui_diary.js",
+        "ui_addrecord.js",
+        "ui_remind.js",
+        "ui_audio.js",
+        "ui_todo.js",
+        "ui_log.js",
+        "ui_lifegoal.js",
+        "ui_lifecycle.js",
+        "ui_lifereview.js",
+        "ui_lifewish.js",
+        "ui_fx.js",
+        "ui_habit.js",
+        "ui_stats.js",
+        "ui_stats_month.js",
+        "ui_biography.js",
+        "ui_biocal_map.js",
+        "ui_summary.js",
+        "ui_misc.js",
+        "ui_skin.js",
+        "ui_memo.js",
+        "ui_timeblock.js",
+        "ui_tbcreate.js",
+        "ui_tree.js",
+        "ui_forest.js",
+        "ui_rank.js",
+        "ui_poster.js",
+        "ui_immersive_poster.js",
+        "ui_team.js",
+        "ui_ux.js",
+        "engine_immersive.js",
+        "ui_script_import.js",
+        "engine_init.js"
+      ],
+      "parts": 32
+    },
+    {
+      "slot": 2,
+      "file": "enh571_自律增强.js",
+      "open": "<script>",
+      "close": "</script>",
+      "len": 36945,
+      "sha256": "06475af0fd79a690bb409c9cac95c3376947eed3f0f9f794f0b3e20ac2c3336f"
+    },
+    {
+      "slot": 3,
+      "file": "enh572_性能打磨.js",
+      "open": "<script>",
+      "close": "</script>",
+      "len": 21749,
+      "sha256": "814f7a8c624d1a6980b16eee2306dafb4e678b0e480be919e5d05bd3ea9ee40a"
+    },
+    {
+      "slot": 4,
+      "file": "enh573_统计缓存.js",
+      "open": "<script>",
+      "close": "</script>",
+      "len": 4342,
+      "sha256": "7c8e32e3e6d309746d841a3980daaa454f1e98ed0eed68f5199730e3652e57c0"
+    },
+    {
+      "slot": 5,
+      "file": "journey_渐进解锁.js",
+      "open": "<script>",
+      "close": "</script>",
+      "len": 58636,
+      "sha256": "aaf7f011ab3cf6627d360d9ddebe853cc34d73e9fea1659ae8177ac9ccef7ead"
+    },
+    {
+      "slot": 6,
+      "file": "errRep_错误监控.js",
+      "open": "<script>",
+      "close": "</script>",
+      "len": 7886,
+      "sha256": "a20d028ccfdcbf859615794c172f9a0dd32a64a92ae14ebf82c399b9be03413c"
+    },
+    {
+      "slot": 7,
+      "file": "uiFold_折叠记忆.js",
+      "open": "<script>",
+      "close": "</script>",
+      "len": 5709,
+      "sha256": "060a442be1364e7cce03d2e817dec602eea3ec2552252677743f0e5a3072ccba"
+    },
+    {
+      "slot": 8,
+      "open": "<script>",
+      "close": "</script>",
+      "files": [
+        "component_registry.js",
+        "a11y_无障碍.js",
+        "默认态收敛.js",
+        "hash路由.js",
+        "确认弹窗.js",
+        "store通知.js",
+        "theme_主题引擎.js"
+      ]
+    },
+    {
+      "slot": 9,
+      "file": "pure_core.js",
+      "open": "<script>",
+      "close": "</script>",
+      "len": 1927,
+      "sha256": "227fb228a9f650167ed13cb01a48b89c111cb85a0d344fa0120bb68baaa79360"
+    }
+  ]
+}
