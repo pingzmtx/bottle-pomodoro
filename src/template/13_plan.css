@@ -875,6 +875,10 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
 /* 「放下了」和转期并排，但必须更弱：它是了结，不是推荐动作。
    同一个贴片形状，靠颜色降级表达从属关系（同一行里两种强调会互相抵消）。 */
 .lg-drop { color: var(--text-light); margin-left: var(--sp-6); }
+/* 「再来一次」（0.6.29）：已达成卡片上的后续动作。
+   它是推荐动作（区别于 .lg-drop 的了结），所以用主色 + 淡主色底，
+   比转期的纯灰底更"可点"，但仍然小于「✓ 这个目标做成了」那种实心按钮。 */
+.lg-repeat { color: var(--primary); background: rgba(var(--primary-rgb), .1); }
 
 /* 空态里的一句出口：「看全部目标」。用文字按钮而不是实心按钮 ——
    这是修正一次误触筛选的退路，不是页面主操作。 */
@@ -1683,7 +1687,9 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 .rv-sum-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8); color: var(--text); font-size: var(--fs-caption); }
 .rv-sum-p { color: var(--text-light); font-variant-numeric: tabular-nums; }
 .rv-sum-k { margin-top: var(--sp-6); color: var(--text-light); font-size: var(--fs-caption); }
-.rv-sum-v { margin-top: var(--sp-2); color: var(--text); font-size: var(--fs-caption); line-height: 1.65; white-space: pre-wrap; }
+/* 回显的也是「你亲手写的那几句」，和输入框同档 ——
+   写的时候 16px、点开查看变成 14px，同一段字缩一档，会让人以为没存全。 */
+.rv-sum-v { margin-top: var(--sp-2); color: var(--text); font-size: var(--fs-note); line-height: 1.65; white-space: pre-wrap; }
 .rv-dim { color: var(--text-light); }
 .rv-actions { margin-top: var(--sp-16); display: flex; justify-content: flex-end; }
 
@@ -2241,7 +2247,10 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
   font-size: var(--fs-caption); color: var(--text-light);
   font-variant-numeric: tabular-nums;
 }
-.rv-mv { padding: var(--sp-6) var(--sp-8); font-size: var(--fs-caption); }
+/* 月度高光也是「要打字的地方」，跟着正文走（用户：「输入文字的那部分显示太小」）。
+   16px 还有个额外好处：WebView 对 <16px 的输入框聚焦时会自动放大页面，
+   刚好卡在阈值下面，一戳整页就跳一下。 */
+.rv-mv { padding: var(--sp-6) var(--sp-8); font-size: var(--fs-note); }
 
 /* ---- 月复盘 · KISS 四栏 ----
    四个动词各占一栏，两列排：一屏能同时看见「保留」和「停止」，
@@ -2262,7 +2271,7 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
   background: var(--surface-2);
   border-left: 2px solid var(--text-light);
   border-radius: var(--radius-xs);
-  padding: var(--sp-8) var(--sp-10);
+  padding: var(--sp-10) var(--sp-12);
 }
 .rv-kiss-b--keep { border-left-color: var(--primary); }
 .rv-kiss-b--improve { border-left-color: var(--text-light); }
@@ -2271,20 +2280,23 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 /* 竖排后标题不再需要两行 —— 一行「动词 + 说明」放得下，省 16px 高度 */
 .rv-kiss-h { display: flex; align-items: baseline; gap: var(--sp-6); margin-bottom: var(--sp-2); }
 .rv-kiss-h b { font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
-.rv-kiss-h span { font-size: var(--fs-micro); color: var(--text-light); line-height: 1.35; }
+.rv-kiss-h span { font-size: var(--fs-caption); color: var(--text-light); line-height: 1.35; }
 .rv-kiss-t {
   width: 100%; box-sizing: border-box; resize: none;
   /* 2 列 + 430 宽 → 每格约 170px，14px 字号一行只放 11 个字。
      原来固定 min-height:56px 又不许拉高，写第三行就在框里上下蹭
      （用户：「它就只能输入几个字，多出来那个字要往下滑」）。
-     现在高度由 01eG 的 rvBindGrow 按 scrollHeight 跟着内容长；min-height 只兜底。 */
-  min-height: 56px; max-height: none;
+     现在高度由 01eG 的 rvBindGrow 按 scrollHeight 跟着内容长；min-height 只兜底。
+     ★ 字号从 caption(14) 提到 note(16)：这是整页唯一要长时间打字的地方，
+       比另外几个单行输入框还小一档，写起来像在填表格。
+       16 也刚好是 WebView 聚焦放大阈值，卡下面会让整页往上一跳。 */
+  min-height: 62px; max-height: none;
   background: transparent; border: none; padding: 0;
-  font-family: inherit; font-size: var(--fs-caption); line-height: 1.5; color: var(--text);
+  font-family: inherit; font-size: var(--fs-note); line-height: 1.55; color: var(--text);
   overflow: hidden;
 }
 .rv-kiss-t:focus { outline: none; }
-.rv-kiss-v { font-size: var(--fs-caption); line-height: 1.55; white-space: pre-wrap; }
+.rv-kiss-v { font-size: var(--fs-note); line-height: 1.55; white-space: pre-wrap; }
 .rv-kiss--view { margin-top: var(--sp-10); }
 .rv-mrow--prio .rv-mk { color: var(--text-light); }
 

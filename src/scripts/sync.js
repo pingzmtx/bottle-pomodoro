@@ -19,8 +19,26 @@
  *   ① 队列永不含重复 uid（同一记录只保留最后一次变更）
  *   ② push 失败时队列**不清空**（宁可重推，不能丢）
  *   ③ 只有 ack 里明确确认的 uid 才出队（不做「全清」，防止服务端半成功时丢变更）
- * 函数索引（TOC）：_outboxCap/_kindOfUid/enqueueChange/outboxAck/setSyncAdapter/_syncCursor/_setSyncCursor/_parentTodoOfChild/syncPayload/applyRemoteBatch/syncNow
+ * 函数索引（TOC）：_unionArr/_outboxCap/_kindOfUid/enqueueChange/outboxAck/setSyncAdapter/_syncCursor/_setSyncCursor/_parentTodoOfChild/syncPayload/applyRemoteBatch/syncNow
  * ============================================================ */
+/* 数组型对象块的并集：按内容指纹去重，**再按指纹排序**。
+   为什么必须排序：并集是「本地在前、远端追加」，A 得到 [a,b,c]、B 得到 [b,c,a] ——
+   _canon 对数组是有序比较，两端内容相同却被判成「没对上」，就会永远卡在这条差异上。
+   排序后同样的集合必然得到同样的数组，一步收敛。
+   只用于「累积型」集合（成就 / 标签 / 待领奖励）：丢一条就再也拿不回来。
+   顺序型数组（lifeGoalOrder）不用它：并集会把用户删掉的目标复活。 */
+function _unionArr(local, remote) {
+  const bag = new Map();
+  const add = function (it) {
+    let k;
+    try { k = (typeof _canon === 'function') ? _canon(it) : JSON.stringify(it); } catch (e) { k = String(it); }
+    if (!bag.has(k)) bag.set(k, it);
+  };
+  (Array.isArray(local) ? local : []).forEach(add);
+  (Array.isArray(remote) ? remote : []).forEach(add);
+  return Array.from(bag.keys()).sort().map(function (k) { return bag.get(k); });
+}
+
 const OUTBOX_MAX = 2000;              /* 启用同步时的队列上限（编辑风暴也够撑） */
 const OUTBOX_MAX_IDLE = 200;          /* 未启用同步时只留最近 200 条：
                                          它此时只是"最近改过什么"的日志，留 2000 条等于
@@ -277,6 +295,105 @@ function applyRemoteBatch(batch, opts) {
     appData.diaries = dy.map;
     appData.mustDos = md.map;
 
+    /* ③ 对象块（0.6.17）：settings / tree / 成就 / 排行 … 整块 LWW。
+       为什么必须有：主题（settings.theme）和成长树（tree）过去完全不在同步范围里，
+       用户在 A 换成「玫瑰松」，B 同步十次还是「番茄」—— 这不是「没对上」，
+       是压根没传。判据用 metaAt 旁表（落盘前由 __touchObjStamps 打戳）。
+       ★ 应用后必须调 __set__objSynced：把内容指纹对齐、戳落成远端值；
+         否则下一次落盘会把刚合并的内容当成本地新改动，再推回去，两端无限乒乓。 */
+    let objApplied = 0, objSkipped = 0;
+    const objs = (batch.objects && typeof batch.objects === 'object') ? batch.objects : null;
+    if (objs) {
+      const objKeys = (typeof P2P_OBJECT_KEYS !== 'undefined' && P2P_OBJECT_KEYS) ? P2P_OBJECT_KEYS : [];
+      const skew = Number(o.skewMs) || 0;
+      for (let oi = 0; oi < objKeys.length; oi++) {
+        const key = objKeys[oi];
+        if (!Object.prototype.hasOwnProperty.call(objs, key)) continue;
+        const item = objs[key];
+        const rv = item && item.v;
+        /* ★ 0.6.19：非对象也要收。
+           以前只有一句 `typeof rv !== 'object'` 就跳过 —— 于是：
+             · bioBackfillDone（布尔）永远不会落地 → 真机上同步完永远挂着
+               「没对上的：人物志回填」；
+             · lifeGoalOrder / unlockedAchievements / usedTags / biographies /
+               pendingAchRewards（数组）虽然 typeof 是 object，但会掉进下面的
+               Object.assign 浅合并 → 数组被摊成 {"0":..,"1":..} 的怪对象，
+               比不同步更糟（`.includes()` / `.length` 全废）。
+           现在按类型分三路：数组整体替换（累积型并集）、对象浅合并、原值直接赋值。 */
+        if (rv === undefined || rv === null) { objSkipped++; continue; }
+        const rts = (Number(item.ts) || 0) + skew;      /* 远端戳 → 本机时钟域 */
+        const lts = (typeof __objTs === 'function') ? __objTs(key) : 0;
+        const local = appData[key];
+
+        /* 「做过就是做过」的标记：true 不能被 false 盖回去。
+           bioBackfillDone = 历史人物志补记跑过没有（只跑一次；被 false 覆盖后
+           下次启动会重跑一遍，凭空多出重复的人物志条目）。
+           这类标记不参与 LWW，也不受「发起方优先」影响，直接 OR。 */
+        if (key === 'bioBackfillDone') {
+          const nv = (local === true) || (rv === true);
+          if (nv === (local === true)) { objSkipped++; continue; }
+          appData[key] = nv;
+          if (typeof __set__objSynced === 'function') __set__objSynced(key, 1);
+          objApplied++;
+          continue;
+        }
+
+        /* 内容已经一样：不写盘、不计应用数。放在最前面，是为了让「平局也应用」
+           的规则不会变成每轮都改一遍同样的值（写盘 + 触发保存风暴）。 */
+        let sameContent = false;
+        try {
+          sameContent = (typeof _canon === 'function') && _canon(local === undefined ? null : local) === _canon(rv);
+        } catch (eSame) { sameContent = false; }
+        if (sameContent) { objSkipped++; continue; }
+
+        /* 老数据没有 metaAt（0/0）：谁新谁旧无从而知。规则取「发起方赢」——
+           发起方是用户刚点同步的那台，通常就是他刚改过设置的那台；
+           `dir==='pull'` 是发起方在拉别人的数据 → 不覆盖本地；
+           `dir==='push'` 是应答方收到发起方的推送 → 应用。
+           没有这条，两台都是 0 戳时会互相覆盖，谁最后到达谁赢 —— 用户看到的
+           就是「有时候主题对了，有时候又变回番茄」。 */
+        if (!rts && !lts && String(o.dir || '') === 'pull') { objSkipped++; continue; }
+        /* 0.6.19：`<=` 改成 `<`。两端戳**完全相等**（同一次操作 / 时钟精度到秒）时，
+           以前两边都判「远端不更新」→ 谁都不动手，内容永远差一条，
+           界面就一直挂着「没对上的：××」。平局也应用，配合上面的 sameContent，
+           第二趟就必然收敛（不会来回写）。 */
+        if (rts > 0 && rts < lts) { objSkipped++; continue; }
+
+        let merged;
+        if (Array.isArray(rv)) {
+          /* 累积型集合（成就 / 标签 / 待领奖励）取并集：丢一条就再也拿不回来；
+             顺序型（lifeGoalOrder）整体替换：并集会把用户删掉的目标复活。 */
+          if (key === 'unlockedAchievements' || key === 'usedTags' || key === 'pendingAchRewards') {
+            merged = _unionArr(local, rv);
+          } else {
+            merged = rv.slice();
+          }
+        } else if (typeof rv === 'object') {
+          /* 顶层浅合并：远端是「那个时刻的完整状态」，但旧版本可能缺新字段 → 保留本地独有的键 */
+          merged = Object.assign({}, (local && typeof local === 'object' && !Array.isArray(local)) ? local : {}, rv);
+          /* tree 的壁纸/树背景 base64 在发送侧被剥空 → 保留本机原图，别被空串覆盖 */
+          if (key === 'tree') {
+            ['customWallpaper', 'customTreeBg'].forEach(function (f) {
+              const r = merged[f];
+              const l = appData.tree && appData.tree[f];
+              if (r && r._stripped) {
+                merged[f] = Object.assign({}, r, { data: (l && l.data) || '' });
+                delete merged[f]._stripped;
+              }
+            });
+          }
+        } else {
+          merged = rv;          /* 布尔 / 数字 / 字符串 */
+        }
+        appData[key] = merged;
+        /* 戳落成 1（而不是 Date.now()）表示「这份内容来自同步、不是本地新改动」：
+           用 now 会让应答方摇身变成权威，下一轮把同样的内容再推回去 —— 内容不变，
+           但每轮都要写一遍盘。1 只是「比 0 新一点」，足以阻止重复覆盖。 */
+        if (typeof __set__objSynced === 'function') __set__objSynced(key, rts > 0 ? rts : 1);
+        objApplied++;
+      }
+    }
+
     /* 打卡 / 跳过：key 在负载里是习惯 uid，本机是 h.id —— 换 key 的活儿由
        sync_p2p 的 _p2pApplyHabitMap 统一负责（它还要处理「习惯还没到」的缓冲）。
        网页侧没有它时（例如只有 sync.js 的单测）退回并集，不静默丢数据。 */
@@ -297,7 +414,7 @@ function applyRemoteBatch(batch, opts) {
       + h.added + h.updated + m.added + m.updated + c.added + c.updated
       + lg.added + lg.updated + rv.added + rv.updated + wf.added + wf.updated
       + ar.added + ar.updated + hc.added + hc.updated + sr.added + sr.updated + wi.added + wi.updated
-      + dy.changed + md.changed + hl + hs;
+      + dy.changed + md.changed + hl + hs + objApplied;
     if (changed || (batch.tombstones && batch.tombstones.length)) {
       if (!o.deferSave) saveData();
       if (!o.deferRender) {
@@ -318,8 +435,11 @@ function applyRemoteBatch(batch, opts) {
       selfRewards: sr.added + sr.updated, wishes: wi.added + wi.updated,
       diaries: dy.changed, mustDos: md.changed, habitMaps: hl + hs,
       tombs: tombs.length,
+      /* objects：整块对象（settings/tree/…）本次真正落地的个数。原生按「非 skipped/tombs
+         的键」求和 → 界面会显示「收下 1 条」，比 0 更诚实。 */
+      objects: objApplied,
       skipped: r.skipped + t.skipped + h.skipped + m.skipped + c.skipped + lg.skipped + rv.skipped
-        + wf.skipped + ar.skipped + hc.skipped + sr.skipped + wi.skipped
+        + wf.skipped + ar.skipped + hc.skipped + sr.skipped + wi.skipped + objSkipped
     };
   } finally {
     /* _saveCtx 只在这一小段里是 'sync'：绝不外溢到 UI 路径（否则一次误清空能拿到例外） */

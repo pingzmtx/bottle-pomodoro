@@ -5,7 +5,7 @@
 /* ==================== 模块: 05-init.js | 职责: 启动层——初始化入口与全局事件绑定 | 分组: init ==================== */
 
 /* 跨天补强：App 常驻后台跨过零点后回到前台，作废统计缓存并重渲今日相关界面，
- * 函数索引（TOC）：mustDoCarryoverFromPrev/onDayRolled/_guideVisibleView/syncGuideVisibility/checkFirstRunGuide/renderGuideStep/nextGuide/skipGuide/replayGuide/ensureBootSplash/hideBootSplash/_idleLater（+60 更多）
+ * 函数索引（TOC）：mustDoCarryoverFromPrev/onDayRolled/_guideVisibleView/syncGuideVisibility/checkFirstRunGuide/renderGuideStep/nextGuide/skipGuide/replayGuide/ensureBootSplash/hideBootSplash/_idleLater（+62 更多）
    否则「今日番茄/今日专注/连续天数」会一直停留在切走那一天的数字 */
 let _lastActiveDay = getTodayStr();
 /* 跨天必做沿用。把"昨日必做列表"（若非空）浅复制为"今日必做"（仅当今日为空）；
@@ -576,6 +576,10 @@ async function init() {
 document.addEventListener('visibilitychange', function () {
   const bgPause = !window.__bottleNative && appData.settings && appData.settings.bgPause; /* 0.2.6 M2：原生有 FGS+精确闹钟兜底，后台暂停=白送时间 */
   if (document.hidden) {
+    /* ★ 0.6.23：切走时把催帧贴片收干净。页面转后台后 rAF 不再回调，
+       不在这里同步收掉就会留下一个全屏图层（虽然透明，但一直占着合成资源），
+       旧版本的 will-change:transform 残留也在这里一并剥掉。 */
+    _paintNudgeCleanup();
     if (bgPause && timerState.running && timerState.mode === 'focus') {
       timerState._bgPausedAt = Date.now();
       stopTimerLoop();
@@ -586,6 +590,13 @@ document.addEventListener('visibilitychange', function () {
     flushPendingEdits();
     saveDataNow();
   } else {
+    /* ★ 0.6.21：回前台先给合成器一个"脏区"。
+       Android WebView 长时间不可见会把渲染 surface 收回，回来时若没有任何脏区，
+       整屏就停在空白（只剩 WebView 的原生背景色和原生悬浮窗），直到用户点一下屏幕
+       产生输入事件才被迫重新合成。宿主 onResume 已经会催帧（MainActivity.wakeWebView），
+       这里补第二层：宿主是浏览器 / PWA、或厂商 ROM 把原生那一脚吞掉时，页面自己也能
+       把自己画出来。放最前面 —— 计时校准再慢，也不该让用户先看到一片空白。 */
+    _paintNudge();
     if (bgPause && timerState._bgPausedAt && timerState.mode === 'focus') {
       const gap = Math.floor((Date.now() - timerState._bgPausedAt) / 1000);
       if (timerState.endAt) timerState.endAt += gap * 1000;
@@ -612,6 +623,51 @@ document.addEventListener('visibilitychange', function () {
     }
   }
 });
+/* ★ 强制页面重绘一帧。
+   ★★ 0.6.23 重写：**绝不能**改任何现存元素的定位上下文。
+   0.6.21/0.6.22 的做法是给 <html> 设 `will-change: transform`，两帧后还原。
+   视觉上确实"无变化"，但它有一个致命副作用：`will-change: transform` 会让元素成为
+   `position: fixed` 后代的**包含块**（CSS 规范：会创建包含块的属性里包含它）。
+   `<html>` 的盒子高度等于文档内容高度，于是 `.bottom-nav` 的 `bottom: 0` 落到了
+   **文档最底部**而不是视口底部 —— 真机表现就是"导航栏跑到屏幕外面，必须往下滑才看得见"。
+   而且一旦 nudge 之后页面立刻转后台，rAF 不再回调，这个 will-change 就永远留在 <html> 上，
+   故障是**持久**的。
+
+   现在的做法：插入一个**自己的**全屏透明贴片（fixed + will-change: opacity），
+   它只是 body 的孩子，不是 .bottom-nav 的祖先，因此不改变任何现有元素的包含块；
+   图层结构变化本身就能强制合成器提交一帧。贴片 pointer-events:none、背景全透明，
+   肉眼不可能看到，两帧后移除，并另设 500ms 兜底（后台 rAF 不回调时也不留垃圾节点）。 */
+function _paintNudgeCleanup() {
+  try {
+    const d = document.documentElement;
+    /* 自愈：剥掉 ≤0.6.22 可能残留在 <html> 上的 will-change（本工程从不给 html 设它） */
+    if (d && d.style && d.style.willChange === 'transform') d.style.willChange = '';
+    const list = document.querySelectorAll('[data-paint-nudge]');
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      if (n.parentNode) n.parentNode.removeChild(n);
+    }
+  } catch (e) { if (window.__silent) window.__silent(e, '01g:paintNudgeCleanup'); }
+}
+function _paintNudge() {
+  try {
+    const body = document.body;
+    if (!body) return;
+    _paintNudgeCleanup();                 /* 先收掉上一次没来得及删的（含旧版本残留） */
+    const el = document.createElement('div');
+    el.setAttribute('data-paint-nudge', '1');
+    el.style.cssText =
+      'position:fixed;left:0;top:0;right:0;bottom:0;background:transparent;' +
+      'pointer-events:none;z-index:2147483647;opacity:0;will-change:opacity;';
+    body.appendChild(el);
+    void el.offsetHeight;                 /* 让初始样式落定，下一次改 opacity 才会被算成新的一帧 */
+    el.style.opacity = '0.01';
+    const raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+    raf(function () { raf(_paintNudgeCleanup); });
+    setTimeout(_paintNudgeCleanup, 500);
+  } catch (e) { if (window.__silent) window.__silent(e, '01g:paintNudge'); }
+}
+
 /* ★ 把两个 5 秒防抖窗口里还没收进 appData 的编辑立刻写回（日记 / 待办详情）。
    原来只有 beforeunload 会冲洗，而 Android WebView 切到后台并不保证触发 beforeunload：
    visibilitychange / freeze / pagehide 只调了 saveDataNow() —— 存下去的是**还没读到新文字的旧值**，
@@ -2209,6 +2265,7 @@ function applyProgressStyle(v) {
      · 用 load + 5s，而不是 DOMContentLoaded：给首屏本身的图片/脚本留出带宽，
        而且 5 秒后用户多半已经在读页面，不至于盯着「页面在转」；
      · 只在真的没加载时才发请求，下过之后 SW 缓存会直接命中，后续 0 开销。 */
+
 (function () {
   if (!window.FontFace || !document.fonts) return;
   var FONT = 'WenKaiExtra';

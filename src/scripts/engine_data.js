@@ -18,7 +18,7 @@
  *   - 数据健康：数值防御 sanitizeNumericSettings、sanitizeTreeData、runDataHealthCheck
  *   - 沉浸式专注：immersiveFocus 冒险存档字段与老数据兼容（剧本库/随机剧本已迁移至 06-immersive.js）
  *   - 白帽优化：极简模式/难度档位（档位=时长：简单10/中等25/沉浸式50/大师90分钟）/休息仪式/人机排行榜 的数据字段、词库池与 BOT 玩家配置
- * 函数索引（TOC）：__set__saveCtx/_dataScale/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry/idbWrite/ensureTreeExtras（+61 更多）
+ * 函数索引（TOC）：__set__saveCtx/_dataScale/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry/idbWrite/ensureTreeExtras（+69 更多）
  * ============================================================ */
 
 const STORAGE_KEY = 'tomato_focus_v3';
@@ -342,6 +342,9 @@ function createDefaultAppData() {
        （几处 `dataVersion` 读取都只是为了兼容「只有 dataVersion 的老备份」），
        留着只会让每个新导出的备份都带上一个没人用的版本号 → 已删。 */
     settings: {},
+    /* 输入过的标签（补全用）。老版本只在 loadData 里兜底补一个 []，
+       没有默认值 → 导出里有、新建账号里没有；现在收进默认结构，也让对象块同步能覆盖它。 */
+    usedTags: [],
     todos: [],
     mustDos: {},
     mustDoUI: { collapse: {}, open: {} },
@@ -387,6 +390,11 @@ function createDefaultAppData() {
          而这条路径只在「用户点了同步」时走到 —— 最晚发现、最难查。 */
     syncPeers: {},
     mustDosAt: {},
+    /* 对象块同步的时间戳旁表：{ 集合名: ms }。
+       主题设置、成长树这类「整块对象」没有逐记录 updatedAt，又必须跨端一致 ——
+       于是由 _saveDataImmediate 在落盘前比较内容指纹，真变了才打一次戳，
+       同步侧按这个戳做整块 LWW。★ 本身不参与同步（每端各记各的）。 */
+    metaAt: {},
     diaries: {},
     /* ===== 设备级 UI 状态收编单状态树 =====
      * 目标：消灭「同一状态存两份」与散键各自落盘，统一随主键持久化（saveData 单通道）。
@@ -1122,6 +1130,8 @@ async function loadData() {
      就说明另一个窗口在我们之后写过盘，本窗口的内存已经过期（守卫 3）。 */
   if (bestT > 0) _lastWriteT = bestT;
   _lastNonEmptyScale = _dataScale(appData);
+  /* 对象块同步：把「载入后的内容」定为基线（此前所有默认值/迁移都不算用户改动） */
+  try { __objSigSnapshot(); } catch (_os) { if (window.__silent) window.__silent(_os, '01b:objSig'); }
   if (!_dataLoaded) {
     try {
       if (window.__errRep) window.__errRep.warn('load', '存储中有数据但读取失败，已暂停写盘以保护原数据');
@@ -1562,6 +1572,69 @@ function migrateDataContract() {
   return n;
 }
 
+/* ===== 对象块同步（settings / tree / …）=====
+ * 为什么需要这一层：同步协议原本只覆盖 16 个「记录集合」（records / todos / …），
+ * 而 appData 里还有一批**整块对象**（主题配色在 settings.theme、成长树在 tree、
+ * 排行在 rankSystem …）。它们不在任何集合里 → 一台换了「玫瑰松」主题，另一台
+ * 同步完还是「番茄」；树养到 7 级，另一台还是 1 级。用户的原话是
+ * 「你根本就没有同步全部的数据 … 你看导入导出，那不都是全部数据吗」。
+ *
+ * 设计：
+ *   · P2P_OBJECT_KEYS = 需要跨端一致的对象清单（**唯一真相**，sync_p2p.js 直接引用）；
+ *   · 每端在**真正落盘前**比较内容指纹（_canon，键序稳定），变了才写 metaAt[k]=now；
+ *   · 同步按 metaAt 做整块 LWW，远端更新则整块覆盖（顶层浅合并保留本地独有键）；
+ *   · 应用远端后调 __set__objSynced(k, 换算到本机域的远端戳)：把内容指纹对齐、
+ *     时间戳落成远端值 —— 否则下一次落盘会把它当成本地新改动，再推回去，两端无限来回。
+ * 排除在外的（P2P_LOCAL_ONLY，见 sync_p2p.js）：纯设备级 UI 状态 / 同步自身状态 /
+ * 墓碑（单独通道）/ mustDosAt（随 mustDos 走）/ outbox（本地队列）。 */
+var P2P_OBJECT_KEYS = [
+  'settings',          /* 主题、深色、时长、音效、通知 …… 用户最直观能看出「没同步」的一类 */
+  'tree',              /* 成长树：物种、等级、金币、装饰、图鉴 —— 换机继续养 */
+  'round', 'groupStates',
+  'sortPrefs', 'weeklyBadges', 'rankSystem',
+  'unlockedAchievements', 'pendingAchRewards', 'signIn', 'freeFocus',
+  'teamSystem', 'immersiveFocus', 'botLeaderboard',
+  'lifeGoalOrder', 'lifeYearNotes', 'lifeYearTheme',
+  'mustDoRewarded', 'todoDoneLog', 'todoSchedLog',
+  'biographies', 'bioTriggered', 'bioBackfillDone',
+  'reviewStages', 'usedTags'
+];
+var _objSig = Object.create(null);
+var _objSigReady = false;
+function _objSigOf(k) {
+  try { return _canon(appData[k] === undefined ? null : appData[k]); } catch (e) { return ''; }
+}
+/* 载入完成后调用一次：把当前内容记为基线，避免「刚启动就被当成改过」→ 把旧值推给对端 */
+function __objSigSnapshot() {
+  for (var i = 0; i < P2P_OBJECT_KEYS.length; i++) _objSig[P2P_OBJECT_KEYS[i]] = _objSigOf(P2P_OBJECT_KEYS[i]);
+  _objSigReady = true;
+}
+/* 每次真正落盘前调用：内容真变了才打戳（打戳本身也随这次落盘写下去） */
+function __touchObjStamps() {
+  if (!_objSigReady) return;
+  if (!appData.metaAt || typeof appData.metaAt !== 'object' || Array.isArray(appData.metaAt)) appData.metaAt = {};
+  var now = Date.now();
+  for (var i = 0; i < P2P_OBJECT_KEYS.length; i++) {
+    var k = P2P_OBJECT_KEYS[i];
+    var sig = _objSigOf(k);
+    if (_objSig[k] !== sig) {
+      _objSig[k] = sig;
+      appData.metaAt[k] = now;
+    }
+  }
+}
+function __objTs(k) { return Number((appData.metaAt || {})[k]) || 0; }
+/* 同步应用远端对象后调用：基线对齐 + 戳落成远端值（已是本机时钟域），不再触发打戳 */
+function __set__objSynced(k, ts) {
+  if (P2P_OBJECT_KEYS.indexOf(String(k)) < 0) return;
+  _objSig[k] = _objSigOf(k);
+  var t = Number(ts) || 0;
+  if (t > 0) {
+    if (!appData.metaAt || typeof appData.metaAt !== 'object' || Array.isArray(appData.metaAt)) appData.metaAt = {};
+    appData.metaAt[k] = t;
+  }
+}
+
 function saveData() {
   if (_dataClearing) return;
   if (_saveTimer) return;
@@ -1665,6 +1738,9 @@ function _saveDataImmediate() {
   /* 守卫 1（根因修复）：数据还没从存储读回来，绝不写盘 —— 否则写的是空壳。
      这条同时保护防抖路径与 saveDataNow()，且不受调用来源影响。 */
   if (!_dataLoaded) return 'not-ready';
+  /* 对象块（settings / tree / …）的内容指纹比对：真变了才打戳。
+     必须在 JSON.stringify(appData) 之前 —— 戳要跟着这一次落盘一起写下去。 */
+  try { __touchObjStamps(); } catch (e) { if (window.__silent) window.__silent(e, '01b:objStamp'); }
   try {
     appData.__fingerprint = 'bottle-pomodoro-fingerprint-2026';
   } catch (e) { if (window.__silent) window.__silent(e, '01b:_saveDataImmediate'); }
@@ -2415,6 +2491,7 @@ function confirmClearAllData() {
     if (_okClear) _wipeAllDataConfirmed();
   });
 }
+
 /* 真正执行清空（前置条件：用户已确认 + 已自动备份） */
 function _wipeAllDataConfirmed() {
   UIFX.closeModal('clearConfirmModal');

@@ -18,7 +18,7 @@
  *   - 番茄掉落动效与通知：showTomatoDropAnimation / notify / WakeLock 保持亮屏（playSound 定义在 04-ui.js，本模块只负责调用）
  *   - 沉浸式专注：开始专注抽角色卡入口（startPomodoro 拆分）、短休触发章节过渡页、冒险期抑制长休
  *   - 白帽游戏化：心流推荐时长应用 / 疲劳检测提示 / 可变休息时长 / 休息冷知识 / 结束仪式鼓励语
- * 函数索引（TOC）：__replaceApplyTimerModeUI/toggleTimer/strategyOfFreeType/timerStrategy/isFreeMode/toggleFreeMode/switchTimerMode/applyTimerModeUI/resolveFreeLink/refillTimerInputs/toggleFreeTimer/finishFreeTimer（+86 更多）
+ * 函数索引（TOC）：__replaceApplyTimerModeUI/toggleTimer/strategyOfFreeType/timerStrategy/isFreeMode/toggleFreeMode/switchTimerMode/applyTimerModeUI/resolveFreeLink/refillTimerInputs/toggleFreeTimer/finishFreeTimer（+88 更多）
  * ============================================================ */
 
 /* 跨模块函数替换的唯一入口（01g 用它包一层同步 UI） */
@@ -368,7 +368,7 @@ function toggleFreeTimer() {
     bS.innerHTML = '<span>⏸ 暂停</span><span class="btn-sub">pause</span>';
     UIFX.playSound('start'); window.__bottleBubble && window.__bottleBubble.notify({ type: 'start', title: timerState.taskName || '专注' });
     startTimerLoop();
-    scheduleNextMicroBreak();
+    resumeMicroSchedule();
     requestWakeLock();
     saveTimerSnapshot();
   }
@@ -863,6 +863,13 @@ function restoreFreeSnapshot(snap, now) {
     bF.onclick = function () { finishFreeTimer(); };
   }
   startTimerLoop();
+  /* ★ 0.6.20：恢复快照必须重排微休息。
+     快照里**不存** microNextAt（它是个绝对时刻，存了跨重启也没有意义），
+     恢复时它恒为 0，而本函数以前不重排 → 整场正计时 `checkMicroBreak` 一进门就
+     `if (!timerState.microNextAt) return`，微休息一次都不会响。
+     这正好命中「长时间正计时」的真实用法：App 被系统回收 → 重开 → 自动续上 →
+     用户以为在计时，其实提示链路已经断了。 */
+  scheduleNextMicroBreak();
   try { updateFreeInfo(); } catch (e) { if (window.__silent) window.__silent(e, '01c:freeInfoResume'); }
   updateTimerDisplay();
   requestWakeLock();
@@ -928,7 +935,7 @@ function continueInterruptedFocus() {
   if (lbl) lbl.textContent = '专注中';
   _soundMuteUntil = Date.now() + 1500;
   startTimerLoop();
-  scheduleNextMicroBreak();
+  resumeMicroSchedule();
   requestWakeLock();
   updateTimerDisplay();
 }
@@ -1078,6 +1085,9 @@ function restoreTimerSnapshot() {
   UIFX.renderTimerSubs();
   refillTimerInputs();
   startTimerLoop();
+  /* 同 restoreFreeSnapshot：番茄恢复也要重排，否则「App 被杀后重开」的那一轮
+     从第一秒起就没有微休息（快照不存 microNextAt）。 */
+  scheduleNextMicroBreak();
   updateTimerDisplay();
   requestWakeLock();
   UIFX.toast('⏱️ 已恢复上次专注（还剩 ' + Math.max(1, Math.ceil(remainSec / 60)) + ' 分钟）', true);
@@ -1708,7 +1718,7 @@ function resumeFromInterrupt() {
   }
   timerState.endAt = Date.now() + timerState.pausedRemaining * 1000;
   timerState.running = true;
-  scheduleNextMicroBreak();
+  resumeMicroSchedule();
   UIFX.toast('已记录打断，继续加油');
 }
 function finishPomodoro() {
@@ -1875,7 +1885,7 @@ function closeFinishModal() {
     timerState.running = true;
     timerState.endAt = Date.now() + timerState.pausedRemaining * 1000;
     startTimerLoop();
-    scheduleNextMicroBreak();
+    resumeMicroSchedule();
     UIFX.toast('⏱️ 已取消结束，继续专注');
   } else {
     resetToIdle();
@@ -2375,14 +2385,42 @@ function _microDrawIntervalMin() {
 function _microDurationMs() {
   return (Number(appData.settings.microDuration) || 0) * 1000;
 }
+/* 下一次的**近似间隔**（毫秒），随排程一起推给原生。
+   ★ 0.6.24：为什么需要它 —— 后台只有一声
+   网页在后台被冻结后，`checkMicroBreak` 不跑、`finishMicroBreak` 不跑，
+   也就永远不会有下一次 `plan()` 推过去。于是原生 MicroClock 在后台只能补响
+   **第一次**，之后整段后台时间彻底静默。用户看到的就是「正计时一个多小时，
+   微休息就响了一两次」。
+   现在把这个间隔一并给原生：它补响一次之后可以自己往后排，直到网页回前台接管
+   （回到前台时网页的 `scheduleNextMicroBreak` 会重新 plan，把原生的自排顶掉）。
+   取的 `microLastInterval` 就是刚用过的那档间隔 —— 原生不参与密度曲线，
+   只做"别断档"这件事，所以用近似值就够。 */
+function _microGapMs() {
+  const min = Number(timerState.microLastInterval) || 0;
+  const fallback = Number(appData.settings.microInterval) || 5;
+  return Math.max(60_000, Math.round((min > 0 ? min : fallback) * 60_000));
+}
 function _pushMicroPlan(nextAt) {
   try {
-    window.__bottleMicro && window.__bottleMicro.plan(nextAt || 0, _microDurationMs());
+    window.__bottleMicro && window.__bottleMicro.plan(nextAt || 0, _microDurationMs(), _microGapMs());
   } catch (e) { if (window.__silent) window.__silent(e, '01c:microPlan'); }
 }
 function scheduleNextMicroBreak() {
   timerState.microNextAt = _computeMicroNextAt();
   _pushMicroPlan(timerState.microNextAt);
+}
+/* 暂停后「继续」：原排程还在未来就原样交给原生，**不要重排**。
+   重排会重新走入场保护与随机抽取 —— 用户暂停 30 秒回来，本来还剩 2 分钟，
+   重排后变成「再等 3~6 分钟」。正计时频繁暂停的人（接电话、喝水、看消息）
+   会一直把提示往后推，表现出来就是「正计时从来不见微休息」。
+   已经过点的排程不在这里处理：checkMicroBreak 的迟到规则会跳过并重排，
+   那条路顺带还会清零跳过计数，语义比这里硬塞更准。 */
+function resumeMicroSchedule() {
+  if (timerState.microNextAt && timerState.microNextAt > Date.now()) {
+    _pushMicroPlan(timerState.microNextAt);
+    return;
+  }
+  scheduleNextMicroBreak();
 }
 /* 纯计算：只返回「下一次闭眼的绝对时刻」，0 = 这一次不排。
    ★ 本函数**绝不写 timerState.microNextAt** —— 写它的只有外层 scheduleNextMicroBreak，
@@ -2539,7 +2577,19 @@ function checkMicroBreak() {
   if (_microReconciling) return;
   if (!appData.settings.microBreak) return;
   if (timerState.mode !== 'focus' && timerState.mode !== 'free') return;
-  if (!timerState.microNextAt) return;
+  /* ★ 0.6.20 自愈：计时在跑、却没有任何排程 → 补一次。
+     快照里不存 microNextAt（绝对时刻跨重启无意义），恢复路径漏排过一次，
+     整场就再也不会响；这条兜底让「任何一条把 microNextAt 清零的路径」都能自愈。
+     5 秒节流：排不上（剩余预算不够）时 `_computeMicroNextAt` 返回 0，
+     不做节流就会每秒推一次 plan(0) 给原生。 */
+  if (!timerState.microNextAt) {
+    const _t = Date.now();
+    if (_t - (timerState._microHealAt || 0) > 5000) {
+      timerState._microHealAt = _t;
+      scheduleNextMicroBreak();
+    }
+    return;
+  }
   const now = Date.now();
   if (now < timerState.microNextAt) return;
   /* 见 MICRO_OVERDUE_SEC 的说明：迟太多就不补这一次，重排即可。重排必须走 scheduleNextMicroBreak
@@ -2597,6 +2647,7 @@ window.__bottleMicroAck = function (at, startedAt) {
   /* 已经过完了：静默结算（不播音、不展开），然后按新节奏重排 */
   finishMicroBreak(false, true);
 };
+
 function triggerMicroBreak() {
   timerState.microActive = true;
   timerState.microStartedAt = Date.now();

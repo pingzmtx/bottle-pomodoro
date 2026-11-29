@@ -300,6 +300,13 @@
       ],
       "note": "（待补：这个域是什么？给未来的自己留一句）"
     },
+    "metaAt": {
+      "owner": "engine_data",
+      "writers": [
+        "engine_data"
+      ],
+      "note": "「某一块数据最后一次真被改动」的时间戳旁表 {域键: ms}。只在内容指纹（_canon）变了、落盘前才打戳；同步按它做整块 LWW（远端更新 → 整块覆盖，顶层浅合并保留本地独有键）。本身不参与同步，是推导出来的旁证。"
+    },
     "mustDoUI": {
       "owner": "ui_timerpanel",
       "writers": [

@@ -1,7 +1,7 @@
 // @layer: L1
 /* ============================================================
  * 01e6 · 段位/成就/签到/历史渲染域 ｜症状：段位弹窗不出现 · 升级动画不出来
- * 函数索引（TOC）：toggleImmersion/showSubRankUp/showRankUpCelebration/closeRankUpModal/showPomodoroCelebration/showRankFeedback/fmtMonthDay/fmtSeasonRange/renderRankSystem/renderStarRecords/renderSignIn/doSignIn（+10 更多）
+ * 函数索引（TOC）：toggleImmersion/showSubRankUp/showRankUpCelebration/closeRankUpModal/showPomodoroCelebration/showRankFeedback/fmtMonthDay/fmtSeasonRange/fmtSeasonRangeShort/renderRankSystem/renderStarRecords/renderSignIn（+13 更多）
  * ============================================================ */
 function toggleImmersion() {
   const im = document.getElementById('immersionMode');
@@ -151,6 +151,21 @@ function fmtSeasonRange(startStr, endStr) {
     ey = endStr.slice(0, 4);
   if (sy === ey) return fmtMonthDay(startStr) + ' 至 ' + fmtMonthDay(endStr);
   return sy + '年' + fmtMonthDay(startStr) + ' 至 ' + ey + '年' + fmtMonthDay(endStr);
+}
+/* 页头赛季标签专用的**紧凑**写法（0.6.29）。
+   完整版（"3月1日 至 5月31日"，跨年时还带两个年份）在 360px 宽的卡片里
+   会把「📁 历史」顶出边界 —— 真机上就是这么被发现的。
+   这里只保留"能区分是哪一段"的信息：
+     同年  → 03.01–05.31
+     跨年  → 26.12.01–27.02.28
+   完整日期交给 title（长按/无障碍朗读）和历史弹窗，页头不再复述。 */
+function fmtSeasonRangeShort(startStr, endStr) {
+  if (!startStr) return '';
+  const md = function (s) { return String(s).slice(5).replace('-', '.'); };
+  if (!endStr) return md(startStr);
+  const sy = startStr.slice(0, 4), ey = endStr.slice(0, 4);
+  if (sy === ey) return md(startStr) + '–' + md(endStr);
+  return sy.slice(2) + '.' + md(startStr) + '–' + ey.slice(2) + '.' + md(endStr);
 }
 function renderRankSystem() {
   checkRankPromotion();
@@ -308,7 +323,10 @@ function renderRankSystem() {
   if (stag) {
     const si = getSeasonInfo();
     rs.seasonNumber = si.number;
-    stag.textContent = seasonLabel(si.number) + ' · ' + fmtSeasonRange(si.startDate, si.endDate);
+    /* ★ 0.6.29：页头只放紧凑日期，完整日期进 title。
+       原因见 fmtSeasonRangeShort 的注释 —— 完整文案会把「📁 历史」挤出卡片。 */
+    stag.textContent = seasonLabel(si.number) + ' · ' + fmtSeasonRangeShort(si.startDate, si.endDate);
+    stag.title = seasonLabel(si.number) + ' · ' + fmtSeasonRange(si.startDate, si.endDate);
   }
   renderTimerRankStrip();
   renderRerollUI();
@@ -940,7 +958,13 @@ function updateHonorEffects() {
     else timeEl.style.color = bestBadge.color;
   }
 }
-function showHistoryPanel() {
+/* 赛季档案的年份折叠状态（0.6.29）。
+   key = '2026' → true 表示这一年展开。null = 还没初始化过（默认只展开最近一年）。
+   放在模块级而不是 DOM 里：面板每次重绘都是 body.innerHTML 整体换掉，
+   状态必须留在 JS 里，否则点一下「展开」界面会立刻弹回折叠。 */
+let _seasonYearsOpen = null;
+
+function renderHistoryBody() {
   const rs = appData.rankSystem;
   const body = document.getElementById('historyBody');
   if (!body) return;
@@ -989,10 +1013,34 @@ function showHistoryPanel() {
       '<div class="history-stat-row"><span>当前段位</span><span style="font-weight:700;">' +
       getRankFullName(rs.stars) +
       '</span></div></div>';
-    rs.history.seasons
-      .slice()
-      .reverse()
-      .forEach(s => {
+    /* --- 历史赛季：按年收纳（0.6.29）---
+       ★ 真机反馈：「现在 S0 和 S1，后面 40 个赛季会非常多，感觉要划到底」。
+         每 3 个月一个赛季 → 10 年就是 40 张卡片，一路平铺等于逼用户滚十分钟。
+         改成按 startDate 的年份分组，默认**只展开最近一年**，其余折成一行
+         「2025 年 · 4 个赛季」。归档不是删除：点一下就能翻到那一年。 */
+    const _seasons = rs.history.seasons.slice().reverse(); // 新的在前
+    const _byYear = {};
+    _seasons.forEach(s => {
+      const y = String(s.startDate || '').slice(0, 4) || '更早';
+      (_byYear[y] = _byYear[y] || []).push(s);
+    });
+    const _years = Object.keys(_byYear).sort().reverse();
+    if (_seasonYearsOpen === null) {
+      _seasonYearsOpen = {};
+      if (_years.length) _seasonYearsOpen[_years[0]] = true;
+    }
+    html +=
+      '<div class="history-sum">共 ' + _seasons.length + ' 个已结束赛季 · ' + _years.length + ' 个年度</div>';
+    _years.forEach(y => {
+      const items = _byYear[y];
+      const open = !!_seasonYearsOpen[y];
+      html +=
+        '<button class="history-year' + (open ? ' on' : '') + '" data-act="toggleSeasonYear" data-args=\'' +
+        JSON.stringify([y]) + '\'>' +
+        '<span>' + y + (y === '更早' ? '' : ' 年') + ' · ' + items.length + ' 个赛季</span>' +
+        '<span class="history-year-x">' + (open ? '收起' : '展开') + '</span></button>';
+      if (!open) return;
+      items.forEach(s => {
         html +=
           '<div class="history-season-card"><div class="history-season-title">' +
           seasonLabel(getSeasonNumberAt(s.startDate)) +
@@ -1008,6 +1056,7 @@ function showHistoryPanel() {
           s.maxRankName +
           '</span></div></div>';
       });
+    });
   }
   html += '</div>';
   if (rs.rankFeedback && rs.rankFeedback.length) {
@@ -1031,7 +1080,22 @@ function showHistoryPanel() {
   html +=
     '<div style="text-align:center;font-size:var(--fs-title);color:var(--text-light);margin-top:var(--sp-10);line-height:1.5;">每3月为一个赛季 · 赛季结束段位回退<br>每日任务根据近期表现动态生成 · 最多每日升6星<br>当日>10番茄获保星机会(最多存1次)</div>';
   body.innerHTML = html;
+}
+
+/* 打开「个人历史」（0.6.29：渲染与打开拆开）。
+   ★ 为什么要拆：年份折叠只需要重绘 body。如果每次折叠都调一次
+     showModal，弹层会被重新插入、滚动条回到顶部 —— 用户点「2025 年」，
+     页面却跳回开头，那个手势会被理解成"点错了"或"卡了"。 */
+function showHistoryPanel() {
+  renderHistoryBody();
   showModal('historyModal');
+}
+
+/* 展开 / 收起某一年的赛季（0.6.29）。只重绘 body，不动弹层与滚动位置。 */
+function toggleSeasonYear(year) {
+  if (!_seasonYearsOpen) _seasonYearsOpen = {};
+  _seasonYearsOpen[year] = !_seasonYearsOpen[year];
+  renderHistoryBody();
 }
 /* 时间戳 → HH:MM */
 function formatClockTime(ts) {

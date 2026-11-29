@@ -24,6 +24,8 @@ let _noiseAudio = null,
   _noisePlaying = false,
   _noiseVol = 0.4,
   _noiseSkipGuard = 0,
+  _noiseLoading = false,
+  _noiseResetting = false,
   _noiseInited = false;
 /* 曲目列表（均实测可播的真实录音，含自然声与助眠轻音乐）：
    若某首失效（播放器自动跳过），把对应 id 换成其他网易云歌曲 id 即可 */
@@ -61,6 +63,9 @@ function initNoiseAudio() {
      就把计数清了 → 封顶永远到不了 → 一次网络故障会无限跳歌，界面上就是曲名疯狂闪。
      现在把"这是错误触发的跳转"作为参数传进去，那条路径不清零。 */
   a.addEventListener('error', function () {
+    /* 主动换曲时（pause + 改 src）会先收到一次 abort 型 error —— 那不是「这首失效」，
+       不能拿它去触发自动跳歌，否则连点「下一首」会一路连跳十几首。 */
+    if (_noiseResetting) return;
     _noiseSkipGuard = (_noiseSkipGuard || 0) + 1;
     if (_noiseSkipGuard < BUILTIN_TRACKS.length) {
       playNoise(_noiseIdx + 1, true);
@@ -78,8 +83,16 @@ function initNoiseAudio() {
   });
   a.addEventListener('pause', function () {
     _noisePlaying = false;
+    _noiseLoading = false;
     updateNoiseUI();
   });
+  /* 0.6.17：把「正在下载/缓冲」显式暴露到按钮上（⏳）。
+     以前点一下播放没有任何反馈，用户以为没反应就连点几下 ——
+     每点一次都可能触发一次 src 重设，看起来就是「好几个同时在下载、越下越慢」。 */
+  a.addEventListener('loadstart', function () { _noiseLoading = true; updateNoiseUI(); });
+  a.addEventListener('waiting', function () { _noiseLoading = true; updateNoiseUI(); });
+  a.addEventListener('playing', function () { _noiseLoading = false; updateNoiseUI(); });
+  a.addEventListener('canplay', function () { _noiseLoading = false; updateNoiseUI(); });
   a.addEventListener('ended', function () {
     nextNoise();
   });
@@ -94,7 +107,21 @@ function playNoise(idx, fromError) {
   /* 用户主动切歌（点 ▶ / 上一首 / 下一首）才算"重新开始"，错误触发的连锁跳转不清零 */
   if (!fromError) _noiseSkipGuard = 0;
   const t = BUILTIN_TRACKS[_noiseIdx];
-  a.src = 'https://music.163.com/song/media/outer/url?id=' + t.id + '.mp3';
+  const url = 'https://music.163.com/song/media/outer/url?id=' + t.id + '.mp3';
+  /* ★ 0.6.17（真机：「下载完了，我点播放它又重新开始下载」）：
+     以前这里**无条件** `a.src = url`。只要重新赋一次 src，浏览器就丢掉已经缓冲的
+     字节、重新走一次 302 → 126.net —— 而这条链路的响应头是 `cache-control: no-store`，
+     HTTP 缓存完全不生效，于是每次点播放都实打实重下一遍（单曲 1~7MB）。
+     正确做法：同一首且 src 已经设过 → 只 play()，绝不碰 src。 */
+  if (a.dataset.trackId !== String(t.id) || !a.getAttribute('src')) {
+    /* 换曲：先 pause 再换 src。pause 能立刻掐断上一首的播放，src 重设会让浏览器
+       放弃上一首还没下完的请求 —— 连点「下一首」时才不会留下一堆并行下载。 */
+    _noiseResetting = true;
+    try { a.pause(); } catch (e) { /* 忽略：没在播时 pause 是空操作 */ }
+    a.dataset.trackId = String(t.id);
+    a.src = url;
+    setTimeout(function () { _noiseResetting = false; }, 80);
+  }
   a.volume = _noiseVol;
   const p = a.play();
   if (p && p.catch) {
@@ -132,7 +159,7 @@ function updateNoiseUI() {
   const iconEl = document.querySelector('.noise-now .now-icon');
   if (iconEl) iconEl.textContent = item.icon;
   const btn = document.getElementById('noisePlayBtn');
-  if (btn) btn.textContent = _noisePlaying ? '⏸' : '▶';
+  if (btn) btn.textContent = _noiseLoading ? '⏳' : (_noisePlaying ? '⏸' : '▶');
   /* 快捷面板 图标同步播放状态：播放中显示 + 高亮 */
   const qn = document.querySelector('#quickPanel .qp-item[data-action="noise"]');
   if (qn) {
@@ -164,6 +191,7 @@ let _myplIdx = 0;
 let _myplPlaying = false;
 let _myplVol = 0.4;
 let _myplSkipGuard = 0;
+let _myplResetting = false;
 let _myplAudio = null;
 
 function myplGetAudio() {
@@ -287,7 +315,16 @@ function myplPlay(idx) {
   if (!a) return;
   _myplSkipGuard = 0;
   let t = _myplTracks[_myplIdx];
-  a.src = 'https://music.163.com/song/media/outer/url?id=' + t.id + '.mp3';
+  /* 同 playNoise：同一首且 src 已设过 → 只 play()。
+     重设 src = 丢掉缓冲 + 重走 302（no-store）→ 每次点播放都重下一整首。 */
+  const url = 'https://music.163.com/song/media/outer/url?id=' + t.id + '.mp3';
+  if (a.dataset.trackId !== String(t.id) || !a.getAttribute('src')) {
+    _myplResetting = true;
+    try { a.pause(); } catch (e) { /* 忽略 */ }
+    a.dataset.trackId = String(t.id);
+    a.src = url;
+    setTimeout(function () { _myplResetting = false; }, 80);
+  }
   a.volume = _myplVol;
   let p = a.play();
   if (p && p.catch) {
@@ -329,6 +366,7 @@ function myplInitAudio() {
   let a = myplGetAudio();
   if (!a) { _myplInited = false; return; }   /* 元素还没建出来时允许下次再试 */
   a.addEventListener('error', function () {
+    if (_myplResetting) return;      /* 主动换曲引发的 abort，不是「这首失效」 */
     _myplSkipGuard = (_myplSkipGuard || 0) + 1;
     if (_myplSkipGuard < _myplTracks.length) {
       showToast('⏭️ 该曲目已失效，自动跳下一首');

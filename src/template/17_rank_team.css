@@ -11,7 +11,14 @@
    「段位系统」变「段位系/统」、按钮变竖排。允许换行并给标题不折行。 */
 .rank-header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); flex-wrap: wrap; margin-bottom: var(--sp-10); }
 .rank-header h3 { white-space: nowrap; }
-.rank-header .season-tag { white-space: nowrap; flex: 1 1 auto; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 右侧那组（赛季标签 + 📁 历史）：
+   ★ 0.6.29 真机反馈「个人历史那个按钮被挤出外面去了」。
+   它是 .rank-header 的一个 flex item，默认 min-width:auto ——
+   也就是**永远不会收窄到内容宽度以下**。赛季标签一旦带上日期
+   （S1 · 03.01 至 05.31，跨年时更长），这一整组就会把卡片右边界顶穿，
+   按钮跟着一起被裁掉。这里给 min-width:0 让它能收，并允许组内换行。 */
+.rank-header > div { display: flex; gap: var(--sp-6); align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+.rank-header .season-tag { white-space: nowrap; flex: 0 1 auto; text-align: center; min-width: 0; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
 .rank-header .history-btn { white-space: nowrap; flex: 0 0 auto; }
 .rank-header h3 { font-size:var(--fs-title); font-weight: 700; }
 .rank-header .season-tag { font-size:var(--fs-title); color: var(--text-light); background: var(--bg); padding: var(--sp-2) var(--sp-8); border-radius: var(--radius-xs); border: 0; }
@@ -190,6 +197,19 @@
 .history-stat-row { display: flex; justify-content: space-between; padding: var(--sp-4) 0; font-size:var(--fs-title); }
 .history-season-card { padding: var(--sp-10); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: var(--sp-8); background: var(--bg); }
 .history-season-title { font-size:var(--fs-title); font-weight: 700; margin-bottom: var(--sp-4); }
+
+/* 赛季档案的年度收纳（0.6.29）：40 个赛季不再一条条平铺 */
+.history-sum { font-size: var(--fs-caption); color: var(--text-light); margin-bottom: var(--sp-8); }
+.history-year {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8);
+  width: 100%; padding: var(--sp-8) var(--sp-10); margin-bottom: var(--sp-8);
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: var(--fs-title); font-weight: 700; color: var(--text-light);
+  cursor: pointer; text-align: left;
+}
+.history-year:active { opacity: .6; }
+.history-year.on { color: var(--text); }
+.history-year-x { color: var(--primary); font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0; }
 
 /* ---------- 10. 伙伴组队任务 ---------- */
 .team-section {

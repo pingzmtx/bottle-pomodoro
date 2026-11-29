@@ -10,7 +10,7 @@
  * 进度算法不在这里：全部走 goal_progress.js 的 lifeGoalProgress()，
  * 保证卡片、周视图、复盘快照读的是同一份实现。
  *
- * 函数索引（TOC）：lifeGoalCycleKey/lifeGoalCycleNow/lifeGoalIsPast/ensureLifeAreas/lifeGoalsOf/lifeGoalById/lifeGoalChildren/goalsUsingHabit/syncHabitLink/lifeGoalTodoCount/lifeGoalPomoCount/lifeGoalSorted（+44 更多）
+ * 函数索引（TOC）：lifeGoalCycleKey/lifeGoalCycleNow/lifeGoalIsPast/ensureLifeAreas/lifeGoalsOf/lifeGoalById/lifeGoalChildren/goalsUsingHabit/syncHabitLink/lifeGoalTodoCount/lifeGoalPomoCount/lifeGoalSorted（+45 更多）
  *   renderLifeGoals / lifeGoalCardHtml / setLifeGoalFilter / openLifeGoalModal /
  *   renderLifeGoalModal / saveLifeGoal / deleteLifeGoal / undoDeleteLifeGoal /
  *   addLifeGoalMilestone / toggleLifeGoalMilestone / addLifeGoalMeasure
@@ -395,11 +395,35 @@ function renderLifeGoals() {
      眼睛每次都要重新分辨哪条是活的。做完的留着标题、灰掉，
      读起来像一张没划掉的待办清单 —— 那正是这个页面最容易变成的东西。 */
   const _open = function (g) { return (g.status || 'active') === 'active'; };
+  /* ★ 0.6.29：月度目标按**它自己所属的月份**分组，不再一律塞进「本月」。
+     真机反馈："我有的时候设置的不是本月的" —— 11 月立了一条 12 月的目标，
+     页面却把它写在「本月」下面，读起来像系统把日期记错了。
+     归属用 lifeGoalCycleKey（即 startDate 所在月），和卡片上
+     「从 11/20 起」完全一致；本月永远排第一，其余按月份升序（近的在前、远的在后）。 */
+  const _curMonthKey = lifeGoalCycleNow('month');
+  const _byMonth = {};
+  all.forEach(function (g) {
+    if (g.horizon !== 'month' || lifeGoalIsPast(g) || !_open(g)) return;
+    const k = lifeGoalCycleKey(g) || _curMonthKey;
+    (_byMonth[k] = _byMonth[k] || []).push(g);
+  });
+  const _monthKeys = Object.keys(_byMonth).sort(function (a, b) {
+    if (a === _curMonthKey) return -1;
+    if (b === _curMonthKey) return 1;
+    return a < b ? -1 : 1;
+  });
+  const _monthLabel = function (k) {
+    if (k === _curMonthKey) return '本月';
+    /* 跨年也写全：「2027 年 1 月」比「1 月」清楚，否则会和本月的下一条重复 */
+    return k.slice(0, 4) + ' 年 ' + Number(k.slice(5, 7)) + ' 月';
+  };
   const cur = [
-    { label: '今年', items: all.filter(function (g) { return (g.horizon || 'year') === 'year' && !lifeGoalIsPast(g) && _open(g); }) },
-    { label: '本月', items: all.filter(function (g) { return g.horizon === 'month' && !lifeGoalIsPast(g) && _open(g); }) },
-    { label: '没定日子', items: all.filter(function (g) { return (g.horizon || 'year') === 'someday' && _open(g); }) }
+    { label: '今年', items: all.filter(function (g) { return (g.horizon || 'year') === 'year' && !lifeGoalIsPast(g) && _open(g); }) }
   ];
+  _monthKeys.forEach(function (k) {
+    cur.push({ label: _monthLabel(k), items: _byMonth[k] });
+  });
+  cur.push({ label: '没定日子', items: all.filter(function (g) { return (g.horizon || 'year') === 'someday' && _open(g); }) });
   let shown = 0;
   cur.forEach(function (seg) {
     if (!seg.items.length) return;
@@ -440,14 +464,30 @@ function renderLifeGoals() {
     /* 展开后只有一种结论时不再套组标题 —— 折叠条那行本身就是标题，
        下面再来一句「做成了 2」，等于同一件事说两遍。 */
     if (_lgDoneOpen) {
-      if (doneAch.length && doneDrop.length) {
-        if (doneAch.length) html += secHtml('做成了', doneAch);
-        if (doneDrop.length) html += secHtml('放下了', doneDrop);
-      } else {
-        html += '<div class="lg-group">';
-        doneCur.forEach(function (g) { html += lifeGoalCardHtml(g, ctx, TF); });
-        html += '</div>';
+      /* ★ 0.6.29：做成的按**达成月份**分组，不再一长串平铺。
+         这和赛季档案是同一种病：8 个已达成还能扫，30 个就只能一条条数，
+         数完也不知道"这个月到底做成了几个"。分组标题自带计数。 */
+      if (doneAch.length) {
+        const _atKeys = [];
+        const _byAt = {};
+        doneAch.forEach(function (g) {
+          const k = String(g.achievedAt || '').slice(0, 7) || '未记日期';
+          if (_atKeys.indexOf(k) < 0) _atKeys.push(k);
+          (_byAt[k] = _byAt[k] || []).push(g);
+        });
+        _atKeys.sort(function (a, b) {
+          if (a === '未记日期') return 1;
+          if (b === '未记日期') return -1;
+          return a < b ? 1 : -1;        /* 近的在上 */
+        });
+        _atKeys.forEach(function (k) {
+          const label = (k === '未记日期')
+            ? ('未记日期 · ' + _byAt[k].length + ' 个')
+            : (k.slice(0, 4) + ' 年 ' + Number(k.slice(5, 7)) + ' 月 · 达成 ' + _byAt[k].length + ' 个');
+          html += secHtml(label, _byAt[k]);
+        });
       }
+      if (doneDrop.length) html += secHtml('放下了', doneDrop);
     }
   }
 
@@ -549,6 +589,68 @@ function rollLifeGoal(id) {
   saveData();
   renderLifeGoals();
   showToast(h === 'month' ? '已转到这个月' : '已转到今年');
+}
+
+/* 「再来一次」：把一条已达成目标复制成这个周期的新目标（0.6.29）。
+ *
+ * 为什么需要它：目标最常见的形态是**周期性重复**的（每月读一本书、每季度复盘一次）。
+ * 旧流程里"再做一遍"= 点开 → 改状态回在做 → 改起始日 → 逐条重勾里程碑，
+ * 四步，而且原来的里程碑还带着上次的勾。实际用户的做法是"干脆不做了"。
+ *
+ * 复制口径（只继承"这件事是什么"，不继承"上次做到哪了"）：
+ *   - 继承：标题 / why / 领域 / 周期 / 衡量方式 / 里程碑**文本**
+ *   - 重置：状态 → active、里程碑全未勾、achievedAt 清空、起始日 → 今天
+ *   - 名额：仍受 LIFE_GOAL_MAX 约束（每月 3 个 / 每年 5 个），超了就只说一句，
+ *           不偷偷突破 —— 名额是这个页面敢叫"目标"而不是"愿望清单"的原因。
+ */
+function lifeGoalRepeat(id) {
+  const src = lifeGoalById(id);
+  if (!src) return;
+  const horizon = src.horizon || 'year';
+  if (horizon !== 'someday') {
+    const max = LIFE_GOAL_MAX[horizon] || 5;
+    const key = lifeGoalCycleKey({ horizon: horizon, startDate: getTodayStr() });
+    const same = lifeGoalsOf().filter(function (g) {
+      return g && (g.horizon || 'year') === horizon
+        && g.status !== 'achieved' && g.status !== 'dropped'
+        && lifeGoalCycleKey(g) === key;
+    });
+    if (same.length >= max) {
+      showToast(horizon === 'month'
+        ? ('本月已经有 ' + max + ' 个目标了，先完成或放下一个')
+        : ('今年已经有 ' + max + ' 个目标了，先完成或放下一个'));
+      return;
+    }
+  }
+  const r = lifeGoalRangeFor(horizon);
+  const g = {
+    id: newUid('lgi'),
+    uid: newUid('lg'),
+    createdAt: new Date().toISOString(),
+    updatedAt: Date.now(),
+    title: src.title || '',
+    why: src.why || '',
+    areaId: src.areaId || '',
+    horizon: horizon,
+    status: 'active',
+    startDate: r.start,
+    targetDate: horizon === 'someday' ? null : r.end,
+    progressSource: src.progressSource || 'milestone',
+    /* 里程碑重置：空的目标才叫"再来一次"，带着上次的勾那叫"挂着的旧账" */
+    milestones: (src.milestones || []).filter(function (m) {
+      return m && String(m.text || '').trim();
+    }).map(function (m) {
+      return { id: newUid('ms'), text: m.text, done: false, doneAt: null };
+    }),
+    measure: src.measure ? JSON.parse(JSON.stringify(src.measure)) : { items: [] }
+  };
+  lifeGoalsOf().push(g);
+  if (!Array.isArray(appData.lifeGoalOrder)) appData.lifeGoalOrder = [];
+  appData.lifeGoalOrder.push(g.uid);
+  _lgFocusId = g.id;
+  saveData();
+  renderLifeGoals();
+  showToast('已复制为新目标，接着做');
 }
 
 /* 「以往」段开关。它只影响这一处渲染，所以状态就放在本模块里，
@@ -718,8 +820,13 @@ function lifeGoalCardHtml(g, ctx, TF) {
       /* 未测量的卡不再多占一行「未测量 · 设一个衡量方式」——
          状态已经挂在标题旁的 badge 上（见 lifeGoalCardHtml 开头）。 */
     }
-  } else if (g.status === 'achieved' && g.achievedAt) {
-    h += '<div class="lg-meta">' + escapeHtml(g.achievedAt) + ' 实现</div>';
+  } else if (g.status === 'achieved') {
+    h += '<div class="lg-meta">' + (g.achievedAt ? escapeHtml(g.achievedAt) + ' 实现' : '已达成') + '</div>';
+    /* ★ 0.6.29：达成不是终点。重复性的目标（"每月读一本书"）最想要的动作就是
+       "再来一次"，而旧卡片上唯一的出口是「点开 → 改状态 → 回到在做」，四步。
+       这里给一步到位的副本：标题 / 领域 / 衡量方式都继承，里程碑重置为未勾。 */
+    h += '<button class="lg-roll lg-repeat" data-act="lifeGoalRepeat" data-args=\'' +
+      JSON.stringify([g.id]) + '\' data-stop="1">↻ 再来一次</button>';
   }
 
   /* 100% 了还叫「在做」，是这套系统里最伤人的一处 ———
@@ -1687,6 +1794,7 @@ function lifeAreaAdd() {
    移动端的 touch-action 必须在触摸**开始前**定好。整卡长按要么拖不动
    （滚动先把触摸吞了），要么拖得动（touch-action:none）但卡片区域从此不能滚。
    只有独立手柄能设 touch-action:none 而不影响卡片本身的滚动与点击。 */
+
 function toggleLifeGoalSort() {
   _lgSortMode = !_lgSortMode;
   renderLifeGoals();
@@ -1811,6 +1919,7 @@ window.toggleLifeGoalSort = toggleLifeGoalSort;
 window.toggleLifeArch = toggleLifeArch;
 window.toggleLifeDone = toggleLifeDone;
 window.rollLifeGoal = rollLifeGoal;
+window.lifeGoalRepeat = lifeGoalRepeat;
 window.markLifeGoalDone = markLifeGoalDone;
 window.dropLifeGoal = dropLifeGoal;
 window.toggleLifeGoalMsExpand = toggleLifeGoalMsExpand;

@@ -1,3 +1,6 @@
+/*
+ * 函数索引（TOC）：_backupByteLen/_backupJsonBytes/_backupValueBytes/_backupYearOfTime/_backupMonthOfTime/_backupYearOfDiaryKey/_backupMonthOfDiaryKey/_backupChunkItems/_backupSplitRecords/_backupSplitDiaries/_backupSplitBase/_backupShardFileName（+14 更多）
+ */
 // @layer: L1
 /* ============================================================
  * backup_zip.js · 备份打包：一个 ZIP + 自动分片 ｜症状：大备份导出体积膨胀 · 导入卡死
