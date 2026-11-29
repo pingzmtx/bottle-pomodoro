@@ -1,5 +1,5 @@
 /*
- * 函数索引（TOC）：_p2pCollOfKind/_p2pSnapshotOf/_p2pMapSliceOf/_p2pMapByHabitUid/_p2pApplyHabitMap/apply/_p2pFlushHabitMapPending/_p2pAttachSnapshot/_p2pDetach/_p2pAttachMapValue/_fpHash/_fpOfList（+6 更多）
+ * 函数索引（TOC）：_p2pCollOfKind/_p2pSnapshotOf/_p2pMapSliceOf/_p2pMapByHabitUid/_p2pApplyHabitMap/apply/_p2pFlushHabitMapPending/_p2pAttachSnapshot/_p2pDetach/_p2pAttachMapValue/_fpHash/_fpOfList（+8 更多）
  */
 // @layer: L2
 /* ============================================================
@@ -281,6 +281,13 @@ function _fpAll() {
     var m = FP_MAPS[j], g = _fpOfMap(m[1], appData[m[0]]);
     parts.push(m[0] + ':' + g.n + ':' + g.m + ':' + g.h);
   }
+  /* 对象块（settings / tree / …）：只比内容哈希，不比时间戳 ——
+     戳是各机本地时钟，同内容不同戳不该判成"没对上"。 */
+  var oks = _fpObjKeys();
+  for (var o = 0; o < oks.length; o++) {
+    var fo = _fpOfObj(oks[o]);
+    parts.push('@' + oks[o] + ':' + fo.n + ':' + fo.h);
+  }
   return _fpHash(parts.join('|'));
 }
 
@@ -299,10 +306,29 @@ function _fpTomb() {
   return { n: t.length, max: max, h: _fpHash(keys.join(',')) };
 }
 
+/* ===== 对象块的指纹（0.6.17）=====
+ * settings / tree 这类整块对象没有 uid，也没有逐条 updatedAt，所以只取
+ * 「有没有这个对象 + 内容哈希」。内容用 _canon（键序稳定）→ 两端同内容必同哈希。
+ * ★ 用 _p2pObjOut 剥离大字段后再算 —— 否则一端有壁纸、一端没有（或以不同长度截断）
+ *   会算出不同哈希，指纹永远对不上。 */
+function _fpObjKeys() {
+  return (typeof P2P_OBJECT_KEYS !== 'undefined' && P2P_OBJECT_KEYS) ? P2P_OBJECT_KEYS : [];
+}
+function _fpOfObj(k) {
+  var v = appData[k];
+  if (v === undefined || v === null) return { n: 0, m: 0, h: _fpHash(''), ch: _fpHash('') };
+  var out = (typeof _p2pObjOut === 'function') ? _p2pObjOut(k, v) : v;
+  var h = _fpHash(_canon(out));
+  /* m 必须是数字：_p2pCompare 里是 `Number(b.m) !== a.m`，
+     缺了 m 会算成 NaN !== undefined → 恒真 → 每个对象都判「没对上」。 */
+  return { n: 1, m: 0, h: h, ch: h };
+}
+
 function _p2pCounts() {
   var counts = {};
   FP_ARRAYS.forEach(function (k) { counts[k] = _fpOfList(appData[k]); });
   FP_MAPS.forEach(function (m) { counts[m[0]] = _fpOfMap(m[1], appData[m[0]]); });
+  _fpObjKeys().forEach(function (k) { counts['@' + k] = _fpOfObj(k); });
   return counts;
 }
 
@@ -316,7 +342,8 @@ function _p2pCompare(peerFp, peerCounts, peerTomb) {
   var mine = _p2pFingerprint();
   var diff = [];
   var countsEqual = true;
-  FP_COLLECTIONS.forEach(function (k) {
+  var cmpKeys = FP_COLLECTIONS.concat(_fpObjKeys().map(function (k) { return '@' + k; }));
+  cmpKeys.forEach(function (k) {
     var a = mine.counts[k] || { n: 0, m: 0, h: '' };
     var b = (peerCounts && peerCounts[k]) || null;
     if (!b) { countsEqual = false; diff.push(k); return; }

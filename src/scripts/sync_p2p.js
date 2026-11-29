@@ -18,7 +18,7 @@
  *   游标**不持久化**：宁可重传一遍，也不要出现「游标说发过、对端没收到」这种
  *   指纹也发现不了的静默漏批。
  *
- * 函数索引（TOC）：_p2pIsSelf/_p2pLog/_p2pDiag/_p2pPeers/_p2pPairedCount/_p2pReady/_p2pDataVersion/_p2pQueryInfo/_p2pBootstrapInfo/_p2pSessionBegin/_p2pTombFloor/_p2pTombBatch（+21 更多）
+ * 函数索引（TOC）：_p2pObjOut/_p2pIsSelf/_p2pLog/_p2pDiag/_p2pPeers/_p2pPairedCount/_p2pReady/_p2pDataVersion/_p2pQueryInfo/_p2pBootstrapInfo/_p2pSessionBegin/_p2pTombFloor（+24 更多）
  *   _p2pSessionBegin/_p2pTombBatch/_p2pBuildOutboxBatch/_p2pCollectSince/_p2pApplyBatch/
  *   _p2pCommit/_p2pFlushAndRender/_p2pAbort/_p2pForgetPeer/_p2pResetPeer/_p2pPairCode/
  *   outboxPruneByWatermark/_p2pTombFloor/_p2pOnEvent/_p2pTestReset
@@ -69,6 +69,46 @@ var P2P_KIND_COLL = {
 };
 /* 映射集合的 kind（它们不在数组清单里，走 _p2pMapSliceOf / mergeKeyedMap / mergeSetMap） */
 var P2P_KIND_MAP = { diary: 'diaries', mustdos: 'mustDos' };
+
+/* ===== 对象块（0.6.17）=====
+ * 集合清单之外，appData 还有一批**整块对象**（主题在 settings.theme、成长树在 tree、
+ * 成就在 unlockedAchievements …）。旧版同步只走那 16 个集合 → 换主题/养树/解成就
+ * 永远到不了另一台，界面就是「我明明设了玫瑰松，怎么还是番茄」。
+ * 清单本身住在 engine_data.js 的 P2P_OBJECT_KEYS（唯一真相，避免两处各写一份）。
+ * 这里的 P2P_LOCAL_ONLY 是**审计用的反证**：顶层字段要么在某个集合里、要么在
+ * 对象清单里、要么在这里（并写明为什么不同步），tools/check_sync_contract.py 会查。 */
+var P2P_LOCAL_ONLY = [
+  '__fingerprint',   /* 数据隐藏指纹，常量 */
+  '__bottle_author', /* 常量 */
+  'outbox',          /* 本地待推队列：推完就裁，绝不能同步（会把别人的队列灌进来） */
+  'syncPeers',       /* 每端各自的水位/偏移，同步它等于互相覆盖进度 */
+  'metaAt',          /* 对象块时间戳旁表，随本机时钟走 */
+  'mustDosAt',       /* 今日必做的时间戳旁表，随 mustDos 一起传（payload.mustDosAt） */
+  'tombstones',      /* 墓碑走独立通道（pull 首帧 / push tomb 帧） */
+  'uiPrefs',         /* 纯设备级 UI：折叠、引导、歌单、公告已读 —— A 的折叠不该改 B 的 */
+  'mustDoUI',        /* 同上：今日必做的展开/收起 */
+  'habitCatOpen'     /* 同上：习惯文件夹展开状态 */
+];
+
+/* tree 里的自定义壁纸/树背景是 base64 图片（可能几 MB）——
+   整块同步会把每次会话拖成几十秒。超出预算的 data 剥空，应用端保留本地原值。 */
+var P2P_OBJ_BIG_FIELD_MAX = 200 * 1024;
+function _p2pObjOut(key, v) {
+  if (key !== 'tree' || !v || typeof v !== 'object') return v;
+  var c = {};
+  for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k)) c[k] = v[k];
+  ['customWallpaper', 'customTreeBg'].forEach(function (f) {
+    var o = c[f];
+    if (o && typeof o === 'object' && String(o.data || '').length > P2P_OBJ_BIG_FIELD_MAX) {
+      var t = {};
+      for (var kk in o) if (Object.prototype.hasOwnProperty.call(o, kk)) t[kk] = o[kk];
+      t.data = '';
+      t._stripped = 1;
+      c[f] = t;
+    }
+  });
+  return c;
+}
 
 /* ===== 模块级状态（都在会话内，会话结束即清）===== */
 var _p2pSess = null;            /* {sid, peerId, endAt, tombSnap, cursors:{}, snaps:{}, seenParts:{}, dupCount} */
@@ -305,6 +345,10 @@ function _p2pBuildOutboxBatch(peerId, cursor, maxBytes) {
   var idx = Math.max(0, Math.floor(Number(cur.idx) || 0));
   var limit = Number(maxBytes) > 0 ? Number(maxBytes) : P2P_PART_TARGET_BYTES;
   var payload = _p2pEmptyPayload();
+  /* 对象块随第一帧推。为什么 push 也要带：主题/树的改动**不进 outbox**（它们不是
+     uid 记录），只在 pull 方向带的话，「我在 A 换主题 → A 发起同步」这条最常见的
+     路径永远传不到 B —— 用户看到的就是「同步成功了，可 B 还是番茄」。 */
+  if (idx === 0) _p2pAttachObjects(payload);
   var bytes = 0, count = 0;
   var i = idx;
   for (; i < snap.length; i++) {
@@ -333,8 +377,28 @@ function _p2pEmptyPayload() {
     records: [], todos: [], habits: [], memos: [], countdowns: [], lifeGoals: [], lifeAreas: [],
     reviews: [], weekFocus: [], habitCats: [], selfRewards: [], wishes: [],
     diaries: {}, habitLogs: {}, habitSkips: {}, mustDos: {}, mustDosAt: {},
+    /* 对象块：{ 集合名: { v: 对象, ts: 本机时钟域的修改戳 } }，只随第一帧走 */
+    objects: {},
     tombstones: []
   };
+}
+
+/* 把对象块挂到一帧负载上（push / pull 两个方向共用）。
+ * ★ 每轮全量带，不看水位：理由与 P2P_ALWAYS_FULL 相同 —— 用户三个月前改的主题
+ *   早于任何水位，增量永远带不上；而对象总量只有几十 KB，全量最省心。
+ *   落地侧按 ts 做 LWW，重复传不会覆盖更新的值。 */
+function _p2pAttachObjects(payload) {
+  var n = 0;
+  if (typeof P2P_OBJECT_KEYS === 'undefined' || !P2P_OBJECT_KEYS || !P2P_OBJECT_KEYS.length) return 0;
+  for (var i = 0; i < P2P_OBJECT_KEYS.length; i++) {
+    var k = P2P_OBJECT_KEYS[i];
+    var v = appData[k];
+    if (v === undefined || v === null) continue;
+    var ts = (typeof __objTs === 'function') ? __objTs(k) : 0;
+    payload.objects[k] = { v: _p2pObjOut(k, v), ts: ts };
+    n++;
+  }
+  return n;
 }
 
 /* 负载挂载 / 回退（_p2pAttachSnapshot / _p2pDetach / _p2pAttachMapValue）
@@ -400,6 +464,17 @@ function _p2pCollectSince(peerId, since, cols, cursor, maxBytes) {
     }
   }
   var bytes = 0, count = 0, i = idx;
+  /* 0.6.17：对象块（settings / tree / 成就 …）。只在第一帧带 —— 它们没有 uid，
+     拆不开也无从续传；量级是「几十 KB ~ 几百 KB」，一次带完最简单可靠。
+     全量基线（from<=0）无条件带；增量只带「这一端确实改过」的（ots > from）。 */
+  var objN = 0;
+  if (idx === 0) {
+    objN = _p2pAttachObjects(payload);
+    /* ★ 不计进 count/total：count 的语义是「这一批带了多少条记录」，分片上限、
+       进度条、原生「发出 N 条」都按它走。对象块是整块附加物，混进去会让
+       2000 条一批变成 2024 条，分片断言与用户看到的数字都失真。 */
+    if (objN) _p2pLog('pull objects=' + objN + ' bytes~' + JSON.stringify(payload.objects).length + ' since=' + from);
+  }
   for (; i < snap.length; i++) {
     if (count >= P2P_PART_MAX_RECORDS) break;
     var it = snap[i];
@@ -546,6 +621,7 @@ function _p2pApplyBatch(peerId, jsonText, skewMs, last, opts) {
     skewMs: Number(skewMs) || 0,
     deferSave: !!o.deferSave,
     deferRender: !!o.deferRender,
+    dir: o.dir,
     saveCtx: 'sync'
   });
   /* 习惯晚到 / 早到都能落地：每批之后把「现在能找到习惯」的缓冲刷掉 */
@@ -653,6 +729,14 @@ function _p2pFlushAndRender() {
   try { status = saveDataNow(); } finally { __set__saveCtx(prev); }
   try {
     if (typeof invalidateStatsCache === 'function') invalidateStatsCache();
+    /* 0.6.17：对象块同步后必须把「主题」重新应用到 DOM。
+       settings.theme 变了但只重绘 todos/logs，用户看到的就是「数据同步了，可还是番茄配色」。
+       applyTheme 只写 body[data-theme]，颜色全由 CSS 令牌接管，代价极小。 */
+    try {
+      if (window.themeEngine && typeof window.themeEngine.applyTheme === 'function') {
+        window.themeEngine.applyTheme((appData.settings && appData.settings.theme) || 'default');
+      }
+    } catch (e0) { if (window.__silent) window.__silent(e0, 'p2p:theme'); }
     if (typeof UIFX === 'object' && UIFX) {
       if (typeof UIFX.renderTodos === 'function') UIFX.renderTodos();
       if (typeof UIFX.renderLogs === 'function') UIFX.renderLogs();
@@ -789,7 +873,7 @@ function _p2pOnEvent(ev) {
         return _p2pCollectSince(a.peerId, a.since, a.cols, a.cursor, a.maxBytes);
       case 'apply':
         return _p2pApplyBatch(a.peerId, a.payload, a.skewMs, a.last,
-          { deferSave: a.deferSave, deferRender: a.deferRender });
+          { deferSave: a.deferSave, deferRender: a.deferRender, dir: a.dir });
       case 'fingerprint':
         return _p2pFingerprint();
       case 'compare':

@@ -2929,6 +2929,7 @@ function hookTbDateEntries() {
 }
 /* 启动：loading 中 → 等 DOMContentLoaded（01eA 此时已执行完，广播 API 已导出）；
    已过 loading（测试/异步装配场景）→ 立即挂。 */
+
 function _bootTodoWeekView() {
   try {
     hookTbDateEntries();
