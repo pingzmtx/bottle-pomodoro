@@ -3331,6 +3331,20 @@ def c131_plan_pomo_total():
         name, okv = _r[0], _r[1]
         check(okv, name)
 
+@case("C134 点「日记」白屏：传记字段被摊平成对象也不许整页炸（2026-11-29）", tier="feature", owner="ui_biography engine_data pure_core")
+def c134_diary_bio_shape():
+    """用户：「报错了，我点那个日记不行」，错误现场是 `list.map is not a function
+    at renderBioSection / renderDiarySingle / switchLogTab`。
+
+    renderDiarySingle 末尾顺手重画传记区块，而 `appData.biographies || []` 对**对象**
+    不生效（truthy），`list.map` 一抛，整个日记页的 innerHTML 都没写 → 白屏。
+    对象来自 0.6.18 及更早同步层把数组按 key 摊平；形状已落盘，`if (!x)` 兜不住。
+    修法：加载/导入期统一 healAppArrays，读入口统一 bioListRef，asArray 只修形状不丢条目。"""
+    res = json.loads(js(_case_js("c134_diary_bio_shape.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
 def main():
     global ws, js, JS_ERRORS, PROFILE, PORT, CURRENT_CASE
     _guard_stale()

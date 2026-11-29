@@ -582,7 +582,7 @@ function bioBackfillOnce() {
     const _CB = getStatsCache();
     const _actB = _CB.activeDays || 0;
     const _pwB = _CB.perfectWeekCount || 0;
-    const _listB = appData.biographies || [];
+    const _listB = bioListRef();
     const _hasB = function (key) {
       return _listB.some(function (b) {
         return b.key === key;

@@ -234,6 +234,9 @@
       meta.build = window.__buildVer || (typeof DATA_VERSION !== 'undefined' ? DATA_VERSION : '?');
       meta.records = window.appData && appData.records ? appData.records.length : null;
       meta.journey = window.appData && appData.journey ? !!appData.journey.enabled : null;
+      /* 形状修复台账：某字段本该是数组却被写成了对象/字符串时，加载期会记在这里。
+         报告里带上它，「某个页面一打开就炸」就能一眼看出是不是老档形状坏了。 */
+      meta.shape = window.__shapeRepair || null;
     } catch (e) {}
     let payload = {
       exportedAt: new Date().toISOString(),

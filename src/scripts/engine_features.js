@@ -147,8 +147,10 @@ function migrateAchievements() {
    门槛后移后一天通常只亮 1~2 个，这个上限是兜底，防止「一次导入/一次批量买树」连跳多档。 */
 const ACH_DAILY_CAP = 3;
 function checkNewAchievements() {
-  if (!appData.unlockedAchievements) appData.unlockedAchievements = [];
-  if (!Array.isArray(appData.pendingAchRewards)) appData.pendingAchRewards = [];
+  /* 形状兜底：老档里这两个字段可能被旧同步层摊平成 {"0":…}（.includes 直接 TypeError），
+     只判 falsy 的 `if (!x) x=[]` 兜不住对象。 */
+  appData.unlockedAchievements = asArray(appData.unlockedAchievements);
+  appData.pendingAchRewards = asArray(appData.pendingAchRewards);
   migrateAchievements();
   const today = getTodayStr();
   const doneToday = (appData.achDaily && appData.achDaily.date === today) ? (appData.achDaily.count || 0) : 0;
@@ -166,7 +168,7 @@ function checkNewAchievements() {
         UIFX.bioText('ach_new', { name: a.name, icon: a.icon });
       if (_ab) {
         _ab.key = 'ach_' + a.id;
-        appData.biographies.unshift({
+        bioListRef().unshift({
           date: getTodayStr(),
           key: _ab.key,
           title: _ab.title,
