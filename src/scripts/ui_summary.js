@@ -102,7 +102,9 @@ function renderYearHeatmap() {
 function _sumMinutes(recs) {
   return Math.round(
     recs.reduce(function (s, r) {
-      if (isLogRecord(r)) return s; /* 仅记录：不算专注分钟 */
+      /* 仅记录不算；未完成也不算（同 focusSeconds 口径）—— 番茄 0 个的日子
+         不该顶着一个「专注 15 分钟」的头衔 */
+      if (isLogRecord(r) || r.type === 'incomplete') return s;
       return s + recordSeconds(r) / 60;
     }, 0)
   );

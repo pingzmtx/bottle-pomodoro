@@ -1269,7 +1269,7 @@
       if (d.getFullYear() !== y || d.getMonth() !== mo || d.getDate() !== da) continue;
       if (isLogRecord(r)) continue; /* 仅记录：不进时段分布（那不是专注时间） */
       let h = d.getHours();
-      let mins = Math.round(_num(r.effectiveSeconds, 0) / 60);
+      let mins = Math.round(focusSeconds(r) / 60);
       hours[h] += mins;
       total += mins;
       if (hours[h] > max) max = hours[h];
@@ -1300,7 +1300,7 @@
       let ds = getDateStr(r.startTime);
       let e = map[ds] || (map[ds] = { p: 0, m: 0, n: 0 });
       e.p += getPomos(r);
-      e.m += Math.round(_num(r.effectiveSeconds, 0) / 60);
+      e.m += Math.round(focusSeconds(r) / 60);
       e.n++;
     }
     _cacheHeat = { key: k, map: map, start: start.getTime(), today: today.getTime() };
