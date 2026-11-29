@@ -18,7 +18,7 @@
  *   - 数据健康：数值防御 sanitizeNumericSettings、sanitizeTreeData、runDataHealthCheck
  *   - 沉浸式专注：immersiveFocus 冒险存档字段与老数据兼容（剧本库/随机剧本已迁移至 06-immersive.js）
  *   - 白帽优化：极简模式/难度档位（档位=时长：简单10/中等25/沉浸式50/大师90分钟）/休息仪式/人机排行榜 的数据字段、词库池与 BOT 玩家配置
- * 函数索引（TOC）：__set__saveCtx/_dataScale/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry/idbWrite/ensureTreeExtras（+69 更多）
+ * 函数索引（TOC）：__set__saveCtx/_dataScale/healAppArrays/bioListRef/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry（+71 更多）
  * ============================================================ */
 
 const STORAGE_KEY = 'tomato_focus_v3';
@@ -106,6 +106,54 @@ function _dataScale(d) {
     });
   }
   return n;
+}
+/* 内容型数组的「形状修复」：加载 / 导入两个入口各过一遍，**只改形状，不删条目**。
+   为什么必须有：读取端到处写 `appData.biographies || []`，而对象是 truthy ——
+   兜底不生效，紧接着 `.map` / `.includes` / `.length` 就炸。
+   用户 2026-11-29 报的「点日记整页空白」就是这个：renderBioSection 里 list.map
+   TypeError。根在 0.6.18 及更早的同步层把数组摊平成 {"0":…,"1":…}
+   （sync.js 0.6.19 才修好合并逻辑），但**摊平后的老数据已经落盘**，
+   加载期的 `if (!x)` 判不出对象，于是永远修不回来。
+   修过会记一笔 window.__shapeRepair + console.warn，错误报告 meta.shape 里能查到。 */
+function healAppArrays(app) {
+  if (!app || typeof app !== 'object') return [];
+  const fields = ['todos', 'records', 'memos', 'selfRewards', 'biographies', 'wishes',
+    'lifeGoals', 'weekFocus', 'reviews', 'habits', 'countdowns', 'habitCats',
+    'unlockedAchievements', 'pendingAchRewards', 'usedTags', 'lifeGoalOrder'];
+  const fixed = [];
+  for (let i = 0; i < fields.length; i++) {
+    const k = fields[i];
+    let v = app[k];
+    if (Array.isArray(v)) continue;
+    /* 备份被二次 JSON 编码成 "[{…}]" 的老档：先还原一层再归形状。
+       JSON.parse 只许出现在这里（pure_core 是零依赖纯函数层，解析属于数据层的事）。 */
+    let tag = typeof v;
+    if (typeof v === 'string') {
+      const s = v.trim();
+      tag = '字符串';
+      v = s ? (function () { try { return JSON.parse(s); } catch (e) { return null; } })() : null;
+    }
+    const arr = asArray(v);
+    app[k] = arr;
+    /* 缺字段（undefined/null/空串）是正常的老存档，不算修复，只补空数组 */
+    if (v === undefined || v === null || v === '') continue;
+    fixed.push(k + '(' + (tag === 'object' ? Object.keys(v).length + '键' : tag) + '→' + arr.length + '条)');
+  }
+  if (fixed.length) {
+    try {
+      window.__shapeRepair = (window.__shapeRepair || []).concat([{ at: new Date().toISOString(), fixed: fixed }]);
+      console.warn('[shape] 数组字段形状修复：' + fixed.join(' '));
+    } catch (e) { if (window.__silent) window.__silent(e, '01b:healAppArrays'); }
+  }
+  return fixed;
+}
+/* 传记列表的**唯一读写入口**：形状坏了就地修好（对象→数组，条目一条不丢），
+   再返回同一个引用 —— 调用方可以放心 `.unshift/.filter/.map`。
+   为什么不让各 UI 自己写 `appData.biographies = asArray(...)`：那会新增越界写入，
+   归属登记（data_ownership.json）会拦；写入口只留在这里，其他人只是"借引用"。 */
+function bioListRef() {
+  if (!Array.isArray(appData.biographies)) appData.biographies = asArray(appData.biographies);
+  return appData.biographies;
 }
 const defaultSettings = {
   workDuration: POMO_DEFAULT_MINUTES,
@@ -973,6 +1021,9 @@ async function loadData() {
          Object.assign 会把 __proto__ 当普通 key 赋值、进而污染 Object.prototype，
          让后面所有「缺什么补什么」的兜底判断失真。纯核心层早就实现了净化，只是加载路径没接。 */
       appData = Object.assign(createDefaultAppData(), deepSanitize(parsed));
+      /* 形状修复必须在版本迁移链与字段级兜底之前：后面那些 `if(!x) x=[]` 的兜底
+         对「对象」不生效，先修形状才能保证后面每一步拿到的是真数组。 */
+      healAppArrays(appData);
       appData.settings = Object.assign({}, defaultSettings, appData.settings || {});
       ensureRoundShape();
       /* 时长守卫：只有用户主动改过单番茄时长(touched=true)才保留，否则一律默认25（清除历史残留如90/20） */ if (
@@ -2000,6 +2051,8 @@ function normalizeBackupData(data) {
   /* 合并前深度净化——备份 JSON 的 __proto__ 自有属性经 Object.assign 会触发原型污染 */
   appData = Object.assign(defaults, deepSanitize(data));
   appData.version = DATA_VERSION;
+  /* 导入的备份同样可能是「数组被摊平成对象」的旧档（见 healAppArrays 注释），先修形状 */
+  healAppArrays(appData);
   /* 数据契约：墓碑取并集 + 给备份里的老记录补 uid / updatedAt（幂等） */
   appData.tombstones = mergeTombstones(_localTombs, appData.tombstones);
   migrateDataContract();
