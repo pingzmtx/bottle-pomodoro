@@ -11,7 +11,7 @@
  * 新增纯函数优先放这里 + tests/unit_pure.js 补用例。
  * @see ARCHITECTURE-DECISIONS.md #2（番茄单一口径）#5（金币账本）#6（收益乘数链）#7（依赖方向单向）
  * ES5/ES6 保守语法（雷区：老浏览器）。
- * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+187 更多）
+ * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+188 更多）
  * ============================================================ */
 function getTodayStr() {
   const d = new Date();
@@ -271,6 +271,18 @@ function calcPomos(effSec, type) {
    专注效率 / 专注时长 / 时长分布 / 最专注时段 / 段位积分 / 成就 / 番茄树 / 金币 / 连击。
    判断一律走本函数，别在别处手写 r.type === 'log'。 */
 function isLogRecord(r) { return !!r && r.type === 'log'; }
+/* 计入「专注时长」的秒数 —— 未完成（incomplete）不计。
+   未完成的语义就是「这一段没有产出专注成果」：番茄账上记 0，时长却照收，
+   于是账本自相矛盾 —— 1 个完整🍅（25 分）+ 1 条 15 分未完成，页面写「专注 40 分钟」，
+   而番茄只有 1 个（用户 2026-11-29 报的正是这一条）。
+   记录本身仍保留 effectiveSeconds：日志里那条还写着「未完成 · 15 分钟」，
+   他看得见自己坐过多久；这里只统一**汇总口径**（统计/日记/目标/成就/段位积分）。
+   判断一律走本函数，别在各处手写 r.type === 'incomplete'。 */
+function focusSeconds(r) {
+  if (!r) return 0;
+  if (isLogRecord(r) || r.type === 'incomplete') return 0;
+  return Number(r.effectiveSeconds) || 0;
+}
 /* ===== 金币抽奖额度（唯一口径）=====
    额度**由 records 现算**：每 perDraw 个折算番茄换 1 次抽奖机会。
    为什么不存 lotteryCount 计数器：计数器是「发放瞬间写死」的，删掉/改掉记录都不会回收，
@@ -369,7 +381,7 @@ function rangeStatsFrom(records, fromStr, toStr) {
     const t = Number(r.startTime);
     if (!(t >= from && t < to)) continue;
     out.pomos += getPomos(r);
-    out.minutes += (Number(r.effectiveSeconds) || 0) / 60;
+    out.minutes += focusSeconds(r) / 60;
     daySet[getDateStr(t)] = 1;
   }
   out.days = Object.keys(daySet).length;
@@ -3702,6 +3714,7 @@ function outboxMerge(list, uid, kind, op, at, cap) {
     REPEAT_WEEK_CN: REPEAT_WEEK_CN,
     getPomos: getPomos,
     isLogRecord: isLogRecord,
+    focusSeconds: focusSeconds,
     lotteryQuotaOf: lotteryQuotaOf,
     lotteryAvailFrom: lotteryAvailFrom,
     TREE_AGE_TIERS: TREE_AGE_TIERS,

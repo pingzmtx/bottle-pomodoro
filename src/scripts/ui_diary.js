@@ -460,7 +460,7 @@ function openCountdownDetail(id) {
     r => r.taskName && r.taskName.includes(c.title) && !isLogRecord(r)
   );
   const pomoCount = related.filter(r => r.type === 'full').length + related.filter(r => r.type === 'half').length * 0.5;
-  const focusMin = Math.floor(related.reduce((s, r) => s + (r.effectiveSeconds || 0), 0) / 60);
+  const focusMin = Math.floor(related.reduce((s, r) => s + focusSeconds(r), 0) / 60);
   document.getElementById('recordDetailTitle').textContent = (c.icon || '📌') + ' ' + c.title;
   document.getElementById('recordDetailBody').innerHTML =
     `<div class="settings-group"><div style="font-size:var(--fs-title);color:var(--text-light);margin-bottom:var(--sp-10);">目标日期：${escapeHtml(c.date)}</div>${c.note ? `<div style="font-size:var(--fs-title);color:var(--text-light);margin-bottom:var(--sp-10);">📝 ${escapeHtml(c.note)}</div>` : ''}<div style="display:flex;justify-content:space-around;text-align:center;margin:var(--sp-12) 0;"><div><div style="font-size:29px;font-weight:800;color: var(--primary-ink);">${days >= 0 ? days : Math.abs(days)}</div><div style="font-size:var(--fs-title);color:var(--text-light);">${days >= 0 ? '剩余天数' : '已过天数'}</div></div><div><div style="font-size:29px;font-weight:800;color: var(--green-ink);">${pomoCount}</div><div style="font-size:var(--fs-title);color:var(--text-light);">关联番茄</div></div><div><div style="font-size:29px;font-weight:800;color: var(--blue-ink);">${focusMin}</div><div style="font-size:var(--fs-title);color:var(--text-light);">专注分钟</div></div></div><div class="modal-buttons" style="margin-top:var(--sp-4)"><button class="modal-btn secondary" style="background:${_isPinned(c) ? 'var(--yellow-dark)' : 'var(--card)'};color:${_isPinned(c) ? 'var(--white)' : 'var(--text)'};" onclick="toggleCountdownPin(${idArg(c.id)});closeModal('recordDetailModal')">${_isPinned(c) ? '📌 已显示在计划页（点此取消）' : '📌 显示在计划页'}</button><button class="modal-btn secondary" onclick="closeModal('recordDetailModal');openEditCountdownModal(${idArg(c.id)})">✏️ 编辑</button></div><div class="modal-buttons" style="margin-top:var(--sp-8)"><button class="modal-btn danger" onclick="deleteCountdown(${idArg(c.id)},'recordDetailModal')">🗑️ 删除</button></div></div>`;
@@ -607,7 +607,7 @@ function onDetailTypeChange() {
   const t = sel.value;
   if (t === 'interrupted') hint.textContent = '打断：旧版本留下的记录类型，只作展示用，不算番茄。改成上面四种之一才会重算口径。';
   else if (t === 'log') hint.textContent = '仅记录：只把这段时间记进日志，不算番茄、不进专注效率、不发金币。';
-  else if (t === 'incomplete') hint.textContent = '未完成：保留时长记录，但不算番茄、占专注效率的分母。';
+  else if (t === 'incomplete') hint.textContent = '未完成：保留时长记录（日志里看得到坐了多久），但不算番茄、不计入专注分钟，只占专注效率的分母。';
   else hint.textContent = '改类型只影响这条记录与统计数据；已发的金币/连击不追溯。';
 }
 
@@ -615,8 +615,9 @@ function openRecordDetail(id) {
   const r = appData.records.find(x => idEq(x.id, id));
   if (!r) return;
   const typeMap = { full: '完整🍅', half: '半个🍅', incomplete: '未完成', interrupted: '打断', log: '仅记录' };
-  /* 「仅记录」的时长只是这段时间的长度，不是专注时长，说明要写清 */
-  const durTxt = isLogRecord(r)
+  /* 「仅记录」「未完成」的时长只是这段时间的长度，不计入专注分钟，说明要写清，
+     否则用户会拿详情里的「15分0秒」去对统计页的「专注 0 分钟」 */
+  const durTxt = isLogRecord(r) || r.type === 'incomplete'
     ? Math.floor((r.effectiveSeconds || 0) / 60) + ' 分钟（不计入专注）'
     : Math.floor(r.effectiveSeconds / 60) + '分' + r.effectiveSeconds % 60 + '秒';
   let interruptHtml = '';

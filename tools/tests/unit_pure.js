@@ -37,6 +37,15 @@ eq('calcPomos 未完成=0', P.calcPomos(1500, 'incomplete'), 0);
 eq('calcPomos 仅记录=0', P.calcPomos(1500, 'log'), 0);
 eq('calcPomos 仅记录超长也=0', P.calcPomos(7200, 'log'), 0);
 ok('isLogRecord 只认 type=log', P.isLogRecord({ type: 'log' }) === true && P.isLogRecord({ type: 'full' }) === false && P.isLogRecord(null) === false);
+
+/* —— focusSeconds：汇总口径用的「计入专注的秒数」（0.6.30）
+      未完成/仅记录归一 0，但记录自身的 effectiveSeconds 不动（日志里仍显示坐过多久） —— */
+eq('focusSeconds 完整照算', P.focusSeconds({ type: 'full', effectiveSeconds: 1500 }), 1500);
+eq('focusSeconds 半个照算', P.focusSeconds({ type: 'half', effectiveSeconds: 750 }), 750);
+eq('focusSeconds 未完成=0', P.focusSeconds({ type: 'incomplete', effectiveSeconds: 900 }), 0);
+eq('focusSeconds 仅记录=0', P.focusSeconds({ type: 'log', effectiveSeconds: 600 }), 0);
+eq('focusSeconds 空记录=0', P.focusSeconds(null), 0);
+eq('focusSeconds 缺字段=0', P.focusSeconds({ type: 'full' }), 0);
 /* CSV 导出的「类型」列用中文（表头全中文，值不该是 full/half/log 这种枚举） */
 eq('typeLabel 完整', P.typeLabel('full'), '完整');
 eq('typeLabel 半个', P.typeLabel('half'), '半个');

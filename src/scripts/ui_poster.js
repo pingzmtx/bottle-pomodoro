@@ -273,12 +273,9 @@ function drawPosterAll(ctx, W, H, th, C, _q) {
 /* 累计专注时长用"完成🍅数换算"——与实际完成的番茄数严格挂钩：
    删补录数据后 C.totalFull/C.totalHalf 自动跟随，避免 effectiveSeconds 虚高/残留
    导致海报显示"999 小时"这种值。
-   完整🍅 ×25 分 + 半个🍅 ×12.5 分 + 未完成按 effectiveSeconds 上限 25 分（防补录幽灵） */
-  const _incMin = (appData.records || []).reduce(function (s, r) {
-    if (r.type === 'incomplete') return s + Math.min(25, Math.round((r.effectiveSeconds || 0) / 60));
-    return s;
-  }, 0);
-  const totalMin = Math.round((C.totalFull || 0) * 25 + (C.totalHalf || 0) * 12.5 + _incMin);
+   完整🍅 ×25 分 + 半个🍅 ×12.5 分。未完成不再计入 —— 海报是拿来晒成绩的，
+   把「没做完的那些」也折算进「累计专注时长」，晒出去的数字就是虚的。 */
+  const totalMin = Math.round((C.totalFull || 0) * 25 + (C.totalHalf || 0) * 12.5);
   const hrs = Math.floor(totalMin / 60);
     _pC(ctx, th.title, W / 2, 198, 86, 900, '#FFFFFF');
     _pC(ctx, '累计专注 · 时间看得见', W / 2, 272, 34, 600, 'rgba(255,255,255,0.5)');

@@ -853,7 +853,9 @@ function logDayStats(dayRecs) {
   (dayRecs || []).forEach(function (r) {
     const s = recordSeconds(r);
     sec += s;
-    if (!isLogRecord(r)) focusSec += s;
+    /* 「专注」只认完成的那部分：未完成与仅记录都不算（focusSeconds 同口径）。
+       sec 仍是这一天所有记录的实际长度，两个数各说各的账。 */
+    if (!isLogRecord(r) && r.type !== 'incomplete') focusSec += s;
     pomo += getPomos(r);
   });
   return {
@@ -867,8 +869,8 @@ function logDayStats(dayRecs) {
 }
 
 /* 一天的摘要文案：`3 条 · 记录 1.2 小时 · 专注 50 分钟 · 🍅 ×2`。
-   两个时长各说各的账：记录 = 每条记录的实际时长合计（含「仅记录」）；
-   专注 = 只算专注型记录的实际时长（仅记录不算）。为 0 的项不占位置。
+   两个时长各说各的账：记录 = 每条记录的实际时长合计（含「仅记录」「未完成」）；
+   专注 = 只算完成型记录的实际时长（仅记录、未完成都不算）。为 0 的项不占位置。
    pomo（折算番茄数）默认跟在最后；日志页的日期头传 false 单独画一个强调色 span。 */
 function logDaySummaryText(st, withPomo) {
   let s = st.count + ' 条';
@@ -1808,17 +1810,20 @@ function renderLogs() {
   });
   const dates = pageDates;
   /* 顶部汇总：当前筛选下「总共干了多少」。三样东西三条账，名字必须各说各的：
-     · 条记录  = 筛选出的条数（含「仅记录」）
-     · 记录时长 = 每条记录的实际时长合计（**含「仅记录」**——补记的「配眼镜 45 分钟」
-                  也是这段时间的长度，只是它不算专注）
-     · 专注时长 = 只算专注型记录的实际秒数（「仅记录」不算），与 logDayStats().focus 同源 */
+     · 条记录  = 筛选出的条数（含「仅记录」「未完成」）
+     · 记录时长 = 每条记录的实际时长合计（**含「仅记录」「未完成」**——补记的
+                  「配眼镜 45 分钟」、半途放弃的 15 分钟，也都是这段时间的长度）
+     · 专注时长 = 只算完成型记录的实际秒数（「仅记录」「未完成」都不算），
+                  与 logDayStats().focus / focusSeconds 同源 */
   let _sumSec = 0,
     _sumFocusSec = 0,
     _sumPomo = 0;
   records.forEach(function (r) {
     const _s = recordSeconds(r);
     _sumSec += _s;
-    if (!isLogRecord(r)) _sumFocusSec += _s;
+    /* 这里曾只判 isLogRecord，漏了 incomplete：「记录 40 分钟」旁边并排写着
+       「专注 40 分钟」，而番茄只有 1 个（2026-11-29 用户报的就是这一格） */
+    if (!isLogRecord(r) && r.type !== 'incomplete') _sumFocusSec += _s;
     _sumPomo += getPomos(r);
   });
   const _sumMin = Math.round(_sumSec / 60);
