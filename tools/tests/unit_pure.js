@@ -2234,10 +2234,19 @@ eq('成长点·today 是脏值 → 0（不抛错）',
   /* opts 是空对象（老调用方传 {}）→ 与三参逐字相同 */
   eq('mergeRemoteRecords opts 空对象 == 三参',
     P.mergeRemoteRecords([{ uid: 'r', updatedAt: 1 }], [{ uid: 'r', updatedAt: 2 }], [], {}).updated, 1);
-  /* mergeKeyedMap：两侧时间戳相等 → 保留本地（不抖） */
-  eq('mergeKeyedMap 时间戳相等 → 保留本地',
-    P.mergeKeyedMap({ d1: { plan: '本地', updatedAt: 5 } }, { d1: { plan: '远端', updatedAt: 5 } },
-      (k) => 'diary_' + k, (v) => (v && Number(v.updatedAt)) || 0, null).changed, 0);
+  /* mergeKeyedMap：两侧时间戳相等 → 不能各留各的（0.6.14 起按内容确定性决胜）
+     ★ 这条原来断言「保留本地、changed 0」。0.6.14 修掉了这个规则：两端都没
+       updatedAt（都是 0）是最常见的情况，各留各的会让界面显示「同步完成」、
+       同一天的日记内容却不一样，而指纹只含 key:时间，永远发现不了。
+       现在的契约是**收敛**：不管谁是本地，两边算出来必须是同一份。 */
+  {
+    const tieA = P.mergeKeyedMap({ d1: { plan: '本地', updatedAt: 5 } }, { d1: { plan: '远端', updatedAt: 5 } },
+      (k) => 'diary_' + k, (v) => (v && Number(v.updatedAt)) || 0, null);
+    const tieB = P.mergeKeyedMap({ d1: { plan: '远端', updatedAt: 5 } }, { d1: { plan: '本地', updatedAt: 5 } },
+      (k) => 'diary_' + k, (v) => (v && Number(v.updatedAt)) || 0, null);
+    eq('mergeKeyedMap 时间戳相等 → 按内容决胜且两端收敛到同一份',
+      [tieA.map.d1.plan, tieB.map.d1.plan], ['远端', '远端']);
+  }
   /* mergeSetMap：远端数组里有重复日期 → 只加一次 */
   eq('mergeSetMap 远端重复日期只加一次',
     P.mergeSetMap({ 1: ['2026-11-19'] }, { 1: ['2026-11-20', '2026-11-20'] }).map[1], ['2026-11-19', '2026-11-20']);

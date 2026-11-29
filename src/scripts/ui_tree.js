@@ -1813,6 +1813,7 @@ function renderTreeGrowthMeta() {
    每天一片地、地里按**番茄**种树，攒的是「林子有多密」，而不是「一棵树有多大」。
    树的口径 / 里程碑 / 展示窗口全在 pure_core.js，
    这里只把算好的林子画出来 —— 不自己数数、不写死任何数字。 */
+
 function renderForestPanel() {
   const el = document.getElementById('treeForestPanel');
   if (!el) return;

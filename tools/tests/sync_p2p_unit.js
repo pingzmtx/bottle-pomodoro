@@ -689,7 +689,10 @@ test('fp-all-constant', function () {
     return { once: _fpAll(), twice: _fpAll() };
   })()`);
   eq('fp-all-constant 同一份数据两次调用相同', r.once, r.twice);
-  eq('fp-all-constant 逐字等于写死的常量', r.once, '14d5e542');
+  /* 0.6.17：指纹纳入 24 个对象块（settings/tree/…），整包哈希随之变化。
+     这条断言的意义是「同一份代码在两端算出同一个值」——常量必须跟着算法改，
+     否则它测的就不是一致性，而是「代码没动过」。 */
+  eq('fp-all-constant 逐字等于写死的常量', r.once, '5925f327');
 });
 
 test('fp-no-uid-excluded', function () {
@@ -1782,7 +1785,7 @@ test('migrate-uid-all-collections', function () {
       reward: appData.selfRewards[0].uid, wish: appData.wishes[0].uid,
       diaryUid: appData.diaries['2026-11-20'].uid
     };
-    return { first: first, second: second, keys48: Object.keys(createDefaultAppData()).length };
+    return { first: first, second: second, keys50: Object.keys(createDefaultAppData()).length };
   })()`);
   eq('migrate-uid-all-collections 四个集合都补了 uid',
     [r.first.area, r.first.hcat, r.first.reward, r.first.wish].map(function (u) { return /^[a-z]+_/.test(String(u)); }),
@@ -1797,7 +1800,8 @@ test('migrate-uid-all-collections', function () {
     ['number', 'number', 'number', 'number']);
   eq('migrate-uid-all-collections 第二次迁移 uid 不变', r.second,
     { area: r.first.area, hcat: r.first.hcat, reward: r.first.reward, wish: r.first.wish, diaryUid: r.first.diaryUid });
-  eq('migrate-uid-all-collections 默认数据仍是 48 个顶层键（46+2）', r.keys48, 48);
+  /* 0.6.17：+metaAt（对象块时间戳旁表）→ 46+3 = 49 */
+  eq('migrate-uid-all-collections 默认数据仍是 50 个顶层键（46+4）', r.keys50, 50);
 });
 
 test('save-status-matrix', function () {
@@ -2027,7 +2031,7 @@ function syncOnce(A, B, sidA, sidB, didA, didB, t1, opts) {
     const t = call(A, 'tomb', a);
     const ap = call(B, 'apply', {
       sid: sidB, peerId: didA, part: 20 + tn, payload: J(t.payload || {}),
-      last: !!t.last, skewMs: 0, deferSave: true, deferRender: true
+      last: !!t.last, skewMs: 0, dir: 'push', deferSave: true, deferRender: true
     });
     if (ap && ap.ok === false) seen.steps.push(['tomb.apply', false, ap.error]);
     tn++;
@@ -2041,7 +2045,7 @@ function syncOnce(A, B, sidA, sidB, didA, didB, t1, opts) {
     const t = call(A, 'build', { peerId: didB, sid: sidA, maxBytes: 512 * 1024, cursor: cur });
     const ap = call(B, 'apply', {
       sid: sidB, peerId: didA, part: 1000 + part, payload: J(t.payload || {}),
-      last: !!t.last, skewMs: 0, deferSave: true, deferRender: true
+      last: !!t.last, skewMs: 0, dir: 'push', deferSave: true, deferRender: true
     });
     if (ap && ap.ok === false) seen.steps.push(['build.apply', false, ap.error]);
     pushed += Number(t.count) || 0;
@@ -2059,7 +2063,7 @@ function syncOnce(A, B, sidA, sidB, didA, didB, t1, opts) {
     });
     const ap = call(A, 'apply', {
       sid: sidA, peerId: didB, part: 500 + ppart, payload: J(c.payload || {}),
-      last: !!c.last, skewMs: 0, deferSave: true, deferRender: true
+      last: !!c.last, skewMs: 0, dir: 'pull', deferSave: true, deferRender: true
     });
     if (ap && ap.ok === false) seen.steps.push(['pull.apply', false, ap.error]);
     if (ap && ap.applied) {
@@ -2096,7 +2100,7 @@ function syncOnce(A, B, sidA, sidB, didA, didB, t1, opts) {
       });
       const ap = call(B, 'apply', {
         sid: sidB, peerId: didA, part: 2000 + fpart, payload: J(c.payload || {}),
-        last: !!c.last, skewMs: 0, deferSave: true, deferRender: true
+        last: !!c.last, skewMs: 0, dir: 'push', deferSave: true, deferRender: true
       });
       if (ap && ap.ok === false) seen.steps.push(['fix.apply', false, ap.error]);
       fixed += Number(c.count) || 0;
@@ -2300,6 +2304,157 @@ test('dual-peer-cat-stale 水位推进后，对方更旧的分类仍必须补过
     { commit: true, since: t1 - 1000 });
   eq('dual-peer-cat-stale 第二轮首轮即相等', r2.equal, true);
   eq('dual-peer-cat-stale 第二轮无新增', R(A, 'appData.habitCats.length'), 2);
+});
+
+/* ====================================================================== */
+/*  0.6.17：对象块（settings / tree / …）                                 */
+/* ====================================================================== */
+test('obj-sync-theme 主题（玫瑰松）会同步到另一台', function () {
+  const A = fresh();
+  const B = fresh();
+  const t0 = 1700000000000;
+  R(A, `appData.settings = Object.assign({}, appData.settings, { theme: 'rosepine' });
+       appData.metaAt = Object.assign({}, appData.metaAt, { settings: ${t0 + 5000} });`);
+  R(B, `appData.settings = Object.assign({}, appData.settings, { theme: 'tomato' });
+       appData.metaAt = Object.assign({}, appData.metaAt, { settings: ${t0} });`);
+
+  const s = syncOnce(A, B, 'sa_obj', 'sb_obj', 'didA', 'didB', Date.now(), { since: t0 });
+  eq('obj-sync-theme B 的主题变成玫瑰松', R(B, 'appData.settings.theme'), 'rosepine');
+  eq('obj-sync-theme A 没被更旧的番茄覆盖', R(A, 'appData.settings.theme'), 'rosepine');
+  ok('obj-sync-theme 两端指纹相等', (s.equal === true || s.equalAfterFix === true),
+    'first=' + s.equal + ' afterFix=' + s.equalAfterFix + ' diff=[' + (s.diffAfterFix || s.diff || []).join(',') + ']');
+});
+
+test('obj-sync-lww 更新的那一端胜出（旧值不会把新值盖回去）', function () {
+  const A = fresh();
+  const B = fresh();
+  const t0 = 1700000000000;
+  R(A, `appData.settings = Object.assign({}, appData.settings, { theme: 'tomato' });
+       appData.metaAt = Object.assign({}, appData.metaAt, { settings: ${t0} });`);
+  R(B, `appData.settings = Object.assign({}, appData.settings, { theme: 'rosepine' });
+       appData.metaAt = Object.assign({}, appData.metaAt, { settings: ${t0 + 9000} });`);
+
+  const s = syncOnce(A, B, 'sa_lww', 'sb_lww', 'didA', 'didB', Date.now(), { since: t0 });
+  eq('obj-sync-lww 发起方 A 拿到更新的玫瑰松', R(A, 'appData.settings.theme'), 'rosepine');
+  eq('obj-sync-lww B 保持玫瑰松', R(B, 'appData.settings.theme'), 'rosepine');
+  ok('obj-sync-lww 指纹相等', (s.equal === true || s.equalAfterFix === true),
+    'diff=[' + (s.diffAfterFix || s.diff || []).join(',') + ']');
+});
+
+test('obj-sync-tree 成长树（物种/等级）也会过去', function () {
+  const A = fresh();
+  const B = fresh();
+  const t0 = 1700000000000;
+  R(A, `appData.tree.species = 'rose'; appData.tree.points = 4321; appData.tree.plantedSpecies = ['tomato','rose'];
+       appData.metaAt = Object.assign({}, appData.metaAt, { tree: ${t0 + 7000} });`);
+  R(B, `appData.metaAt = Object.assign({}, appData.metaAt, { tree: ${t0} });`);
+  syncOnce(A, B, 'sa_tree', 'sb_tree', 'didA', 'didB', Date.now(), { since: t0 });
+  eq('obj-sync-tree B 的树物种同步为 rose', R(B, 'appData.tree.species'), 'rose');
+  eq('obj-sync-tree B 的树积分同步', R(B, 'appData.tree.points'), 4321);
+});
+
+test('obj-stamp 只有内容真变了才打时间戳（防两端乒乓）', function () {
+  const w = fresh();
+  const r = R(w, `(function () {
+    __objSigSnapshot();
+    var before = __objTs('settings');
+    saveDataNow();
+    var same = __objTs('settings');
+    appData.settings.theme = 'rosepine';
+    saveDataNow();
+    var after = __objTs('settings');
+    return { before: before, same: same, after: after };
+  })()`);
+  eq('obj-stamp 内容没变不打戳', r.same, r.before);
+  ok('obj-stamp 内容变了才打戳', r.after > r.before, r.before + ' -> ' + r.after);
+});
+
+test('obj-sync-zero-ts 老数据没有时间戳时，发起方（刚改过的那台）赢', function () {
+  const A = fresh();
+  const B = fresh();
+  /* 老 APK 升上来的真实状态：settings 有内容，但 metaAt 是空对象（全是 0）。
+     这时 LWW 无从判断谁新 —— 规则是「发起方赢」，因为点同步的那台通常就是
+     用户刚刚改过设置的那台。
+     ★ 真机上发起方是「先 push 再 pull」，所以应答方在 push 阶段就已经被改成
+       发起方的值了；这条 dir 规则是顺序万一变化（或 push 失败重试）时的兜底。 */
+  R(A, `appData.settings = Object.assign({}, appData.settings, { theme: 'rosepine' }); appData.metaAt = {};`);
+  R(B, `appData.settings = Object.assign({}, appData.settings, { theme: 'tomato' }); appData.metaAt = {};`);
+  syncOnce(A, B, 'sa_z', 'sb_z', 'didA', 'didB', Date.now(), { since: 0 });
+  eq('obj-sync-zero-ts 发起方 A 保持玫瑰松', R(A, 'appData.settings.theme'), 'rosepine');
+  eq('obj-sync-zero-ts 应答方 B 被覆盖为玫瑰松', R(B, 'appData.settings.theme'), 'rosepine');
+});
+
+/* ====================================================================== */
+/*  0.6.19：对象块里的「非对象」值（布尔 / 数组）                          */
+/* ====================================================================== */
+
+test('obj-sync-nonobj 布尔与数组也要落地（人物志回填 / 目标顺序）', function () {
+  /* 真机症状：同步完成，界面永远挂着「没对上的：人物志回填」。
+     bioBackfillDone 是**布尔**，lifeGoalOrder 是**数组**，
+     而合并端以前只有一句 `typeof rv !== 'object'` 就跳过 ——
+     这两类从来没有落地过，所以每次都比不上。 */
+  const A = fresh();
+  const B = fresh();
+  const t0 = 1700000000000;
+  R(A, `appData.bioBackfillDone = true;
+       appData.lifeGoalOrder = ['g1','g2','g3'];
+       appData.metaAt = Object.assign({}, appData.metaAt, {
+         bioBackfillDone: ${t0 + 5000}, lifeGoalOrder: ${t0 + 5000} });`);
+  R(B, `appData.bioBackfillDone = false;
+       appData.lifeGoalOrder = ['g2'];
+       appData.metaAt = Object.assign({}, appData.metaAt, {
+         bioBackfillDone: ${t0}, lifeGoalOrder: ${t0} });`);
+
+  const s = syncOnce(A, B, 'sa_no', 'sb_no', 'didA', 'didB', Date.now(), { since: t0 });
+  eq('obj-sync-nonobj B 的回填标记变成 true', R(B, 'appData.bioBackfillDone'), true);
+  eq('obj-sync-nonobj B 的目标顺序变成 A 的', JSON.stringify(R(B, 'appData.lifeGoalOrder')), '["g1","g2","g3"]');
+  ok('obj-sync-nonobj 两端指纹相等', (s.equal === true || s.equalAfterFix === true),
+    'first=' + s.equal + ' afterFix=' + s.equalAfterFix + ' diff=[' + (s.diffAfterFix || s.diff || []).join(',') + ']');
+});
+
+test('obj-sync-nonobj-or 回填标记是「做过就是做过」，不能被 false 盖回去', function () {
+  /* 语义：bioBackfillOnce 只会执行一次，标记一旦 true 就不该变回 false。
+     若按纯 LWW，一台新装的（false，且戳更新）会把老机的 true 覆盖掉，
+     老机下次启动又会重跑一遍补记，凭空多出重复的人物志。 */
+  const A = fresh();
+  const B = fresh();
+  const t0 = 1700000000000;
+  R(A, `appData.bioBackfillDone = true;
+       appData.metaAt = Object.assign({}, appData.metaAt, { bioBackfillDone: ${t0} });`);
+  R(B, `appData.bioBackfillDone = false;
+       appData.metaAt = Object.assign({}, appData.metaAt, { bioBackfillDone: ${t0 + 9000} });`);
+
+  const s = syncOnce(A, B, 'sa_or', 'sb_or', 'didA', 'didB', Date.now(), { since: t0 });
+  eq('obj-sync-nonobj-or A 保持 true', R(A, 'appData.bioBackfillDone'), true);
+  eq('obj-sync-nonobj-or B 也被置为 true（OR 合并）', R(B, 'appData.bioBackfillDone'), true);
+  ok('obj-sync-nonobj-or 两端指纹相等', (s.equal === true || s.equalAfterFix === true),
+    'diff=[' + (s.diffAfterFix || s.diff || []).join(',') + ']');
+});
+
+test('obj-sync-union 累积型数组取并集，且两端顺序一致（能收敛）', function () {
+  /* 并集若保留各自顺序，A 得 [a,b,c]、B 得 [b,c,a] —— 内容一样但 _canon 有序，
+     指纹仍不同，界面就会永远挂着「没对上」。所以并集之后必须排序。 */
+  const A = fresh();
+  const B = fresh();
+  const t0 = 1700000000000;
+  R(A, `appData.usedTags = ['a','b'];
+       appData.unlockedAchievements = ['x'];
+       appData.metaAt = Object.assign({}, appData.metaAt, {
+         usedTags: ${t0}, unlockedAchievements: ${t0} });`);
+  R(B, `appData.usedTags = ['b','c'];
+       appData.unlockedAchievements = ['y'];
+       appData.metaAt = Object.assign({}, appData.metaAt, {
+         usedTags: ${t0}, unlockedAchievements: ${t0} });`);
+
+  const s = syncOnce(A, B, 'sa_u', 'sb_u', 'didA', 'didB', Date.now(), { since: t0 });
+  const ta = JSON.stringify(R(A, 'appData.usedTags'));
+  const tb = JSON.stringify(R(B, 'appData.usedTags'));
+  eq('obj-sync-union 两端标签完全一样', ta, tb);
+  eq('obj-sync-union 三个标签都在', ta, '["a","b","c"]');
+  eq('obj-sync-union 两端成就完全一样',
+    JSON.stringify(R(A, 'appData.unlockedAchievements')), JSON.stringify(R(B, 'appData.unlockedAchievements')));
+  ok('obj-sync-union 两端指纹相等', (s.equal === true || s.equalAfterFix === true),
+    'first=' + s.equal + ' afterFix=' + s.equalAfterFix + ' diff=[' + (s.diffAfterFix || s.diff || []).join(',') + ']');
 });
 
 /* ====================================================================== */
