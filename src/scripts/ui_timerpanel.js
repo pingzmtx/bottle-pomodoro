@@ -20,7 +20,8 @@ function updateTodayStats() {
   const full = todayRecords.filter(r => r.type === 'full').length;
   const half = todayRecords.filter(r => r.type === 'half').length;
   const interruptCount = todayRecords.reduce((s, r) => s + (r.interruptions ? r.interruptions.length : 0), 0);
-  const todayMinutes = Math.floor(todayRecords.reduce((s, r) => s + (r.effectiveSeconds || 0), 0) / 60);
+  /* 今日专注分钟：只算完成了的那部分（focusSeconds 把 incomplete 归一为 0） */
+  const todayMinutes = Math.floor(todayRecords.reduce((s, r) => s + focusSeconds(r), 0) / 60);
   fxVal(document.getElementById('todayFull'), full);          /* E4-04 今日完整🍅 */
   fxVal(document.getElementById('todayHalf'), half);          /* E4-04 今日半个🍅 */
   document.getElementById('todayInterrupt').textContent = interruptCount;

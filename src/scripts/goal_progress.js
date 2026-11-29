@@ -932,7 +932,11 @@
          降级写法与 00_pure_core 的 pomosOf 保持一致。 */
       var pomo = _pomoOf(r);
       out.pomo += pomo > 0 ? pomo : 0;
-      var sec = num(r.effectiveSeconds);
+      /* 未完成/仅记录不算专注分钟：本文件要能在 node 里单跑（单测直接 require），
+         所以这里内联判断，不调 00_pure_core 的 focusSeconds（那条依赖只在浏览器里成立）。
+         口径与 focusSeconds 必须保持一致，改一处记得改两处。 */
+      var sec =
+        r.type === 'incomplete' || r.type === 'log' ? 0 : num(r.effectiveSeconds);
       if (sec > 0) out.minutes += Math.max(1, Math.round(sec / 60));
       var name = String(r.taskName == null ? '' : r.taskName).trim();
       if (name && out.tasks.indexOf(name) < 0) out.tasks.push(name);

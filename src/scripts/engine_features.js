@@ -59,7 +59,8 @@ function getAchievements() {
   const totalMinutes = Math.floor(
     (appData.records || []).reduce(function (s, r) {
       if (isLogRecord(r)) return s; /* 仅记录：不计入「累计专注分钟」成就 */
-      return s + (r.effectiveSeconds || 0) / 60;
+      /* 未完成同样不计：成就门坎是「累计专注了多少」，番茄账 0 的时段不能顶数 */
+      return s + focusSeconds(r) / 60;
     }, 0)
   );
   const uniqueTasks = new Set(

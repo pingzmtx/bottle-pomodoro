@@ -69,8 +69,9 @@ function buildStatsDateIndex(records) {
     b.pomos += getPomos(r);
     /* 累加秒、按天取整一次（不是逐条 floor）：一条 59 秒的零头逐条丢掉，
        一天七八条就能少报 3~4 分钟，和日志页/日记页按秒算出来的数对不上。
-       （「仅记录」在上面的 isLogRecord 早退里已经排除，这里不必再判。） */
-    b.minutes += (r.effectiveSeconds || 0) / 60;
+       （「仅记录」在上面的 isLogRecord 早退里已经排除；「未完成」走 focusSeconds
+       归一为 0 —— 番茄记 0 而时长照收，会出现「1 个🍅 = 40 分钟」的错账。） */
+    b.minutes += focusSeconds(r) / 60;
     if (r.energy) {
       b.energySum += r.energy;
       b.energyN++;
@@ -344,8 +345,11 @@ const _avgSince = Date.now() - DIST_WINDOW_DAYS * DAY_MS;
 (appData.records || []).forEach(function (r) {
   if (isLogRecord(r)) return; /* 仅记录：不进平均专注时长 */
   if ((r.startTime || 0) < _avgSince) return; /* 与时长分布同窗口 */
-  if (r.effectiveSeconds) {
-    _durSum += r.effectiveSeconds;
+  /* 未完成不进「平均专注时长」：这个均值的意义是「一个番茄大概坐多久」，
+     把半途放弃的那段混进分母，会让均值越来越短、越看越像在退步 */
+  const _fs = focusSeconds(r);
+  if (_fs) {
+    _durSum += _fs;
     _durN++;
   }
 });
@@ -359,7 +363,10 @@ const durBuckets = [0, 0, 0, 0];
 (appData.records || []).forEach(function (r) {
   if (isLogRecord(r)) return; /* 仅记录：不进时长分布 */
   if ((r.startTime || 0) < _distSince) return; /* 窗口外：不参与分布 */
-  const m = (r.effectiveSeconds || 0) / 60;
+  /* 未完成不进分布：这张图的横轴是「一个番茄坐多久」，
+     半途放弃的那段（哪怕 3 分钟）会把 <15 的桶堆满，看着像全是碎片 */
+  const m = focusSeconds(r) / 60;
+  if (!m) return;
   if (m < 15) durBuckets[0]++;
   else if (m < 25) durBuckets[1]++;
   else if (m < 35) durBuckets[2]++;
@@ -418,7 +425,7 @@ const taskAgg = {};
   if (r.type === 'full') g.full++;
   else if (r.type === 'half') g.half++;
   else if (r.type === 'incomplete') g.inc++;
-  g.sec += r.effectiveSeconds || 0;
+  g.sec += focusSeconds(r);
 });
 /* 近 30 天有产出（记录过番茄）的计划任务里，真正被勾选完成的占比。
    与「全量任务完成率」互补：全量口径会被陈年未清理的僵尸任务拖低，
@@ -566,7 +573,9 @@ function calcFocusRank(today, totals) {
 const focusMinRaw = Math.round(
   (appData.records || []).reduce(function (s, r) {
     if (isLogRecord(r)) return s; /* 仅记录：不计段位积分（积分只看专注时长+番茄质量） */
-    return s + (r.effectiveSeconds || 0);
+    /* 未完成只拿下面冲刺区那 1 分保底（「你来过」的鼓励），不再按分钟计分 ——
+       否则「跑满 25 分钟但选未完成」比「老老实实记半个🍅」还多拿 24 分 */
+    return s + focusSeconds(r);
   }, 0) / 60
 );
 /* 冲段机制（冲刺区）：每天前 8 个🍅(折算)积分照旧 → 原 5 年曲线完全不受影响；
@@ -601,7 +610,7 @@ Object.keys(_dayGroups).forEach(function (_ds) {
   let _pomos = 0;
   _recs.forEach(function (r) {
     if (isLogRecord(r)) return; /* 仅记录：不进冲刺区积分 */
-    const _sec = Math.floor((r.effectiveSeconds || 0) / 60);
+    const _sec = Math.floor(focusSeconds(r) / 60);
     let _pts = _sec;
     if (r.type === 'full') _pts += 5;
     else if (r.type === 'half') _pts += 2;
@@ -1313,7 +1322,7 @@ const ANALYZERS = {
         });
         let p = 0;
         rs.forEach(function (r) {
-          const pts = (r.effectiveSeconds || 0) / 60 + (r.type === 'full' ? 5 : r.type === 'half' ? 2 : 1);
+          const pts = focusSeconds(r) / 60 + (r.type === 'full' ? 5 : r.type === 'half' ? 2 : 1);
           if (p >= 8) tot += pts * mult;
           else tot += pts;
           p += getPomos(r);
@@ -1493,12 +1502,17 @@ function monthStats(y, m) {
     if (isLogRecord(r)) return; /* 仅记录：不进月度汇总 */
     const d = new Date(r.startTime);
     if (d.getFullYear() === y && d.getMonth() === m) {
-      const sec = r.effectiveSeconds || 0;
+      /* 月/年图是「专注产出的走势」，未完成不计（与统计页同一个 focusSeconds） */
+      const sec = focusSeconds(r);
       out.min += sec / 60;
       out.pomos += getPomos(r);
-      const day = d.getDate();
-      if (!out.days[day]) out.days[day] = 0;
-      out.days[day] += sec / 60;
+      /* 只有真有专注的日子才落点：否则「今天只跑了一条未完成」也会在图上
+         留一个 0 分钟的柱子，活跃天数跟着虚增 */
+      if (sec > 0) {
+        const day = d.getDate();
+        if (!out.days[day]) out.days[day] = 0;
+        out.days[day] += sec / 60;
+      }
     }
   });
   out.min = Math.round(out.min);
