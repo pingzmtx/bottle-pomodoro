@@ -89,7 +89,7 @@ function checkBiographyEvents() {
   if (BIO_AUTO_OFF) {
     if (events.length) {
       events.forEach(function (b) {
-        appData.biographies.unshift({ date: today, key: b.key, title: b.title, text: b.text, edited: false });
+        bioListRef().unshift({ date: today, key: b.key, title: b.title, text: b.text, edited: false });
       });
       saveData();
       renderBioSection();
@@ -131,7 +131,7 @@ function checkBiographyEvents() {
       return s + getPomos(r);
     }, 0);
     const _footCount =
-      (appData.biographies || []).filter(function (b) {
+      bioListRef().filter(function (b) {
         return /^footprint_/.test(b.key);
       }).length + 1;
     const b = bioText('footprint', { week: _footCount, pomos: _weekPomos, total: _totalPomos, streak: streak });
@@ -190,7 +190,7 @@ function checkBiographyEvents() {
   });
   if (events.length) {
     events.forEach(function (b) {
-      appData.biographies.unshift({ date: today, key: b.key, title: b.title, text: b.text, edited: false });
+      bioListRef().unshift({ date: today, key: b.key, title: b.title, text: b.text, edited: false });
     });
     saveData();
     renderBioSection();
@@ -299,7 +299,7 @@ function jumpBioPage(p) {
 }
 function renderBioSection() {
   const mainBox = document.getElementById('bioSection');
-  const list = appData.biographies || [];
+  const list = bioListRef();
   if (!mainBox) return;
   /* 搜索框是「边打字边筛」的：这个函数会整块重建 innerHTML，输入框本身也被换掉 ——
      不把焦点和光标位置捞回来，手机上是「敲一个字键盘就收、光标跳到开头」。

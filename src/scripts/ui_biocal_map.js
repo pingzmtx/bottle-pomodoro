@@ -25,7 +25,7 @@ function bioCalToday() {
 }
 let _bioEditIdx = -1;
 function editBio(i) {
-  const list = appData.biographies || [];
+  const list = bioListRef();
   if (!list[i]) return;
   _bioEditIdx = i;
   const ta = document.getElementById('bioEditText');
@@ -36,7 +36,7 @@ function editBio(i) {
 }
 function saveBioEdit() {
   const ta = document.getElementById('bioEditText');
-  const list = appData.biographies || [];
+  const list = bioListRef();
   if (_bioEditIdx < 0 || !list[_bioEditIdx]) return;
   const v = ta ? ta.value.trim() : '';
   if (!v) {

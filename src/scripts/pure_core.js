@@ -11,7 +11,7 @@
  * 新增纯函数优先放这里 + tests/unit_pure.js 补用例。
  * @see ARCHITECTURE-DECISIONS.md #2（番茄单一口径）#5（金币账本）#6（收益乘数链）#7（依赖方向单向）
  * ES5/ES6 保守语法（雷区：老浏览器）。
- * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+188 更多）
+ * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+189 更多）
  * ============================================================ */
 function getTodayStr() {
   const d = new Date();
@@ -584,6 +584,27 @@ function deepSanitize(v) {
     if (Object.prototype.hasOwnProperty.call(v, k)) o[k] = deepSanitize(v[k]);
   }
   return o;
+}
+/* 「本该是数组」的字段强行归一成数组 —— 只修形状，不丢条目。
+   症状（用户 2026-11-29 报「点日记整页空白」）：传记字段变成了
+   {"0":{…},"1":{…}} 这样的对象，而读取端写的是 `list = 该字段 || []` ——
+   对象是 truthy，兜底不生效，下一行 `.map(...)` 直接 TypeError: list.map is not a function。
+   来源是 0.6.18 及更早的同步层：数组被 Object.assign 按 key 摊平（见 sync.js 0.6.19 注释）。
+   合并逻辑修好了，**已经摊平的老数据还留在盘上**，而加载期 `if (!该字段)` 的兜底
+   判不出对象，于是永远修不回来 —— 只能靠这里。
+   只管形状：数组原样（同一引用）；普通对象按 key 取值拼回数组（数字键按数值升序，
+   其余按原顺序跟在后面）；其余一律 []。
+   为什么不直接给 []：对象里装的是用户真写过的传记/成就/标签，丢形状不等于丢内容。
+   ★ 字符串形态（备份被二次 JSON 编码成 "[{…}]"）这里**故意不解析**：
+     本文件是零依赖纯函数层，JSON.parse 会被层级检查判成"依赖引擎的 parse"。
+     那一段放在 engine_data 的 healAppArrays 里做（那里本来就允许 parse）。 */
+function asArray(v) {
+  if (Array.isArray(v)) return v;
+  if (!v || typeof v !== 'object') return [];
+  const num = [], other = [];
+  Object.keys(v).forEach(function (k) { (/^\d+$/.test(k) ? num : other).push(k); });
+  num.sort(function (a, b) { return Number(a) - Number(b); });
+  return num.concat(other).map(function (k) { return v[k]; });
 }
 /* ===== 日志相邻记录合并（纯函数 · 只服务展示层）=====
  * 场景一：同一件任务连着做了两段（满 25 分钟结算后紧接着又开一轮），
@@ -3715,6 +3736,7 @@ function outboxMerge(list, uid, kind, op, at, cap) {
     getPomos: getPomos,
     isLogRecord: isLogRecord,
     focusSeconds: focusSeconds,
+    asArray: asArray,
     lotteryQuotaOf: lotteryQuotaOf,
     lotteryAvailFrom: lotteryAvailFrom,
     TREE_AGE_TIERS: TREE_AGE_TIERS,

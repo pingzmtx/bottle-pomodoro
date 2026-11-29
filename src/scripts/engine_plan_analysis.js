@@ -305,7 +305,7 @@ function processWeeklyBadges() {
             const _bb = UIFX.bioText('badge_new', { name: b.name, icon: b.icon });
             if (_bb) {
               _bb.key = 'badge_' + b.id + '_' + weekStr;
-              appData.biographies.unshift({
+              bioListRef().unshift({
                 date: weekStr,
                 key: _bb.key,
                 title: _bb.title,

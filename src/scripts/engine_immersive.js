@@ -2076,10 +2076,9 @@ function immersiveOnTomatoSettled(type) {
 function recordRandomAdventureBio(script, ending) {
   try {
     if (!script || !script.id || script.id.indexOf('rnd_') !== 0) return;
-    if (!Array.isArray(appData.biographies)) appData.biographies = [];
     const _names = { perfect: '完美结局', fail: '失败结局', bad: '坏结局' };
     const _sec = (script.endings || {})[ending] || {};
-    appData.biographies.unshift({
+    bioListRef().unshift({
       date: getTodayStr(),
       key: 'adv_random_' + script.id,
       title: '🎲 冒险：' + (script.series || '随机剧本'),

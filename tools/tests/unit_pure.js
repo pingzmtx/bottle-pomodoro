@@ -46,6 +46,21 @@ eq('focusSeconds 未完成=0', P.focusSeconds({ type: 'incomplete', effectiveSec
 eq('focusSeconds 仅记录=0', P.focusSeconds({ type: 'log', effectiveSeconds: 600 }), 0);
 eq('focusSeconds 空记录=0', P.focusSeconds(null), 0);
 eq('focusSeconds 缺字段=0', P.focusSeconds({ type: 'full' }), 0);
+
+/* —— asArray：本该是数组的字段被写成别的形状（0.6.31 · 点日记白屏的根）
+   0.6.18 及更早的同步层把数组按 key 摊平成 {"0":…,"1":…}，`.map` 直接 TypeError。
+   要求：只修形状、不丢条目；数组原样（同一引用）—— 调用方 unshift 才写得回去。 —— */
+const _arr = [1, 2];
+ok('asArray 数组原样返回（同一引用）', P.asArray(_arr) === _arr);
+eq('asArray 摊平对象按数字键还原', P.asArray({ 1: 'b', 0: 'a' }), ['a', 'b']);
+eq('asArray 摊平对象带非数字键', P.asArray({ 0: 'a', note: 'x' }), ['a', 'x']);
+eq('asArray JSON 字符串不在此层解析（数据层 healAppArrays 负责）', P.asArray('[{"t":1}]'), []);
+eq('asArray 普通字符串=空数组', P.asArray('{"0":"a"}'), []);
+eq('asArray 空串=空数组', P.asArray('  '), []);
+eq('asArray null/undefined=空数组', P.asArray(null), []);
+eq('asArray 数字/布尔=空数组', P.asArray(3), []);
+ok('asArray 布尔 false 也是空数组', Array.isArray(P.asArray(false)));
+ok('asArray 空对象=空数组', Array.isArray(P.asArray({})) && P.asArray({}).length === 0);
 /* CSV 导出的「类型」列用中文（表头全中文，值不该是 full/half/log 这种枚举） */
 eq('typeLabel 完整', P.typeLabel('full'), '完整');
 eq('typeLabel 半个', P.typeLabel('half'), '半个');
