@@ -3345,6 +3345,18 @@ def c134_diary_bio_shape():
         name, okv = _r[0], _r[1]
         check(okv, name)
 
+@case("C135 烦恼瓶：只存三个数字 / 12 颗封一瓶 / 刷新还在 / 入口只在日记页（2026-11-29）", tier="feature", owner="ui_worry engine_data")
+def c135_worry_bottle():
+    """用户要给网站和安卓端加「烦恼瓶」：写下来、揉成团、丢掉。
+
+    它的价值全在**不存**上 —— 文字在点下按钮那一帧就清空，落盘的只有
+    {rot,dx,dy} 三个视觉参数；满 12 颗封一瓶，封存架只显示「12 颗 · 日期」。
+    断言因此主要盯「不该留下的东西有没有留下来」，顺带守容量与入口显隐。"""
+    res = json.loads(js(_case_js("c135_worry_bottle.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
 def main():
     global ws, js, JS_ERRORS, PROFILE, PORT, CURRENT_CASE
     _guard_stale()

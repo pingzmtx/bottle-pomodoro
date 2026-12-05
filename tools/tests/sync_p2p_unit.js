@@ -1800,8 +1800,9 @@ test('migrate-uid-all-collections', function () {
     ['number', 'number', 'number', 'number']);
   eq('migrate-uid-all-collections 第二次迁移 uid 不变', r.second,
     { area: r.first.area, hcat: r.first.hcat, reward: r.first.reward, wish: r.first.wish, diaryUid: r.first.diaryUid });
-  /* 0.6.17：+metaAt（对象块时间戳旁表）→ 46+3 = 49 */
-  eq('migrate-uid-all-collections 默认数据仍是 50 个顶层键（46+4）', r.keys50, 50);
+  /* 0.6.17：+metaAt（对象块时间戳旁表）→ 46+3 = 49
+     0.6.35：+worryBottle（烦恼瓶，已登记 data_ownership）→ 50+1 = 51 */
+  eq('migrate-uid-all-collections 默认数据仍是 51 个顶层键（46+4+1）', r.keys50, 51);
 });
 
 test('save-status-matrix', function () {

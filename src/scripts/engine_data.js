@@ -407,6 +407,12 @@ function createDefaultAppData() {
     biographies: [],
     bioTriggered: {},
     bioBackfillDone: false,
+    /* 烦恼瓶（0.6.35）：{ balls: [{rot,dx,dy}], sealed: [{n,t}], sound }。
+       ★ 只存纸团的三个视觉参数，**从不存用户写的文字** —— 这不是省空间，
+       是产品承诺（「文字不会被保存，只剩下一颗纸团」）。往这里加 text /
+       content / note 字段，等于把它变成第二个日记，也等于毁掉「写下来没有
+       负担」这件事。要留档请用日记，别改这里。 */
+    worryBottle: { balls: [], sealed: [], sound: true },
     habits: [],
     habitLogs: {},
     /* 跳过日：{ habitId: ['YYYY-MM-DD', ...] }，Loop 的 `-` 语义 ——
