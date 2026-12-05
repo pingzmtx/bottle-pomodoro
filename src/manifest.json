@@ -37,6 +37,7 @@
         "ui_view.js",
         "ui_timerpanel.js",
         "ui_diary.js",
+        "ui_worry.js",
         "ui_addrecord.js",
         "ui_remind.js",
         "ui_audio.js",

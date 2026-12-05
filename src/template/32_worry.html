@@ -1,0 +1,138 @@
+<!-- ========== 烦恼瓶 · 全屏覆盖层 ========== -->
+<!-- 来源：用户提供的「烦恼瓶」单页（手写原生 JS，零依赖）。移植时保留三件事：
+     ① 只存纸团的 {rot,dx,dy}，从不存文字 —— 写下来才没有心理负担；
+     ② 12 颗封一瓶，封存架只显示「颗数 · 日期」，不提供任何「打开」入口；
+     ③ 原文案不改：「文字不会被保存，只剩下一颗纸团」。
+     样式见 19_worry.css（全部作用域在 #worryOverlay 下，不碰主应用）；
+     逻辑见 ui_worry.js。 -->
+<div id="worryOverlay" role="dialog" aria-modal="true" aria-label="烦恼瓶" aria-hidden="true">
+<!-- ===== 主视图 ===== -->
+<div class="app">
+  <header class="topbar">
+    <button class="wb-close" id="wbClose" aria-label="回到日记">✕</button>
+    <div class="brand">
+      <h1>烦恼瓶</h1>
+      <p>写下来，揉成团，丢掉它</p>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="wbSoundBtn" aria-label="声音开关">♪</button>
+      <button class="pill" id="wbArchiveBtn" aria-label="查看封存的瓶子">
+        <span>已封存</span><b id="wbSealedCount">0</b><span>瓶</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="glow"></div>
+
+    <div class="bottle-wrap" id="wbBottleWrap">
+      <svg class="bottle-svg" viewBox="0 0 200 320" aria-hidden="true">
+        <defs>
+          <linearGradient id="wbGlassGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#d4e8ff" stop-opacity=".17"/>
+            <stop offset=".42" stop-color="#8fb6e8" stop-opacity=".06"/>
+            <stop offset="1" stop-color="#cfe6ff" stop-opacity=".15"/>
+          </linearGradient>
+          <linearGradient id="wbInnerGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff" stop-opacity=".05"/>
+            <stop offset=".55" stop-color="#000000" stop-opacity=".10"/>
+            <stop offset="1" stop-color="#f0b878" stop-opacity=".07"/>
+          </linearGradient>
+          <linearGradient id="wbCorkGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#c99b6a"/>
+            <stop offset=".45" stop-color="#dcae7c"/>
+            <stop offset="1" stop-color="#b07f4f"/>
+          </linearGradient>
+          <radialGradient id="wbFloorGlow" cx=".5" cy=".9" r=".62">
+            <stop offset="0" stop-color="#f0b878" stop-opacity=".15"/>
+            <stop offset="1" stop-color="#f0b878" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="wbHlBig" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#ffffff" stop-opacity=".10"/>
+            <stop offset=".55" stop-color="#ffffff" stop-opacity=".05"/>
+            <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="wbHlSmall" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#ffffff" stop-opacity=".20"/>
+            <stop offset=".6" stop-color="#ffffff" stop-opacity=".07"/>
+            <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="wbHlCool" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#c8e1ff" stop-opacity=".10"/>
+            <stop offset="1" stop-color="#c8e1ff" stop-opacity="0"/>
+          </radialGradient>
+          <clipPath id="wbBottleClip">
+            <path d="M86 44 L86 86 C86 100 34 106 34 138 L34 280 Q34 300 54 300 L146 300 Q166 300 166 280 L166 138 C166 106 114 100 114 86 L114 44 Z"/>
+          </clipPath>
+        </defs>
+
+        <!-- 瓶身 -->
+        <path d="M86 44 L86 86 C86 100 34 106 34 138 L34 280 Q34 300 54 300 L146 300 Q166 300 166 280 L166 138 C166 106 114 100 114 86 L114 44 Z"
+              fill="url(#wbGlassGrad)" stroke="rgba(198,224,255,.42)" stroke-width="2"/>
+        <!-- 内腔阴影 -->
+        <path d="M86 44 L86 86 C86 100 34 106 34 138 L34 280 Q34 300 54 300 L146 300 Q166 300 166 280 L166 138 C166 106 114 100 114 86 L114 44 Z"
+              fill="url(#wbInnerGrad)" clip-path="url(#wbBottleClip)"/>
+        <!-- 底部暖光 -->
+        <ellipse cx="100" cy="270" rx="88" ry="70" fill="url(#wbFloorGlow)" clip-path="url(#wbBottleClip)"/>
+        <!-- 玻璃反光：径向渐变柔光斑 -->
+        <ellipse cx="62" cy="208" rx="34" ry="76" fill="url(#wbHlBig)" clip-path="url(#wbBottleClip)"/>
+        <ellipse cx="59" cy="170" rx="13" ry="30" fill="url(#wbHlSmall)" clip-path="url(#wbBottleClip)"/>
+        <ellipse cx="148" cy="232" rx="20" ry="52" fill="url(#wbHlCool)" clip-path="url(#wbBottleClip)"/>
+        <!-- 瓶颈环 -->
+        <rect x="80" y="41" width="40" height="7" rx="3.5" fill="rgba(215,235,255,.20)" stroke="rgba(198,224,255,.4)" stroke-width="1"/>
+        <!-- 瓶底厚度 -->
+        <path d="M46 292 Q100 300 154 292" stroke="rgba(255,255,255,.13)" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <!-- 软木塞 -->
+        <g class="cork">
+          <rect x="79" y="16" width="42" height="28" rx="6" fill="url(#wbCorkGrad)" stroke="rgba(120,84,48,.55)" stroke-width="1"/>
+          <path d="M85 24 L115 24 M85 31 L115 31 M85 38 L115 38" stroke="rgba(120,84,48,.22)" stroke-width="1.2"/>
+        </g>
+      </svg>
+
+      <div class="ball-layer" id="wbBallLayer"></div>
+      <div class="mouth-marker" id="wbMouthMarker"></div>
+    </div>
+
+    <div class="progress" id="wbProgress"><span id="wbProgressText">这一瓶 0 / 12</span></div>
+  </main>
+
+  <footer class="composer">
+    <div class="paper-input" id="wbPaperInput">
+      <textarea id="wbInput" rows="2" maxlength="300" placeholder="今天有什么事压在心里…"></textarea>
+    </div>
+    <button class="throw-btn" id="wbThrowBtn">揉成团，丢掉</button>
+    <p class="hint">文字不会被保存，只剩下一颗纸团</p>
+  </footer>
+</div>
+
+<!-- ===== 封存架浮层 ===== -->
+<div class="overlay" id="wbArchiveOverlay">
+  <section class="sheet" id="wbSheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <h2>封存架</h2>
+      <span>已封 <b id="wbSheetCount" style="color:#c8914d;font-weight:500">0</b> 瓶</span>
+    </div>
+    <p class="sheet-desc">每一瓶都封上了蜡。放下的东西，不再打开。</p>
+    <div class="grid" id="wbArchiveGrid"></div>
+  </section>
+</div>
+
+<div class="toast" id="wbToast" role="status" aria-live="polite"></div>
+</div>
+
+<!-- 烦恼瓶入口（0.6.35）：只在「📔 日记」这个标签下出现。
+       ★ 刻意放在 #worryOverlay **外面**（body 级）：.view.active 与 .view.active > *
+         都有 transform 动画，祖先一旦有 transform，position:fixed 就退化成
+         "相对该祖先定位"，按钮会跟着滚动跑偏。显隐改由 ui_worry.js 的
+         wbSyncFab() 控制（见 19_worry.css 同名注释）。
+       为什么是日记页：它是"写下来但不想留"的出口，和日记（写下来要留）是一对；
+         使用时机是"烦得写不进日记"，就在写字的下一格，不用跨页找。 -->
+  <button class="worry-fab" id="worryFab" aria-label="打开烦恼瓶" title="写下来，揉成团，丢掉">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none"
+         stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9.2 3h5.6"/>
+      <path d="M10.2 3v3.1c0 1.3-3.3 1.9-3.3 4.4V19a2 2 0 0 0 2 2h6.2a2 2 0 0 0 2-2v-8.5c0-2.5-3.3-3.1-3.3-4.4V3"/>
+      <circle cx="12" cy="16" r="1.9" fill="currentColor" stroke="none" opacity=".85"/>
+    </svg>
+  </button>
