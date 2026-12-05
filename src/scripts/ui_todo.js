@@ -33,7 +33,7 @@
  *     `_todoSig` / `SUB_CB_SVG` 外**全部自包含**。
  *   · 回退方式：把本文件内容按段粘回 01e（第一段插在 `_subValSafe` 处、第二段插在
  *     `renderTodos` 处），并删掉 src/manifest.json 里本文件那一行。
- * 函数索引（TOC）：_todoSplit/_todoViewGroups/_subValSafe/removeNewTodoSubRow/addNewTodoSubRow/collectNewTodoSubs/_readAddTodoDraft/_applyAddTodoDraft/renderAddTodoExtraChips/syncAddBlockInputs/syncAddBlockGhost/onAddBlockInputChange（+83 更多）
+ * 函数索引（TOC）：_todoSplit/_todoViewGroups/_subValSafe/removeNewTodoSubRow/addNewTodoSubRow/collectNewTodoSubs/_readAddTodoDraft/_applyAddTodoDraft/renderAddTodoExtraChips/syncAddBlockInputs/syncAddBlockGhost/onAddBlockInputChange（+94 更多）
  * ============================================================ */
 
 /* 周计划：列表当前跟着哪一天渲染（与 01eA 的网格锚定日期同一值）。
@@ -1618,7 +1618,16 @@ function renderTodos() {
         }).join(';')
       );
     })
-    .join('|');
+    .join('|') +
+    /* ★ 一键开专注的两样状态也必须进**这道**全量签名（0.7 · R4）。
+       行级签名里早写了它们，但这里是第一道门：不进 → 命中早退 →
+       行签名根本没机会跑（本文件反复记的那个坑："行签名改了也没用，因为这里先 return"）。
+       症状就是「点 ⏳ 倒计时 不展开」「开了专注卡片不变进行中」——都算"点了没反应"。 */
+    '||fc' + String(_focusCountdownOpen || '') +
+    '|' + ((typeof timerState !== 'undefined' && timerState && timerState.linkedTodoId != null)
+      ? String(timerState.linkedTodoId) : '') +
+    '|' + ((typeof timerState !== 'undefined' && timerState) ? String(timerState.mode || '') : '') +
+    '|' + ((typeof timerState !== 'undefined' && timerState && timerState.running) ? '1' : '0');
   /* 周计划：列表跟着网格的锚定日期渲染（同一个值，宿主是 01eA）。
      脏检查必须带上它——只切日期、数据没变时也要重渲，
      否则切日期后列表还是上一天那批（_sig 命中早退，行级复用帮不上忙）。
@@ -2127,6 +2136,8 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
     <button class="btn-small" onclick="addTodoSub(${idArg(t.id)})">＋ 添加</button>
   </div>`
         : '';
+      /* 一键开专注的三个 chip（0.7 · R4）：详情态才有，编辑态不给（那会儿在改字段） */
+      const _focusChips = _focusChipsHtml(t);
       /* 详情模式（只读）：把「这条任务是什么」摊开看，不放任何输入框。
          编辑控件（备注框 / 日期 / 标签 / 番茄）统一收进「设置」，点一下才出现。 */
       const viewPanel = isExpanded && !isEditing
@@ -2157,6 +2168,7 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
           }</span>
         </div>
         ${_subProgHtml}
+        ${_focusChips}
         ${subsListHtml}
         <div class="tf-actions">
           ${
@@ -2414,6 +2426,248 @@ function syncAddTodoPomoQuick() {
 window.renderAddTodoPomoQuick = renderAddTodoPomoQuick;
 window.setAddTodoPomo = setAddTodoPomo;
 window.syncAddTodoPomoQuick = syncAddTodoPomoQuick;
+/* ==========================================================================
+ * 【段七之二】计划卡一键开专注（0.7 · R4）
+ * 展开态的详情区里一行三个 chip：番茄 / 正计时 / 倒计时。
+ *   · 番茄   → startPomodoroCore({todoId, workDuration: settings.workDuration})
+ *   · 正计时 → toggleFreeTimer({todoId, freeType:'stopwatch'})
+ *   · 倒计时 → toggleFreeTimer({todoId, freeType:'flowtime', minutes:n})
+ * 三条口径（都靠 02 引擎里的**可选参数**落地，不传参时行为逐字节不变）：
+ *   ① **不写 select.value 再还原**：写 DOM 再还原，任何一处抛异常都会把用户当前的
+ *      选择永久改掉（污染下一轮）；todoId 直接当参数传进内核。
+ *   ② 倒计时走 flowtime 而**不是**番茄时长：它要 1–180 任意值，而 workDuration 只有档位；
+ *      minutes 只影响本次的 totalDuration / endAt / 文案，**绝不写 settings.flowDuration**
+ *      （那是设置页 4 档的用户设置）。
+ *   ③ 正计时 / 倒计时只累加「已用时长 + 段记录」，**不累加番茄数** ——
+ *      与网页现有自由专注口径一致，不新造一套。
+ * 触控一律走 data-act（内联 onclick 只准降），样式只用令牌（见 13_plan.css 的 .tf-chip--focus）。
+ * ========================================================================== */
+
+/* 「倒计时」那一行现在给哪条计划展开着（'' = 都没展开）。
+   ★ 必须进 todoRowSig：它不进签名，点一下「倒计时」行不会重绘，看起来就是"点了没反应"。 */
+let _focusCountdownOpen = '';
+/* 已经排队、等结算收口之后要开的那个入口（见 _focusEndThenStart） */
+let _focusPendingStart = null;
+let _focusPendingIv = null;
+
+/* 当前这条计划是不是「正在专注的那一条」。返回 {live, mine, running, mode, sec}。
+   live = 有一轮专注（含暂停态）挂着；mine = 挂着的那一轮就绑在这条计划上。 */
+function _todoFocusLive(id) {
+  const ts = (typeof timerState !== 'undefined' && timerState) ? timerState : null;
+  const live = !!ts && (ts.mode === 'focus' || ts.mode === 'free');
+  const mine = live && ts.linkedTodoId != null && String(ts.linkedTodoId) === String(id);
+  return {
+    live: live,
+    mine: !!mine,
+    running: live && !!ts.running,
+    mode: live ? String(ts.mode) : '',
+    sec: live ? Math.max(0, Math.round(Number(ts.remaining) || 0)) : 0
+  };
+}
+
+/* 秒 → 表盘式 mm:ss（≥1 小时带小时位）。
+   不复用 fmtDurationText：那个是"说人话"（「25 分钟」），这里要的是跳动的数字。 */
+function _focusClockText(sec) {
+  const s0 = Math.max(0, Math.round(Number(sec) || 0));
+  const h = Math.floor(s0 / 3600);
+  const pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  return (h > 0 ? h + ':' : '') + pad(Math.floor((s0 % 3600) / 60)) + ':' + pad(s0 % 60);
+}
+
+/* 「进行中」那一小段文字：跑着的说模式 + 剩余，暂停的说已暂停 */
+function _focusLiveText(live) {
+  if (!live.mine) return '';
+  if (!live.running) return '⏸ 已暂停 · 剩 ' + _focusClockText(live.sec);
+  const ts = (typeof timerState !== 'undefined' && timerState) ? timerState : null;
+  const stopwatch = live.mode === 'free' && ts && ts.freeType === 'stopwatch';
+  const word = live.mode === 'focus' ? '番茄中' : (stopwatch ? '正计时' : '倒计时');
+  return '● ' + word + ' · ' + (stopwatch ? '已用 ' : '剩 ') + _focusClockText(live.sec);
+}
+
+/* 三个 chip（+ 进行中提示 + 倒计时就地展开的时长行）。已完成的不给开专注：
+   与「全部勾选 / 取消」同一条口径 —— 不许出现「父完成、子还在跑」的矛盾态。 */
+function _focusChipsHtml(t) {
+  if (!t || t.done) return '';
+  const _jid = escapeHtml(JSON.stringify(t.id == null ? '' : t.id));
+  const _live = _todoFocusLive(t.id);
+  const _open = String(_focusCountdownOpen) === String(t.id);
+  const _chip = function (kind, minutes, label, title, extraCls) {
+    return `<span class="tf-chip tf-chip--focus${extraCls || ''}" role="button" tabindex="0" data-stop="1"` +
+      ` data-act="todoFocusStart" data-act-args='[${_jid},"${kind}",${Math.round(Number(minutes) || 0)}]'` +
+      ` title="${title}">${label}</span>`;
+  };
+  const _mins = [15, 25, 45, 60].map(function (n) {
+    return _chip('flowtime', n, n + ' 分钟', '倒计时 ' + n + ' 分钟，点完立刻开始');
+  }).join('');
+  /* ★ 结构分两组（只影响排版，不动 data-act）：
+       .tf-focus-head  = 「专注」+ 进行中状态文字（进行中时独占一整行，见 13_plan.css）；
+       .tf-focus-chips = 四个 chip 一组。待机态两组同排（一行放得下），
+       进行中时 head 撑满一行、chips 整组换行 —— 不允许 chip 被拆成一上三下。 */
+  return `<div class="tf-focus">
+          <div class="tf-focus-row${_live.mine ? ' tf-focus-row--live' : ''}">
+            <span class="tf-focus-head">
+              <span class="tf-focus-label">专注</span>
+              ${_live.mine ? `<span class="tf-focus-live" title="这一轮专注挂在这条计划上">${_focusLiveText(_live)}</span>` : ''}
+            </span>
+            <span class="tf-focus-chips">
+              ${_chip('pomodoro', 0, '🍅 番茄', '用设置里的番茄时长（' + escapeHtml(String(appData.settings.workDuration || '')) + ' 分钟）直接开始')}
+              ${_chip('stopwatch', 0, '⏱ 正计时', '想坐多久坐多久，结束再记')}
+              <span class="tf-chip tf-chip--focus${_open ? ' on' : ''}" role="button" tabindex="0" data-stop="1" data-act="todoFocusCountdown" data-act-args='[${_jid}]' title="倒计时：就地选一个时长">⏳ 倒计时</span>
+              ${_live.mine ? `<span class="tf-chip tf-chip--focus" role="button" tabindex="0" data-stop="1" data-act="todoFocusView" title="去计时页看这一轮">查看</span>` : ''}
+            </span>
+          </div>
+          ${_open ? `<div class="tf-focus-row tf-focus-row--mins">
+            <span class="tf-focus-label">多久</span>
+            ${_mins}
+            <span class="tf-chip tf-chip--focus" role="button" tabindex="0" data-stop="1" data-act="todoFocusCustom" data-act-args='[${_jid}]' title="自己填分钟数（1–180）">自定义</span>
+          </div>` : ''}
+        </div>`;
+}
+
+/* 展开 / 收起「倒计时」那一行时长。就地展开（不弹窗），与 PRD「不在卡片上塞输入框」一致 */
+function todoFocusCountdown(id) {
+  _focusCountdownOpen = String(_focusCountdownOpen) === String(id) ? '' : String(id);
+  renderTodos();
+}
+
+/* 自定义分钟数：走应用内统一输入框（原生 prompt 在手机上排版和主题都失控），1–180 校验 */
+function todoFocusCustom(id) {
+  const _ask = function (v) {
+    if (v == null) return;
+    const n = Math.round(Number(String(v).trim()));
+    if (!Number.isFinite(n) || n < 1 || n > 180) { showToast('写 1–180 之间的分钟数'); return; }
+    todoFocusStart(id, 'flowtime', n);
+  };
+  try {
+    if (typeof window.rsPrompt === 'function') {
+      window.rsPrompt('倒计时多少分钟？（1–180）', { value: '30', placeholder: '分钟' }).then(_ask);
+      return;
+    }
+    _ask(window.prompt('倒计时多少分钟？（1–180）', '30'));
+  } catch (e) {
+    if (window.__silent) window.__silent(e, '01e:todoFocusCustom');
+  }
+}
+
+/* 「查看」：只跳计时页，不重开、不覆盖 */
+function todoFocusView() {
+  try { window.switchView('timer'); } catch (e) { if (window.__silent) window.__silent(e, '01e:todoFocusView'); }
+}
+
+/* 点三个 chip 之一 → 真开一轮。
+   已有专注在跑（含暂停态）时先问一句，取消则**一个字节不改**。 */
+function todoFocusStart(id, kind, minutes) {
+  const t = _todoById(id);
+  if (!t) { showToast('这条计划已经不在了'); return; }
+  if (t.done) { showToast('这条计划已完成，先取消勾选再开专注'); return; }
+  const req = {
+    id: t.id,
+    kind: String(kind || 'pomodoro'),
+    minutes: Math.max(0, Math.round(Number(minutes) || 0))
+  };
+  const me = _todoFocusLive(t.id);
+  /* 点的是正在跑的那条：直接去计时页看，既不重开也不覆盖 */
+  if (me.mine && me.running) { todoFocusView(); return; }
+  const other = _todoFocusLive('__none__');
+  if (!other.live) { _focusRunStart(req); return; }
+  const _go = function (okv) {
+    if (!okv) return;                       /* 取消：一个字节都不改 */
+    _focusEndThenStart(req);
+  };
+  try {
+    if (typeof window.rsConfirm === 'function') {
+      window.rsConfirm('结束当前专注并开始这个？', { danger: true }).then(_go);
+      return;
+    }
+    _go(window.confirm('结束当前专注并开始这个？'));
+  } catch (e) {
+    if (window.__silent) window.__silent(e, '01e:todoFocusStart');
+  }
+}
+
+/* 真正开一轮：todoId / 时长全部走参数（不碰下拉、不碰用户设置） */
+function _focusRunStart(req) {
+  _focusCountdownOpen = '';
+  let okv = true;
+  try {
+    if (req.kind === 'pomodoro') {
+      startPomodoroCore({ todoId: req.id, workDuration: appData.settings.workDuration });
+    } else if (req.kind === 'stopwatch') {
+      toggleFreeTimer({ todoId: req.id, freeType: 'stopwatch' });
+    } else {
+      toggleFreeTimer({ todoId: req.id, freeType: 'flowtime', minutes: req.minutes });
+    }
+  } catch (e) {
+    okv = false;
+    if (window.__silent) window.__silent(e, '01e:focusRunStart');
+  }
+  renderTodos();
+  if (!okv) { showToast('没开起来，再点一次试试'); return false; }
+  const sec = req.kind === 'pomodoro'
+    ? Math.round(Number(appData.settings.workDuration) || 0) * 60
+    : (req.kind === 'flowtime' ? req.minutes * 60 : 0);
+  showToast(sec > 0 ? '已开始 · ' + _focusClockText(sec) : '已开始 · 正计时');
+  return true;
+}
+
+/* 「结束当前专注并开始这个」的第二半。
+   先按**现成口径**结束（弹 #finishModal 让用户决定这一轮怎么记 —— 这个项目的
+   「结束」一直是这个意思，绕开它直接 resetToIdle 会静默丢掉这一轮的番茄），
+   结算完成（resetToIdle 把 mode 归 idle）之后，再真正开新的。
+   ★ 必须先结算再开：那笔记录是在**确定键**那一刻从 timerState 上取的
+     （effectiveSeconds / linkedTodoId / startTime），先开新的一轮会把老记录写歪。
+   ★ 用一个自取消的有界轮询等结算收口，不去 hook 别的模块内部（那才是真耦合）：
+     结算窗还开着 → 继续等；窗关了且 mode 已归 idle → 开；窗关了但没归 idle
+     （用户放弃结算 / 结算后进了休息）→ 放弃排队，一个字节不改。 */
+function _focusEndThenStart(req) {
+  _focusPendingStart = req;
+  if (_focusPendingIv) { clearInterval(_focusPendingIv); _focusPendingIv = null; }
+  try { window.switchView('timer'); } catch (e) { if (window.__silent) window.__silent(e, '01e:focusEndThenStart'); }
+  try {
+    if (timerState.mode === 'focus') {
+      /* 暂停态也要能结束：先按「继续」把暂停这段补进打断，再走结束（同 islandCmd 的口径） */
+      if (!timerState.running) continueInterruptedFocus();
+      finishPomodoro();
+    } else if (!timerState.running) {
+      toggleFreeTimer();
+      finishFreeTimer();
+    } else {
+      finishFreeTimer();
+    }
+  } catch (e) {
+    if (window.__silent) window.__silent(e, '01e:focusEndThenStart');
+    _focusDropPending('');
+    return;
+  }
+  let left = 300; /* 400ms × 300 ≈ 2 分钟上限：过了就放弃排队，绝不留一个空转的 interval */
+  _focusPendingIv = setInterval(function () {
+    const fin = document.getElementById('finishModal');
+    const open = !!(fin && fin.classList && fin.classList.contains('show'));
+    if (open) {
+      if (--left < 0) _focusDropPending('还没结算完，这次先不开新的');
+      return;
+    }
+    /* 结算收口之后旧的一轮会变成 idle 或直接进休息（savePomodoroRecord 末尾会按
+       惯例开一段短休）。**两种都算旧的一轮已经结束** —— 用户刚确认过"开始这个"，
+       那就按他说的开：新的一轮会把那段自动休息顶掉（他选的是继续专注，不是休息）。
+       只认「旧的 focus/free 还在」这一种才放弃（= 他在结算窗里点了取消/关掉）。 */
+    if (timerState && (timerState.mode === 'focus' || timerState.mode === 'free')) {
+      _focusDropPending('这一轮还没结算完，这次先不开新的');
+      return;
+    }
+    const want = _focusPendingStart;
+    _focusDropPending('');
+    if (want) _focusRunStart(want);
+  }, 400);
+}
+
+/* 收掉排队（msg 非空时顺带说一句为什么没开成） */
+function _focusDropPending(msg) {
+  if (_focusPendingIv) { clearInterval(_focusPendingIv); _focusPendingIv = null; }
+  _focusPendingStart = null;
+  if (msg) showToast(msg);
+}
+
 /* 「⏳ 搁置 N 天」的天数（仅展示层，纯函数）：只有这条计划**自己**的记录（todoId 命中）
    才算数，最近一次专注距今 ≥2 天才显示。返回 0 = 不显示。
    ★ 渲染与签名共用它：搁置是从记录推出来的，记录变了它就该变；
@@ -2485,7 +2739,17 @@ function todoRowSig(t, dateStr, lastTs) {
       return d + '=' + todoDayPlanNormAll(t)[d].map(function (s) {
         return s.start + '~' + s.end;
       }).join(',');
-    }).join(';')
+    }).join(';') +
+    /* ★ 当前专注挂在哪条计划 / 什么模式 / 在不在跑（0.7 · R4）。
+       卡片上的「🍅 番茄 / ⏱ 正计时 / ⏳ 倒计时」会随它变成「● 番茄中 · 剩 24:58 / 查看」，
+       这是**屏幕上看得见的**变化；不进口令，行就永远复用旧节点
+       —— 也就是"数据对了、界面是旧的"（本签名栽过的同一个坑：actualSegs / 搁置天数）。 */
+    '\u0001' + ((typeof timerState !== 'undefined' && timerState && timerState.linkedTodoId != null)
+      ? String(timerState.linkedTodoId) : '') +
+    '\u0001' + ((typeof timerState !== 'undefined' && timerState) ? String(timerState.mode || '') : '') +
+    '\u0001' + ((typeof timerState !== 'undefined' && timerState && timerState.running) ? 1 : 0) +
+    /* 倒计时那一行给谁展开着（模块级状态）：不进口令 → 点「⏳ 倒计时」不重绘 = 点了没反应 */
+    '\u0001' + String(_focusCountdownOpen || '')
   );
 }
 /* 重复规则里「影响长什么样」的那部分（不含 last/next 这类会自己走的字段） */

@@ -18,7 +18,7 @@
  *   - 番茄掉落动效与通知：showTomatoDropAnimation / notify / WakeLock 保持亮屏（playSound 定义在 04-ui.js，本模块只负责调用）
  *   - 沉浸式专注：开始专注抽角色卡入口（startPomodoro 拆分）、短休触发章节过渡页、冒险期抑制长休
  *   - 白帽游戏化：心流推荐时长应用 / 疲劳检测提示 / 可变休息时长 / 休息冷知识 / 结束仪式鼓励语
- * 函数索引（TOC）：__replaceApplyTimerModeUI/toggleTimer/strategyOfFreeType/timerStrategy/isFreeMode/toggleFreeMode/switchTimerMode/applyTimerModeUI/resolveFreeLink/refillTimerInputs/toggleFreeTimer/finishFreeTimer（+88 更多）
+ * 函数索引（TOC）：__replaceApplyTimerModeUI/toggleTimer/strategyOfFreeType/timerStrategy/isFreeMode/toggleFreeMode/switchTimerMode/applyTimerModeUI/resolveFreeLink/refillTimerInputs/toggleFreeTimer/finishFreeTimer（+97 更多）
  * ============================================================ */
 
 /* 跨模块函数替换的唯一入口（01g 用它包一层同步 UI） */
@@ -226,8 +226,11 @@ function applyTimerModeUI() {
   UIFX.refreshTodoSelect();
 }
 /* 从输入区读「这一轮要绑哪个计划」：下拉里的纯数字才算 todo id（habit_/mustdo_ 前缀不算），
-   没选下拉时再按「名字唯一命中未完成计划」兜一次。番茄钟与自由专注共用同一套口径。 */
-function resolveFreeLink() {
+   没选下拉时再按「名字唯一命中未完成计划」兜一次。番茄钟与自由专注共用同一套口径。
+   opts.todoId（0.7 · R4）：计划卡「一键开专注」显式传进来的 id —— 见文件末尾
+   todoFocusStart 的说明（**不写** select.value，免得一次异常把用户当前选择永久改掉）。 */
+function resolveFreeLink(opts) {
+  const _o = opts || {};
   const nameEl = document.getElementById('currentTodoInput');
   const name = nameEl && nameEl.value ? nameEl.value.trim() : '';
   const selEl = document.getElementById('currentTodoSelect');
@@ -241,6 +244,13 @@ function resolveFreeLink() {
     const hits = (appData.todos || []).filter(x => !x.done && String(x.title || '').trim() === name);
     if (hits.length === 1) { id = hits[0].id; linked = hits[0]; }
   }
+  /* 显式 id 优先于 DOM 结果：不传 opts 时上面两段一个字节都没变。
+     传了但这条计划已经不存在（刚被删）→ 退回上面的结果，绝不绑到空气上。 */
+  if (_o.todoId != null && String(_o.todoId) !== '') {
+    const _want = parseInt(String(_o.todoId), 10);
+    const _hit = Number.isFinite(_want) ? (appData.todos || []).find(x => idEq(x.id, _want)) : null;
+    if (_hit) { id = _hit.id; linked = _hit; }
+  }
   return { id: linked ? id : null, linked: linked || null, name: name };
 }
 /* 恢复现场时把会话里的名字/备注回填到输入框：DOM 是重新渲染的，值是空的。
@@ -251,18 +261,26 @@ function refillTimerInputs() {
   const oEl = document.getElementById('currentTodoNote');
   if (oEl && !oEl.value && timerState.note) oEl.value = timerState.note;
 }
-/* 正计时开始/暂停（秒表：暂停累计 pausedElapsed，继续重设 startTime） */
-function toggleFreeTimer() {
+/* 正计时开始/暂停（秒表：暂停累计 pausedElapsed，继续重设 startTime）
+   opts（0.7 · R4，全部可省；不传时行为与原先逐字节一致）：
+     todoId    —— 显式指定关联计划（计划卡一键开专注），透传给 resolveFreeLink
+     freeType  —— 'stopwatch' / 'flowtime'：本次用哪种内核，不写 window._freeType
+     minutes   —— 仅 flowtime：本次的分钟数（1–180）。只影响 totalDuration / endAt / 文案，
+                  **绝不写 settings.flowDuration**（那是设置页 4 档的用户选择） */
+function toggleFreeTimer(opts) {
+  const _fo = opts || {};
   if (timerState.mode !== 'free') {
-    const ft = typeof window._freeType !== 'undefined' ? window._freeType : 'stopwatch';
+    const _ftWant = (_fo.freeType === 'stopwatch' || _fo.freeType === 'flowtime') ? _fo.freeType : '';
+    const ft = _ftWant || (typeof window._freeType !== 'undefined' ? window._freeType : 'stopwatch');
     /* 自由专注也读用户填的任务名／备注／当前状态（与番茄同一套输入区） */
     const _fNoteEl = document.getElementById('currentTodoNote');
     const _fNote = _fNoteEl && _fNoteEl.value ? _fNoteEl.value.trim() : '';
     const _fSe = UIFX.getGridValue('startEnergyPicker');
     const _fSm = UIFX.getGridValue('startMoodPicker');
     /* 关联计划：与番茄钟同一套口径 —— 绑上之后 startTimerLoop 会给它开实际时段，
-       结算时记录也带上 todoId/tag/quad，日程表和计划卡的「已用」立刻就能对上。 */
-    const _fLink = resolveFreeLink();
+       结算时记录也带上 todoId/tag/quad，日程表和计划卡的「已用」立刻就能对上。
+       opts.todoId 由计划卡传入时直接用它（不读下拉、也不写下拉）。 */
+    const _fLink = resolveFreeLink(_fo);
     const _fName = _fLink.name;
     const _fLinked = _fLink.linked;
     const _fSelId = _fLink.id;
@@ -274,8 +292,10 @@ function toggleFreeTimer() {
       linkedTodoId: _fSelId
     };
     if (strategyOfFreeType(ft).countsDown) {
-      /* Flowtime 流式倒计时：时长由玩家自己选（档位=任务难度四档，记住上次选择） */
-      const base = UIFX.getFlowDuration();
+      /* Flowtime 流式倒计时：时长由玩家自己选（档位=任务难度四档，记住上次选择）。
+         opts.minutes 给了就用它（计划卡倒计时 1–180 任意值），否则仍走用户设置里的档位。 */
+      const _wantMin = Math.round(Number(_fo.minutes) || 0);
+      const base = (_wantMin > 0 ? Math.max(1, Math.min(180, _wantMin)) : UIFX.getFlowDuration());
       const dur = base * 60;
       timerState = createTimerState({
         mode: 'free',
@@ -289,7 +309,7 @@ function toggleFreeTimer() {
         pausedRemaining: 0,
         endAt: Date.now() + dur * 1000
       });
-      document.getElementById('timerLabel').textContent = '流式 ' + UIFX.getFlowDuration() + ' 分钟（到点可选继续）';
+      document.getElementById('timerLabel').textContent = '流式 ' + base + ' 分钟（到点可选继续）';
     } else {
       timerState = createTimerState({
         mode: 'free',
@@ -940,6 +960,32 @@ function continueInterruptedFocus() {
   updateTimerDisplay();
 }
 
+/* ===== 小窗（灵动岛）暂停：复用「暂停 = 打断」的既有口径，但**不弹**打断弹窗 =====
+   与 interruptPomodoro 的唯一差别：不开 #interruptModal、也不起打断倒计时轮询。
+   其余逐条对齐 —— 把此刻的剩余冻进 pausedRemaining、记下暂停起点。
+   起点必须记（currentInterruptStart）：continueInterruptedFocus 会把这段补进
+   totalInterruptSeconds，所以「暂停白送专注时长」不会复活。
+   返回 true = 真的停住了。 */
+function islandPause() {
+  if (!timerState || timerState.mode !== 'focus' || !timerState.running) return false;
+  timerState.running = false;
+  timerState.pausedRemaining = timerState.remaining;
+  timerState.currentInterruptStart = Date.now();
+  stopTimerLoop();
+  releaseWakeLock();
+  saveTimerSnapshot();
+  const bS = document.getElementById('btnStart');
+  if (bS) {
+    bS.disabled = false;
+    bS.innerHTML = '<span>▶ 继续</span><span class="btn-sub">resume</span>';
+    bS.onclick = continueInterruptedFocus;
+  }
+  const lbl = document.getElementById('timerLabel');
+  if (lbl) lbl.textContent = '已暂停';
+  updateTimerDisplay();
+  return true;
+}
+
 function restoreTimerSnapshot() {
   const snap = appData.timerSnapshot;
   if (!snap || !snap.mode) return;
@@ -1092,7 +1138,13 @@ function restoreTimerSnapshot() {
   requestWakeLock();
   UIFX.toast('⏱️ 已恢复上次专注（还剩 ' + Math.max(1, Math.ceil(remainSec / 60)) + ' 分钟）', true);
 }
-function startPomodoroCore() {
+/* 开一轮番茄。
+   opts（0.7 · R4，全部可省；不传时与原先逐字节等价）：
+     todoId       —— 显式关联计划（计划卡一键开专注）。不给才读下拉 / 名字兜底。
+     workDuration —— 显式时长（分钟）。给了就**跳过**心流自适应与轻松模式二次折算：
+                     「点一下就开」的时长必须可预期，不能因近 7 天数据变成别的分钟数。 */
+function startPomodoroCore(opts) {
+  const _po = opts || {};
   checkBufferReset();
   /* ★ 进入专注时把已经挂着的提醒窗关掉：否则它会整轮遮着计时界面
      （提醒不丢，队列还在，专注结束 remindFocusFlush 会补弹）。 */
@@ -1120,6 +1172,13 @@ function startPomodoroCore() {
       if (_hits.length === 1) selId = _hits[0].id;
     }
   }
+  /* 显式 id（计划卡一键开专注）压过上面两条：卡片上点的那一条才是指定对象。
+     不传 opts 时这里整段不执行，行为与原先一致。 */
+  if (_po.todoId != null && String(_po.todoId) !== '') {
+    const _want = parseInt(String(_po.todoId), 10);
+    const _hit = Number.isFinite(_want) ? (appData.todos || []).find(x => idEq(x.id, _want)) : null;
+    if (_hit) selId = _hit.id;
+  }
   const linkedTodo = selId ? appData.todos.find(x => idEq(x.id, selId)) : null;
   const note = document.getElementById('currentTodoNote').value.trim();
   let name;
@@ -1134,7 +1193,13 @@ function startPomodoroCore() {
   /* 心流自适应：仅当用户从未手动选过难度档/时长时才用推荐时长接管；手动选过后以用户选择为准（推荐降级为提示条，见 renderDurationSuggestion） */
   let wd;
   let _wdAuto = false;
-  if (appData.settings.adaptiveSuggest && appData.settings.difficultyTouched !== true) {
+  /* ★ 显式时长（0.7 · R4 计划卡「番茄」）：给了就照它开，**不**再走下面两段折算。
+     理由见函数头：卡上点一下要的就是设置里的那个分钟数，不能被近 7 天数据或关怀模式改掉。
+     不传 workDuration 时整段 else 分支与原先逐字节相同。 */
+  const _wdWant = Math.round(Number(_po.workDuration) || 0);
+  if (_wdWant > 0) {
+    wd = _wdWant;
+  } else if (appData.settings.adaptiveSuggest && appData.settings.difficultyTouched !== true) {
     /* 心流自适应接管：仅当用户从未手动选过难度档/时长时，本轮按近7天表现推荐 */
     wd = getRecommendedWorkDuration();
     if (wd !== appData.settings.workDuration) _wdAuto = true; /* 与用户设置不同 → 需要明确告知 */
@@ -1156,8 +1221,9 @@ function startPomodoroCore() {
   }
   /* 轻松模式（关怀）：番茄时长自动减半，最低 10 分钟。
      与 renderDifficultyPicker 共用同一折算函数，UI 档位卡上已显示减半后的实际时长，
-     这里再补一条明示 toast，保证「显示 = 实际」不再有歧义。 */
-  if (isEasyModeActive() && wd > 10) {
+     这里再补一条明示 toast，保证「显示 = 实际」不再有歧义。
+     ★ 显式时长（_wdWant>0）时不折算：见上方注释。 */
+  if (!_wdWant && isEasyModeActive() && wd > 10) {
     const _wdBefore = wd;
     wd = Math.max(10, Math.round(wd / 2));
     if (wd !== _wdBefore) {
@@ -2832,3 +2898,120 @@ function __replace_startBreak(fn) { startBreak = fn; }
 /* __replace_updateTimerDisplay__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_updateTimerDisplay(fn) { updateTimerDisplay = fn; }
+
+/* ============================================================
+ * 灵动岛（安卓小窗）命令通道 · 网页侧唯一入口（0.7 · R3）
+ * ------------------------------------------------------------
+ * 协议：**纯 ASCII 单行** `code|state|sec`，例如 `ok|paused|1420`。
+ *   不用 JSON —— `evaluateJavascript` 回调回来的是**已经 JSON 编码过**的字符串
+ *   （带引号 + 转义），再解析一次是本轮最容易「静默失败」的一步；
+ *   `split('|')` 三个字段逐字可断言，也能原样显示在设置页的自检行里。
+ *
+ * 合法返回（码表与 IslandCmd.kt 一一对应，改这里必须同步那边）：
+ *   ok|paused|1420    命令执行了，现在处于暂停态，剩 1420 秒
+ *   ok|running|1418   命令执行了，现在在跑，剩 1418 秒
+ *   idle|-|0          网页在待机：没有可暂停 / 结束的场次
+ *   busy|focus|1420   网页拒绝：正在别的流程里（结算 / 打断 / 微休息 / 321 倒计时）
+ *   no_web|-|0        页面没跑起来 / 没有 appData（原生守卫也会给这个）
+ *
+ * 四个命令：
+ *   state  只读对账，不改任何状态
+ *   pause  focus → islandPause()；free → toggleFreeTimer()（都是「暂停 = 打断」口径）
+ *   resume focus → continueInterruptedFocus()；free → toggleFreeTimer()
+ *   finish switchView('timer') + focus → finishPomodoro() / free → finishFreeTimer()
+ *          两者都弹既有的 #finishModal，**不新造 hash 路由**（少一个会失配的东西）
+ *   ★ pause / resume 是幂等的：已经在目标状态时也回 ok —— 小窗按钮被连点两下
+ *     不该变成「一次成功一次报错」。
+ *   ★ finish 作用于暂停态时，先把暂停这一段补进 totalInterruptSeconds 再放行
+ *     （finishPomodoro 有 running 守卫）—— 否则「暂停后就结束」会让暂停时长白算成专注。
+ * ============================================================ */
+
+/* 小窗要显示的秒数：与计时页同一个数（在跑 = remaining，暂停 = 冻结值） */
+function _islandSec() {
+  if (!timerState) return 0;
+  const _raw = timerState.running
+    ? timerState.remaining
+    : (timerState.pausedRemaining || timerState.remaining || 0);
+  return Math.max(0, Math.round(Number(_raw) || 0));
+}
+
+/* 现在是不是「别的流程里」：这几种状态下强行暂停 / 结束，会让浮层与计时对不上
+   （结算窗还挂着旧秒数、打断额度按 0 记、微休息浮层悬空），所以一律回 busy。 */
+function _islandBusy() {
+  if (!timerState) return false;
+  if (timerState.microActive) return true;
+  const _ids = ['finishModal', 'interruptModal'];
+  for (let i = 0; i < _ids.length; i++) {
+    const el = document.getElementById(_ids[i]);
+    if (el && el.classList && el.classList.contains('show')) return true;
+  }
+  return !!document.querySelector('.countdown-overlay');
+}
+
+function _islandStateStr() {
+  if (!timerState || (timerState.mode !== 'focus' && timerState.mode !== 'free')) return 'idle|-|0';
+  return 'ok|' + (timerState.running ? 'running' : 'paused') + '|' + _islandSec();
+}
+
+/* 忙碌时回给原生的 state 字段：用模式词（focus / free），与 `busy|focus|1420` 一致 */
+function _islandBusyStr() {
+  const _m = timerState && timerState.mode === 'free' ? 'free' : 'focus';
+  return 'busy|' + _m + '|' + _islandSec();
+}
+
+function _islandPauseCmd() {
+  if (!timerState || (timerState.mode !== 'focus' && timerState.mode !== 'free')) return 'idle|-|0';
+  if (_islandBusy()) return _islandBusyStr();
+  if (timerState.mode === 'focus') {
+    if (timerState.running) islandPause();
+    return 'ok|paused|' + _islandSec();
+  }
+  if (timerState.running) toggleFreeTimer();
+  return 'ok|paused|' + _islandSec();
+}
+
+function _islandResumeCmd() {
+  if (!timerState || (timerState.mode !== 'focus' && timerState.mode !== 'free')) return 'idle|-|0';
+  if (_islandBusy()) return _islandBusyStr();
+  if (timerState.mode === 'focus') {
+    if (!timerState.running) continueInterruptedFocus();
+    return 'ok|running|' + _islandSec();
+  }
+  if (!timerState.running) toggleFreeTimer();
+  return 'ok|running|' + _islandSec();
+}
+
+function _islandFinishCmd() {
+  if (!timerState || (timerState.mode !== 'focus' && timerState.mode !== 'free')) return 'idle|-|0';
+  if (_islandBusy()) return _islandBusyStr();
+  /* 先把计时页切到前台：结算弹窗是全局的，但用户从通知栏点回来时要看到那一页 */
+  try { window.switchView('timer'); } catch (e) { if (window.__silent) window.__silent(e, '01c:islandFinish'); }
+  if (timerState.mode === 'focus') {
+    if (!timerState.running) {
+      /* 暂停态点 ■：先把暂停这段计入打断（与 continueInterruptedFocus 同口径），
+         再让 finishPomodoro 的 running 守卫放行。 */
+      const _pausedSec = Math.max(0, Math.floor((Date.now() - (timerState.currentInterruptStart || Date.now())) / 1000));
+      if (_pausedSec > 0) timerState.totalInterruptSeconds = (timerState.totalInterruptSeconds || 0) + _pausedSec;
+      timerState.currentInterruptStart = 0;
+      timerState.running = true;
+    }
+    finishPomodoro();
+  } else {
+    finishFreeTimer();
+  }
+  /* 结束之后这一轮不再"在跑"，剩 0：state 用 paused（等用户在结算窗里定怎么记） */
+  return 'ok|paused|0';
+}
+
+/* 原生唯一入口：`(window.__islandCmd?window.__islandCmd('pause'):'no_web')`
+   —— 页面还在加载时守卫返回 no_web，不会抛 ReferenceError。 */
+function islandCmd(cmd) {
+  const c = String(cmd == null ? '' : cmd).trim().toLowerCase();
+  if (!appData || !appData.settings || !timerState) return 'no_web|-|0';
+  if (c === 'pause') return _islandPauseCmd();
+  if (c === 'resume') return _islandResumeCmd();
+  if (c === 'finish') return _islandFinishCmd();
+  /* state 与任何不认识的命令：一律只读，不改状态（native 侧也把未知命令降级成 state） */
+  return _islandStateStr();
+}
+window.__islandCmd = islandCmd;
