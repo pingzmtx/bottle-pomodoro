@@ -1,0 +1,574 @@
+
+/* ============================================================
+   设计令牌
+   ============================================================ */
+#worryOverlay{
+  --wb-bg-0:#070a14;
+  --wb-bg-1:#0d1424;
+  --wb-bg-2:#162036;
+
+  --wb-paper:#f5ead4;
+  --wb-paper-deep:#e3d2b0;
+
+  --wb-amber:#f0b878;
+  --wb-amber-ink:#c8914d;
+  --wb-wax:#a94b3f;
+
+  --wb-text:#ece6da;
+  --wb-text-dim:rgba(236,230,218,.46);
+  --wb-text-mute:rgba(236,230,218,.28);
+
+  --wb-glass-line:rgba(198,224,255,.40);
+
+  --wb-serif:'Noto Serif SC','Songti SC','SimSun',serif;
+
+  /* ---- 局部尺度令牌（0.6.35）----
+     这个覆盖层是一套独立视觉（深夜蓝 / 纸感 / 单一光源），字号与圆角不跟随
+     主应用的 --fs-* / --radius-* —— 套上去 22px 的标题会被压成 18px。
+     集中在这里，改一处全页生效；也满足构建期的令牌门禁。 */
+  --wb-fs-10:10px;
+  --wb-fs-10_5:10.5px;
+  --wb-fs-11:11px;
+  --wb-fs-11_5:11.5px;
+  --wb-fs-12:12px;
+  --wb-fs-12_5:12.5px;
+  --wb-fs-13:13px;
+  --wb-fs-14:14px;
+  --wb-fs-14_5:14.5px;
+  --wb-fs-15:15px;
+  --wb-fs-16:16px;
+  --wb-fs-22:22px;
+  --wb-r-4:4px;
+  --wb-r-8:8px;
+  --wb-r-10:10px;
+  --wb-r-11:11px;
+  --wb-r-12:12px;
+  --wb-r-14:14px;
+  --wb-r-15:15px;
+  --wb-r-24:24px;
+  --wb-s-1:1px;
+  --wb-s-2:2px;
+  --wb-s-4:4px;
+  --wb-s-5:5px;
+  --wb-s-6:6px;
+  --wb-s-8:8px;
+  --wb-s-9:9px;
+  --wb-s-10:10px;
+  --wb-s-11:11px;
+  --wb-s-12:12px;
+  --wb-s-13:13px;
+  --wb-s-14:14px;
+  --wb-s-16:16px;
+  --wb-s-18:18px;
+  --wb-s-22:22px;
+  --wb-s-26:26px;
+  --wb-s-30:30px;
+  --wb-sans:'Noto Sans SC',-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+}
+
+#worryOverlay, #worryOverlay *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+#worryOverlay{height:100%;}
+#worryOverlay{
+  position:fixed;
+  inset:0;
+  z-index:120;
+  display:none;
+  margin:0;
+  font-family:var(--wb-sans);
+  color:var(--wb-text);
+  background:
+    radial-gradient(130% 75% at 50% -6%, rgba(56,82,134,.5), transparent 62%),
+    radial-gradient(85% 55% at 50% 106%, rgba(126,90,46,.24), transparent 66%),
+    linear-gradient(180deg, #070a14 0%, #131c31 100%);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+  user-select:none;
+}
+
+/* ============================================================
+   布局骨架
+   ============================================================ */
+#worryOverlay .app{
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  max-width:520px;
+  margin:0 auto;
+  padding:calc(env(safe-area-inset-top,0px) + var(--wb-s-16)) var(--wb-s-22) calc(env(safe-area-inset-bottom,0px) + var(--wb-s-14));
+}
+
+/* --wb--------- 顶栏 --wb--------- */
+#worryOverlay .topbar{
+  flex:0 0 auto;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:var(--wb-s-12);
+}
+#worryOverlay .brand h1{
+  margin:0;
+  font-family:var(--wb-serif);
+  font-weight:600;
+  font-size:var(--wb-fs-22);
+  letter-spacing:.16em;
+  color:#f6efe2;
+  text-shadow:0 2px 16px rgba(240,184,120,.18);
+}
+#worryOverlay .brand p{
+  margin:var(--wb-s-6) 0 0;
+  font-size:var(--wb-fs-11_5);
+  letter-spacing:.08em;
+  color:var(--wb-text-dim);
+  /* 窄屏（360dp）时副标题会折行；默认断在「丢掉|它」很难看。
+     balance 让两行长度接近，退化为两行也不算塌 —— 不支持就按原样折。 */
+  text-wrap:balance;
+}
+#worryOverlay .top-actions{display:flex;align-items:center;gap:var(--wb-s-8);padding-top:var(--wb-s-2);}
+#worryOverlay .icon-btn{
+  width:32px;height:32px;
+  display:grid;place-items:center;
+  border:none;border-radius:var(--wb-r-10);
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.08);
+  color:var(--wb-text-dim);
+  font-size:var(--wb-fs-13);
+  cursor:pointer;
+  transition:background .2s,color .2s;
+}
+#worryOverlay .icon-btn:active{background:rgba(255,255,255,.1);}
+#worryOverlay .pill{
+  display:inline-flex;align-items:center;gap:var(--wb-s-5);
+  height:32px;padding:0 var(--wb-s-12);
+  border-radius:var(--wb-r-10);
+  border:1px solid rgba(255,255,255,.09);
+  background:rgba(255,255,255,.045);
+  color:var(--wb-text-dim);
+  font-size:var(--wb-fs-11_5);letter-spacing:.04em;
+  font-family:var(--wb-sans);
+  cursor:pointer;
+  transition:background .2s,color .2s,border-color .2s;
+  white-space:nowrap;
+}
+#worryOverlay .pill b{color:var(--wb-amber);font-weight:500;font-size:var(--wb-fs-12_5);}
+#worryOverlay .pill:active{background:rgba(240,184,120,.12);border-color:rgba(240,184,120,.3);}
+
+/* --wb--------- 瓶台 --wb--------- */
+#worryOverlay .stage{
+  flex:1 1 auto;
+  min-height:0;
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:var(--wb-s-10) 0 var(--wb-s-6);
+}
+#worryOverlay .glow{
+  position:absolute;
+  width:min(64vw,300px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(240,184,120,.24),rgba(240,184,120,.06) 48%,transparent 68%);
+  filter:blur(6px);
+  animation:wb-breathe 7s ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes wb-breathe{
+  #worryOverlay 0%, #worryOverlay 100%{opacity:.75;transform:scale(1);}
+  #worryOverlay 50%{opacity:1;transform:scale(1.06);}
+}
+
+#worryOverlay .bottle-wrap{
+  position:relative;
+  height:100%;
+  max-height:100%;
+  aspect-ratio:200/320;
+  filter:drop-shadow(0 26px 46px rgba(0,0,0,.55));
+  transition:opacity .35s ease;
+}
+#worryOverlay .bottle-wrap.appear{animation:wb-bottleAppear .7s cubic-bezier(.2,.9,.25,1) both;}
+@keyframes wb-bottleAppear{
+  #worryOverlay 0%{opacity:0;transform:translateY(16px) scale(.94);}
+  #worryOverlay 100%{opacity:1;transform:translateY(0) scale(1);}
+}
+#worryOverlay .bottle-svg{display:block;width:100%;height:100%;}
+
+/* 瓶颈位置（投掷落点参考） */
+#worryOverlay .mouth-marker{
+  position:absolute;left:50%;top:13%;
+  width:2px;height:2px;transform:translate(-50%,-50%);
+  pointer-events:none;
+}
+
+/* 瓶内纸团层：与瓶身内腔对齐 */
+#worryOverlay .ball-layer{
+  position:absolute;
+  left:17%;right:17%;top:41%;bottom:6%;
+  pointer-events:none;
+}
+
+/* --wb--------- 纸团 --wb--------- */
+#worryOverlay .ball{
+  position:absolute;
+  width:20%;
+  aspect-ratio:1;
+  border-radius:48% 52% 46% 54% / 52% 46% 54% 48%;
+  background:radial-gradient(circle at 32% 26%,#fdf7e8,#eddfc0 58%,#d3be95 100%);
+  box-shadow:
+    inset -2px -3px 6px rgba(148,118,78,.38),
+    inset 2px 2px 5px rgba(255,255,255,.78),
+    0 2px 7px rgba(0,0,0,.3);
+  transform:translate(-50%,-50%) rotate(var(--wb-rot,0deg));
+  animation:wb-ballSettle .5s cubic-bezier(.2,1.5,.4,1) both;
+}
+#worryOverlay .ball::after{
+  content:'';
+  position:absolute;inset:16% 18%;
+  border-radius:inherit;
+  background:
+    linear-gradient(118deg,transparent 43%,rgba(158,128,86,.34) 45%,transparent 49%),
+    linear-gradient(-64deg,transparent 57%,rgba(158,128,86,.28) 60%,transparent 64%),
+    linear-gradient(24deg,transparent 68%,rgba(255,255,255,.5) 70%,transparent 73%);
+  opacity:.85;
+}
+@keyframes wb-ballSettle{
+  #worryOverlay 0%{transform:translate(-50%,-50%) rotate(var(--wb-rot,0deg)) scale(1.35);}
+  #worryOverlay 70%{transform:translate(-50%,-50%) rotate(var(--wb-rot,0deg)) scale(.94);}
+  #worryOverlay 100%{transform:translate(-50%,-50%) rotate(var(--wb-rot,0deg)) scale(1);}
+}
+
+/* --wb--------- 进度 --wb--------- */
+#worryOverlay .progress{
+  position:absolute;
+  bottom:2px;left:0;right:0;
+  text-align:center;
+  font-size:var(--wb-fs-11);
+  letter-spacing:.14em;
+  color:var(--wb-text-mute);
+  font-variant-numeric:tabular-nums;
+}
+#worryOverlay .progress span{transition:color .4s;}
+#worryOverlay .progress.near span{color:rgba(240,184,120,.72);}
+
+/* --wb--------- 输入区 --wb--------- */
+#worryOverlay .composer{
+  flex:0 0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:var(--wb-s-9);
+}
+#worryOverlay .paper-input{
+  border-radius:var(--wb-r-15);
+  background:linear-gradient(180deg,#fbf6ea,#efe3c9);
+  padding:var(--wb-s-1);
+  box-shadow:
+    0 12px 28px rgba(0,0,0,.45),
+    inset 0 1px 0 rgba(255,255,255,.85);
+  transition:transform .3s cubic-bezier(.2,1.4,.4,1),box-shadow .3s;
+}
+#worryOverlay .paper-input.shake{animation:wb-shake .42s cubic-bezier(.36,.07,.19,.97);}
+@keyframes wb-shake{
+  #worryOverlay 10%, #worryOverlay 90%{transform:translateX(-2px);}
+  #worryOverlay 20%, #worryOverlay 80%{transform:translateX(3px);}
+  #worryOverlay 30%, #worryOverlay 50%, #worryOverlay 70%{transform:translateX(-5px);}
+  #worryOverlay 40%, #worryOverlay 60%{transform:translateX(5px);}
+}
+#worryOverlay #wbInput{
+  display:block;
+  width:100%;
+  border:0;outline:0;resize:none;
+  background:transparent;
+  font-family:var(--wb-serif);
+  font-size:var(--wb-fs-15);
+  line-height:1.62;
+  color:#3b3226;
+  padding:var(--wb-s-11) var(--wb-s-14);
+  min-height:62px;
+  max-height:62px;
+}
+#worryOverlay #wbInput::placeholder{color:#b0a084;font-weight:400;}
+
+#worryOverlay .throw-btn{
+  position:relative;
+  height:47px;
+  width:100%;
+  border:none;
+  border-radius:var(--wb-r-14);
+  font-family:var(--wb-sans);
+  font-size:var(--wb-fs-14_5);
+  letter-spacing:.18em;
+  font-weight:500;
+  color:#2a1d0c;
+  background:linear-gradient(180deg,#f6c78d,#e2a663);
+  box-shadow:
+    0 10px 22px rgba(226,166,99,.24),
+    inset 0 1px 0 rgba(255,255,255,.6);
+  cursor:pointer;
+  overflow:hidden;
+  transition:transform .16s ease,box-shadow .2s,opacity .2s;
+}
+#worryOverlay .throw-btn:active{transform:scale(.975);box-shadow:0 6px 14px rgba(226,166,99,.2);}
+#worryOverlay .throw-btn:disabled{opacity:.5;cursor:default;}
+#worryOverlay .throw-btn::after{
+  content:'';
+  position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 48%,transparent 66%);
+  transform:translateX(-120%);
+  transition:transform .8s ease;
+}
+#worryOverlay .throw-btn:not(:disabled):active::after{transform:translateX(120%);}
+
+#worryOverlay .hint{
+  margin:0;
+  text-align:center;
+  font-size:var(--wb-fs-10_5);
+  letter-spacing:.1em;
+  color:var(--wb-text-mute);
+}
+
+/* ============================================================
+   飞行元素（纸片 / 纸团）
+   ============================================================ */
+#worryOverlay .flying-paper{
+  position:fixed;
+  z-index:60;
+  pointer-events:none;
+  background:linear-gradient(180deg,#fbf6ea,#efe4cb);
+  color:#3b3226;
+  font-family:var(--wb-serif);
+  font-size:var(--wb-fs-13);
+  line-height:1.5;
+  padding:var(--wb-s-10) var(--wb-s-13);
+  border-radius:var(--wb-r-12);
+  box-shadow:0 14px 30px rgba(0,0,0,.5);
+  overflow:hidden;
+  transform-origin:center;
+  will-change:transform;
+}
+#worryOverlay .flying-ball{
+  position:fixed;
+  z-index:61;
+  left:0;top:0;
+  pointer-events:none;
+  border-radius:48% 52% 46% 54% / 52% 46% 54% 48%;
+  background:radial-gradient(circle at 32% 26%,#fdf7e8,#eddfc0 58%,#d0ba90 100%);
+  box-shadow:
+    inset -2px -3px 7px rgba(148,118,78,.42),
+    inset 2px 2px 6px rgba(255,255,255,.8),
+    0 10px 20px rgba(0,0,0,.4);
+  will-change:transform;
+}
+
+/* ============================================================
+   封瓶动效
+   ============================================================ */
+#worryOverlay .bottle-wrap.sealing{animation:wb-sealPulse 1.15s ease-in-out;}
+@keyframes wb-sealPulse{
+  #worryOverlay 0%{filter:drop-shadow(0 26px 46px rgba(0,0,0,.55));}
+  #worryOverlay 35%{filter:drop-shadow(0 0 30px rgba(240,184,120,.75)) drop-shadow(0 26px 46px rgba(0,0,0,.55));}
+  #worryOverlay 100%{filter:drop-shadow(0 26px 46px rgba(0,0,0,.55));}
+}
+#worryOverlay .bottle-wrap.sealing .bottle-svg{animation:wb-sealShake .5s ease-in-out;}
+@keyframes wb-sealShake{
+  #worryOverlay 0%, #worryOverlay 100%{transform:translateX(0) rotate(0);}
+  #worryOverlay 25%{transform:translateX(-2.5px) rotate(-.7deg);}
+  #worryOverlay 60%{transform:translateX(2.5px) rotate(.7deg);}
+}
+
+/* ============================================================
+   封存架（浮层）
+   ============================================================ */
+#worryOverlay .overlay{
+  position:absolute;inset:0;z-index:70;
+  background:rgba(4,7,14,.72);
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .32s ease;
+}
+#worryOverlay .overlay.open{opacity:1;pointer-events:auto;}
+#worryOverlay .sheet{
+  width:100%;
+  max-width:520px;
+  max-height:72vh;
+  display:flex;
+  flex-direction:column;
+  background:linear-gradient(180deg,#121a2c,#0b111e);
+  border-top:1px solid rgba(198,224,255,.13);
+  border-radius:var(--wb-r-24) var(--wb-r-24) 0 0;
+  padding:var(--wb-s-18) var(--wb-s-22) calc(env(safe-area-inset-bottom,0px) + var(--wb-s-22));
+  transform:translateY(28px);
+  transition:transform .38s cubic-bezier(.2,.9,.25,1);
+  box-shadow:0 -20px 50px rgba(0,0,0,.6);
+}
+#worryOverlay .overlay.open .sheet{transform:translateY(0);}
+#worryOverlay .sheet-grip{
+  width:38px;height:4px;border-radius:var(--wb-r-4);
+  background:rgba(255,255,255,.16);
+  margin:0 auto var(--wb-s-16);
+}
+#worryOverlay .sheet-head{
+  display:flex;align-items:baseline;justify-content:space-between;
+  margin-bottom:var(--wb-s-4);
+}
+#worryOverlay .sheet-head h2{
+  margin:0;
+  font-family:var(--wb-serif);
+  font-size:var(--wb-fs-16);
+  font-weight:500;
+  letter-spacing:.12em;
+  color:#f0e9dc;
+}
+#worryOverlay .sheet-head span{font-size:var(--wb-fs-11);color:var(--wb-text-mute);letter-spacing:.06em;}
+#worryOverlay .sheet-desc{
+  margin:var(--wb-s-8) 0 var(--wb-s-18);
+  font-size:var(--wb-fs-11_5);
+  line-height:1.7;
+  color:var(--wb-text-dim);
+  letter-spacing:.03em;
+}
+#worryOverlay .grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(76px,1fr));
+  gap:var(--wb-s-16) var(--wb-s-10);
+  overflow-y:auto;
+  padding:var(--wb-s-2) 0 var(--wb-s-8);
+  min-height:80px;
+}
+#worryOverlay .sealed-item{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:var(--wb-s-6);
+  cursor:pointer;
+  animation:wb-fadeUp .45s ease both;
+}
+@keyframes wb-fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+#worryOverlay .sealed-item svg{width:58px;height:64px;display:block;}
+#worryOverlay .sealed-item .meta{
+  font-size:var(--wb-fs-10);
+  color:var(--wb-text-mute);
+  letter-spacing:.05em;
+  font-variant-numeric:tabular-nums;
+}
+#worryOverlay .sealed-item.shake{animation:wb-itemShake .4s ease;}
+@keyframes wb-itemShake{
+  #worryOverlay 0%, #worryOverlay 100%{transform:translateX(0);}
+  #worryOverlay 25%{transform:translateX(-3px) rotate(-2deg);}
+  #worryOverlay 75%{transform:translateX(3px) rotate(2deg);}
+}
+#worryOverlay .empty-shelf{
+  grid-column:1/-1;
+  text-align:center;
+  padding:var(--wb-s-26) 0 var(--wb-s-30);
+  font-size:var(--wb-fs-12);
+  letter-spacing:.1em;
+  color:var(--wb-text-mute);
+}
+
+/* ============================================================
+   Toast
+   ============================================================ */
+#worryOverlay .toast{
+  position:absolute;
+  left:50%;
+  /* 原值 132px 是照着桌面版页脚高度调的；这里的页脚多了「这一瓶 N / 12」
+     和底部提示两行，132px 会正好压在进度字上（封瓶提示盖住刚归零的进度）。
+     抬到 178px：仍在输入框上方，但不遮任何一行字。 */
+  bottom:calc(env(safe-area-inset-bottom,0px) + 178px);
+  transform:translate(-50%,10px);
+  z-index:90;
+  padding:var(--wb-s-9) var(--wb-s-16);
+  border-radius:var(--wb-r-11);
+  background:rgba(20,26,42,.92);
+  border:1px solid rgba(198,224,255,.14);
+  color:#e8e2d6;
+  font-size:var(--wb-fs-12);
+  letter-spacing:.05em;
+  white-space:nowrap;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .28s,transform .28s;
+  box-shadow:0 12px 26px rgba(0,0,0,.4);
+}
+#worryOverlay .toast.show{opacity:1;transform:translate(-50%,0);}
+
+/* ============================================================
+   接入层（0.6.35）：全屏显隐 / 关闭按钮 / 日记页悬浮入口
+   —— 上面 446 行全部来自原作，只做了作用域化；本段是接入本项目新增的部分。
+   ============================================================ */
+
+/* 打开：display 切换 + 淡入。关闭走 .closing 淡出后再摘 .open（见 ui_worry.js） */
+#worryOverlay.open{display:block;animation:wb-open .26s ease both;}
+#worryOverlay.closing{animation:wb-close .22s ease both;}
+@keyframes wb-open{from{opacity:0;}to{opacity:1;}}
+@keyframes wb-close{from{opacity:1;}to{opacity:0;}}
+
+/* 关闭：放顶栏最左，和右侧「已封存」对称。32px 是现有顶栏按钮的统一尺度 */
+#worryOverlay .wb-close{
+  flex:0 0 auto;
+  width:32px;height:32px;
+  display:grid;place-items:center;
+  border-radius:var(--wb-r-10);
+  border:1px solid rgba(255,255,255,.08);
+  background:rgba(255,255,255,.05);
+  color:var(--wb-text-dim);
+  font-size:var(--wb-fs-14);line-height:1;
+  cursor:pointer;
+  transition:background .2s,color .2s;
+}
+#worryOverlay .wb-close:active{background:rgba(255,255,255,.12);color:var(--wb-text);}
+
+/* 日记页右下角悬浮入口。
+   位置：bottom-nav（z-index:100）之上，避开它和 iOS 安全区。
+   ★ 必须挂在 body 级、不能放进 #logDiaryView：`.view.active` 与 `.view.active > *`
+     都带 transform 动画（viewIn / f2-fadein），祖先一旦有 transform 就会把
+     position:fixed 变成"相对该祖先定位"，按钮会跟着页面滚走甚至被裁掉。
+     代价是显隐要自己管 —— 由 ui_worry.js 的 wbSyncFab() 按"当前是否在日记页"加 .show。 */
+.worry-fab{
+  position:fixed;
+  right:16px;
+  bottom:calc(72px + env(safe-area-inset-bottom,0px));
+  z-index:101;
+  width:52px;height:52px;
+  display:none;
+  place-items:center;
+  border:none;border-radius:50%;
+  background:linear-gradient(160deg,#2b3a55,#141c2e);
+  color:#f0b878;
+  font-size:var(--wb-fs-22);line-height:1;
+  box-shadow:0 8px 22px rgba(20,28,46,.34), inset 0 1px 0 rgba(255,255,255,.12);
+  cursor:pointer;
+  transition:transform .18s ease, box-shadow .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.worry-fab.show{display:grid;}
+.worry-fab:active{transform:scale(.94);box-shadow:0 4px 12px rgba(20,28,46,.3);}
+.worry-fab::after{
+  content:'丢掉烦恼';
+  position:absolute;
+  right:60px;
+  top:50%;
+  white-space:nowrap;
+  font-size:var(--wb-fs-11);
+  letter-spacing:.06em;
+  color:#2b3a55;
+  background:rgba(255,255,255,.92);
+  border:1px solid rgba(43,58,85,.12);
+  padding:var(--wb-s-5) var(--wb-s-9);
+  border-radius:var(--wb-r-8);
+  box-shadow:0 4px 12px rgba(43,58,85,.12);
+  opacity:0;
+  transform:translate(4px,-50%);
+  transition:opacity .2s,transform .2s;
+  pointer-events:none;
+}
+/* 提示只在安装后前几次出现，由 JS 控制 .hint-on */
+.worry-fab.hint-on::after{opacity:1;transform:translate(0,-50%);}
+
+/* 软键盘弹出时让路（与 .bottom-nav 同一判据 body.kb-open） */
+body.kb-open .worry-fab{display:none;}

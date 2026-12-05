@@ -15,6 +15,7 @@
     "17_rank_team.css",
     "18_settings.css",
     "19_immersive.css",
+    "19_worry.css",
     "1A_dark_misc.css",
     "20_shell.html",
     "21_view_timer.html",
@@ -24,6 +25,7 @@
     "25_view_settings.html",
     "30_overlays.html",
     "31_modals.html",
+    "32_worry.html",
     "40_slots_a.html",
     "50_journey.css",
     "41_slots_b.html"
