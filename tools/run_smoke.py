@@ -3357,6 +3357,47 @@ def c135_worry_bottle():
         name, okv = _r[0], _r[1]
         check(okv, name)
 
+@case("C136 灵动岛 pause：回 ok|paused|秒数，且网页计时真的停住（2026-11-29）", tier="feature", owner="engine_timer")
+def c136_island_pause():
+    """0.7 / R3「小窗 → 网页」命令通道的第一道闸。
+
+    这段基建唯一的验收手段是「点一下有没有反应」（用户不看 ADB 日志），所以协议本身
+    必须先被逐字钉住，写原生才有意义：返回串是纯 ASCII 单行 `code|state|sec`
+    （不是 JSON —— evaluateJavascript 回来的本来就是编码过的字符串，二次解析最容易
+    静默失败）；pause 之后**网页自己的状态**必须跟着变，否则小窗显示「已暂停」
+    而网页还在走；且**不弹打断弹窗**（小窗暂停不该把人从别的 App 拽回打断流程）。
+    """
+    res = json.loads(js(_case_js("c136_island_pause.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
+@case("C137 灵动岛 resume：回 ok|running|秒数，且从暂停处接着走（2026-11-29）", tier="feature", owner="engine_timer")
+def c137_island_resume():
+    """pause 之后必须能回来，而且**不能白送专注时长**。
+
+    守四件：回 ok|running|秒数 / 网页真的又跑起来（计时循环 interval 在）/
+    从暂停处接着走（剩余与暂停时报的同一档、冻结值被清）/
+    暂停那段没被算进专注（endAt = 此刻 + 剩余）。
+    """
+    res = json.loads(js(_case_js("c137_island_resume.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
+@case("C138 灵动岛 finish：切回计时页 + 弹既有 #finishModal（2026-11-29）", tier="feature", owner="engine_timer")
+def c138_island_finish():
+    """用户拍板的小窗口径：点 `■` **不做岛内结算**，直接拉起 App 落在既有结算窗上。
+
+    所以这条用例守的是「复用」而不是「新造」：没有任何岛内结算状态机、没有新 hash 路由，
+    计时循环真停了（不是只翻 running），视图切到计时页，#finishModal 带 .show。
+    附：暂停态点 ■ 也要能结束（小窗变灰时 ■ 仍可点），且暂停那段算打断不算专注。
+    """
+    res = json.loads(js(_case_js("c138_island_finish.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
 def main():
     global ws, js, JS_ERRORS, PROFILE, PORT, CURRENT_CASE
     _guard_stale()
