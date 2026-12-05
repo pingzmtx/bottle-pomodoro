@@ -593,6 +593,53 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
 /* 排期段 chip：所有段同款 —— 没有主段/另排之分，也没有"重叠"要标
    （加段时就不允许重叠，写不进去的东西不必在界面上再提示一遍）。 */
 .tf-chip--block { display: inline-flex; align-items: center; gap: var(--sp-4); cursor: default; background: var(--surface-2); }
+/* ---- 一键开专注（0.7 · R4）：详情区那一行三 chip + 进行中提示 ----
+   全部只用令牌：主色描边/浅底走 rgba(var(--primary-rgb), a)（跟着 5 套皮肤一起翻），
+   文字走 --primary-dark / --primary-ink —— 没有一个写死的 hex。 */
+.tf-focus { margin-bottom: var(--sp-12); }
+.tf-focus-row { display: flex; flex-wrap: wrap; gap: var(--sp-6); align-items: center; }
+.tf-focus-row--mins { margin-top: var(--sp-6); padding-left: var(--sp-2); }
+/* ★ 两组分装（见 ui_todo.js 的 _focusChipsHtml）：
+   head  = 「专注」+ 进行中状态文字；chips = 四个 chip 一整组。
+   ★ 为什么分组：待机态「专注 + 四 chip」= 308dp < 卡片内宽（390dp 约 333dp），一行放得下；
+   进行中多出一段 nowrap 的状态文字（约 155dp），混排会把最后那个 chip 挤到第一行最右、
+   其余掉到第二行（实测 390×844：番茄在 x≈219，正计时/倒计时/查看 掉到 x≈30/118/202）。
+   分组后状态文字撑满一行、chips 整组换行，永远不会出现「一上三下」的碎行。 */
+.tf-focus-head {
+  display: inline-flex; align-items: center; gap: var(--sp-6);
+  min-width: 0; flex: 0 1 auto;
+}
+.tf-focus-chips {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6);
+  min-width: 0; flex: 0 1 auto;
+}
+/* chip 自身不吃挤压：整组换行由 .tf-focus-chips 决定，chip 里的文字不许内部折行 */
+.tf-focus-chips > .tf-chip { flex: 0 0 auto; white-space: nowrap; }
+/* 进行中：head 独占一行（flex-basis 100%），chips 整组落到下一行；
+   360dp 万一放不下，也只在组内整体换行，不会把单个 chip 留在上一行。 */
+.tf-focus-row--live > .tf-focus-head { flex: 1 1 100%; }
+.tf-focus-row--live > .tf-focus-chips { flex: 1 1 auto; }
+.tf-focus-label { font-size: var(--fs-note); color: var(--text-light); margin-right: var(--sp-2); }
+.tf-chip--focus {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+  background: rgba(var(--primary-rgb), .06);
+}
+.tf-chip--focus:hover { background: rgba(var(--primary-rgb), .12); }
+/* 展开态（.on）：与「.tf-chip.on」同一套「实心彩底 + --on-fill 文字」，保持一处口径 */
+.tf-chip--focus.on { background: var(--fill-primary); color: var(--on-fill); border-color: var(--primary-dark); }
+/* 「● 番茄中 · 剩 24:58」：只是个状态说明，不做成按钮样式（点它没意义）
+   nowrap + 省缺号：一行放不下时截断状态文字本身，而不是把 chip 挤到两行 */
+.tf-focus-live {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--primary-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tf-chip-x {
   cursor: pointer; font-weight: 700; line-height: 1; padding: 0 var(--sp-2);
   color: var(--text-light); border-radius: var(--radius-full);
