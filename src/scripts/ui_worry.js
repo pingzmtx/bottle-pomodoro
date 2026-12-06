@@ -91,9 +91,9 @@ function wbSave() {
 function wbAddBall(w) {
   if (!w || !Array.isArray(w.balls) || w.balls.length >= WB_CAPACITY) return null;
   var ball = {
-    rot: Math.round(wbRand(-30, 30)),
-    dx: Math.round(wbRand(-4, 4)),
-    dy: Math.round(wbRand(-4, 4))
+    rot: Math.round(wbRand(-55, 55)),
+    dx: Math.round(wbRand(-5, 5)),
+    dy: Math.round(wbRand(-5, 5))
   };
   w.balls.push(ball);
   return ball;
@@ -275,7 +275,7 @@ function wbBuildBall(ball, index) {
   var slot = WB_SLOTS[index] || [50, 50];
   node.style.left = 'calc(' + slot[0] + '% + ' + ball.dx + 'px)';
   node.style.top = 'calc(' + slot[1] + '% + ' + ball.dy + 'px)';
-  node.style.setProperty('--rot', ball.rot + 'deg');
+  node.style.setProperty('--wb-rot', ball.rot + 'deg');
   return node;
 }
 
