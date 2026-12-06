@@ -1,8 +1,8 @@
 {
   "_note": "自动生成的事实白名单 · 由 tools/win_whitelist.py --write 产出，勿手改",
-  "union_count": 258,
+  "union_count": 260,
   "inline_count": 1,
-  "bridge_count": 257,
+  "bridge_count": 259,
   "union": [
     "BottleSync",
     "SyncAdapter",
@@ -10,6 +10,7 @@
     "UIFX",
     "__a11yReady",
     "__a11yToastHooked",
+    "__awakeTake",
     "__bootDone",
     "__bottleBridge",
     "__bottleMicroAck",
@@ -42,6 +43,7 @@
     "__noop",
     "__onTimerFrame",
     "__openUrl",
+    "__planSys",
     "__saveRetryHooked",
     "__selfBlur",
     "__selfSelect",

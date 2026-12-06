@@ -204,6 +204,10 @@ def main():
         # 多端同步（S0–S2）的 60 条 Node 用例：自己 assert、不走浏览器 R 契约。
         # 组成：SYNC_DESIGN §17.1 的 50 条 + §21 清单点名的 10 条（每条对应一个 C 编号）。
         ("syncunit", "node tools/tests/sync_p2p_unit.js"),
+        # 系统闹钟 / 日历（R3）的 72 条 Node 用例：plan_sys.js 的取舍 + 按钮三态。
+        # 沙箱里装的是真 pure_core.js + 真 plan_sys.js，只替身 DOM/escapeHtml/桥。
+        # 与原生 app/tools/qa_plancal.sh（PlanRules 归一化 60 条）是两组，分工写在文件头。
+        ("plancal", "node tools/tests/c140_plan_sys.js"),
         # 空 catch 棘轮：存量 464 处只减不增，新增必须显式登记基线
         ("catch", "python3 tools/empty_catch_audit.py"),
         # 对非 Promise 取 .catch（点了就抛 TypeError，且 catch 处理器从未生效）

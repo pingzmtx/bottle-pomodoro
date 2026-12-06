@@ -713,7 +713,11 @@ function renderLogGroupHTML(g, isLast) {
     half: ['半个🍅', 'half'],
     incomplete: ['未完成', 'incomplete'],
     interrupted: ['打断', 'interrupted'],
-    log: ['仅记录', 'log']
+    log: ['仅记录', 'log'],
+    /* 0.8 清醒计时：类型名按 PRD A8 ① 就叫「清醒计时」。
+       配色档刻意复用 `log`（同为"不是番茄的时间"），不新增 CSS 类 ——
+       0.8 不动样式文件；将来要给清醒单独配色，只改这一处第二项即可。 */
+    awake: ['清醒计时', 'log']
   };
   const tp = TM[g.type] || ['未知', ''];
   const tag = tp[0], cls = tp[1];
@@ -854,8 +858,9 @@ function logDayStats(dayRecs) {
     const s = recordSeconds(r);
     sec += s;
     /* 「专注」只认完成的那部分：未完成与仅记录都不算（focusSeconds 同口径）。
+       清醒计时也不算 —— 它记的是"在某个 App 上花了多久"，不是专注（PRD §8-Q3 A）。
        sec 仍是这一天所有记录的实际长度，两个数各说各的账。 */
-    if (!isLogRecord(r) && r.type !== 'incomplete') focusSec += s;
+    if (!isLogRecord(r) && r.type !== 'incomplete' && !isAwakeRecord(r)) focusSec += s;
     pomo += getPomos(r);
   });
   return {

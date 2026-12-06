@@ -426,6 +426,7 @@
         "engine_data",
         "engine_init",
         "engine_timer",
+        "plan_sys",
         "sync",
         "theme_主题引擎",
         "ui_biocal_map",
@@ -437,7 +438,7 @@
         "ui_ux",
         "ui_view"
       ],
-      "note": "用户设置（计时/难度/主题/通知…）★ 11 个文件共写，是下一步最该收敛的域 ｜ 2026-11-04 追加 01eB：只写 settings.planHabitDockOpen（计划页「今日习惯」dock 的折叠态，属于习惯 UI 自己的记忆，与计时/难度无关）"
+      "note": "用户设置（计时/难度/主题/通知…）★ 11 个文件共写，是下一步最该收敛的域 ｜ 2026-11-04 追加 01eB：只写 settings.planHabitDockOpen（计划页「今日习惯」dock 的折叠态，属于习惯 UI 自己的记忆，与计时/难度无关） ｜ 2026-12-05 追加 plan_sys：只写 settings.planCalDenied（一枚\"日历权限被拒过\"的开关，C-7 要它跨重启仍在 —— 用内存变量重进 App 就丢了，按钮会重新变成可点）"
     },
     "signIn": {
       "owner": "ui_rank",

@@ -46,7 +46,7 @@ PUB = os.path.join(ROOT, "public")
 CHECK = os.path.join(ROOT, "tools", "check_public_sync.py")
 
 TOP_FILES = ("index.html", "config.js", "manifest.webmanifest", "sw.js")
-TOP_DIRS = ("assets", "icons", "fonts")
+TOP_DIRS = ("assets", "icons", "fonts", "sfx")
 
 KNOWN_ARGS = {"--apply", "--dry-run", "-h", "--help"}
 

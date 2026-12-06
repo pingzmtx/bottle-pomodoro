@@ -1,5 +1,5 @@
 /*
- * 函数索引（TOC）：wbData/wbQuiet/wbSave/wbAddBall/wbArchiveNow/wbEl/wbWait/wbQuad/wbRand/wbFmtDate/wbToast/wbBuildBall（+10 更多）
+ * 函数索引（TOC）：wbData/wbQuiet/wbSave/wbAddBall/wbArchiveNow/wbEl/wbWait/wbQuad/wbRand/wbDayLabel/wbDayAria/wbMonthKey（+14 更多）
  */
 // @layer: L1
 /**
@@ -15,7 +15,7 @@
  * 三条不能动的东西（动了就不是它了）：
  *   ① **只存纸团的 {rot,dx,dy}**。文字在点击那一帧就被清空，从不落盘、从不进日志、
  *      从不进错误报告。这也是它相对「日记」的全部价值：日记要面对，这个可以丢。
- *   ② 12 颗封一瓶；封存架只显示「颗数 · 日期」，**不提供任何打开入口**。
+ *   ② 32 颗封一瓶；封存架只显示「颗数 · 日期」，**不提供任何打开入口**。
  *      能打开就会忍不住去看，就变回另一个焦虑源。
  *   ③ 文案不改：「文字不会被保存，只剩下一颗纸团」「封存了，就打不开了」。
  *
@@ -27,14 +27,22 @@
 /* ==========================================================================
    1. 配置
    ========================================================================== */
-var WB_CAPACITY = 12;
-/* 瓶内堆叠槽位（% 相对于 .ball-layer），从瓶底往上填。原值原样保留 —— 12 个点
-   是照着瓶身收窄的轮廓调出来的，换一组就要重新对形。 */
-var WB_SLOTS = [
-  [18, 84], [39, 84], [60, 84], [81, 84],
-  [28, 67], [49, 67], [70, 67], [86, 67],
-  [28, 50], [49, 50], [70, 50], [86, 50]
-];
+var WB_CAPACITY = 32;
+/* 瓶内堆叠槽位（% 相对于 .ball-layer），从瓶底往上填，一个槽位一颗。
+   4 列 × 8 层 = 32 个，序号 0 在最底一行，正好填满容量 —— 每层 4 个正对，
+   不做奇偶层错位：一错位就看不出"一层压一层"的堆积感了。
+   球宽 20%（等于横向列距），4 列正好相切；层距 12% 比球高略小，
+   上下相邻轻微叠压，才像"装满"而不是"整齐悬浮"。
+   ★ 数组形态必须保留（测试会直接引用）；长度 === WB_CAPACITY。
+   瓶身换成上下等宽的圆柱后，横向可以铺满，不用再照收窄的轮廓逐点对形。 */
+var WB_SLOTS = (function () {
+  var out = [], COLS = 4, ROWS = 8, COL_STEP = 20, ROW_STEP = 12;
+  for (var r = 0; r < ROWS; r++) {
+    var y = 92 - r * ROW_STEP;
+    for (var c = 0; c < COLS; c++) out.push([20 + c * COL_STEP, y]);
+  }
+  return out;
+})();
 
 /* ==========================================================================
    2. 存储 —— 只在 appData.worryBottle 上读写，形状坏掉就地修
@@ -76,7 +84,7 @@ function wbSave() {
 }
 
 /* 两个**同步**的原子动作：动画是看得见的部分，这两步才是真的写进去的部分。
-   单独抽出来是为了让断言能不等 1 秒动画就验证「12 颗封一瓶」和「只存三个数字」，
+   单独抽出来是为了让断言能不等 1 秒动画就验证「32 颗封一瓶」和「只存三个数字」，
    流程代码（wbThrowWorry / wbSealBottle）也走这两个函数，不存在第二套写入口。 */
 
 /** 往瓶里放一颗纸团。满了返回 null（调用方据此决定是否还要画）。 */
@@ -91,7 +99,7 @@ function wbAddBall(w) {
   return ball;
 }
 
-/** 封瓶：瓶里 12 颗换成封存架上的一条「12 颗 · 此刻」。**不记内容**。 */
+/** 封瓶：瓶里的纸团换成封存架上的一条「32 颗 · 此刻」。**不记内容**。 */
 function wbArchiveNow(w) {
   if (!w) return false;
   w.sealed.unshift({ n: WB_CAPACITY, t: Date.now() });
@@ -193,6 +201,7 @@ function wbEl() {
     sheet: document.getElementById('wbSheet'),
     grid: document.getElementById('wbArchiveGrid'),
     sheetCount: document.getElementById('wbSheetCount'),
+    sheetSum: document.getElementById('wbSheetSum'),
     soundBtn: document.getElementById('wbSoundBtn'),
     toast: document.getElementById('wbToast'),
     closeBtn: document.getElementById('wbClose')
@@ -218,9 +227,31 @@ function wbQuad(x0, y0, cx, cy, x1, y1, t) {
 
 function wbRand(min, max) { return min + Math.random() * (max - min); }
 
-function wbFmtDate(ts) {
+/* 封存架里的日期：今年只写「12.06」，跨年补上年份「2025.12.06」。
+   取本地时间 —— t 是"当时当地"记下的，换时区后按本地读才符合直觉。 */
+function wbDayLabel(ts) {
   var d = new Date(ts);
-  return (d.getMonth() + 1) + '.' + d.getDate();
+  var m = d.getMonth() + 1, day = d.getDate();
+  var s = (m < 10 ? '0' : '') + m + '.' + (day < 10 ? '0' : '') + day;
+  return d.getFullYear() === new Date().getFullYear() ? s : d.getFullYear() + '.' + s;
+}
+
+/* 读屏用的完整日期（「12 月 6 日」，跨年补年份） */
+function wbDayAria(ts) {
+  var d = new Date(ts);
+  var s = (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+  return d.getFullYear() === new Date().getFullYear() ? s : d.getFullYear() + ' 年 ' + s;
+}
+
+/* 年月分组键 / 标题。用 getMonth() 的 0 基做键，跨年也不会撞 */
+function wbMonthKey(ts) {
+  var d = new Date(ts);
+  return d.getFullYear() + '-' + d.getMonth();
+}
+
+function wbMonthLabel(ts) {
+  var d = new Date(ts);
+  return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月';
 }
 
 var _wbToastTimer = null;
@@ -258,7 +289,7 @@ function wbRenderProgress() {
   var el = wbEl(), w = wbData();
   var n = w.balls.length;
   el.progressText.textContent = '这一瓶 ' + n + ' / ' + WB_CAPACITY;
-  el.progress.classList.toggle('near', n >= WB_CAPACITY - 3);
+  el.progress.classList.toggle('near', n >= WB_CAPACITY - 6);
 }
 
 function wbRenderHeader() {
@@ -270,47 +301,112 @@ function wbRenderHeader() {
   el.soundBtn.style.color = w.sound ? 'rgba(240,184,120,.8)' : 'rgba(236,230,218,.3)';
 }
 
-/* 封存架里的小瓶子：颗数决定画几个点，蜡封是固定的一团红 */
+/* 封存架里的小瓶子：与主瓶同款广口圆柱（一大一小要认得出是同一只）。
+   颗数按比例画点，最多 6 个；蜡封是固定的一团红 —— 那是"已封"的唯一记号。 */
 function wbMiniBottleSVG(count) {
-  var dots = Math.max(1, Math.min(5, Math.round(count / 2.4)));
-  var pos = [[34, 80], [50, 78], [66, 80], [42, 68], [58, 68]];
+  var dots = Math.max(1, Math.min(6, Math.round(count / 5)));
+  var pos = [[30, 88], [50, 92], [70, 88], [38, 74], [62, 74], [50, 60]];
   var circles = '';
   for (var i = 0; i < dots; i++) {
-    circles += '<circle cx="' + pos[i][0] + '" cy="' + pos[i][1] + '" r="4.6" fill="#e6d5b2" opacity=".92"/>';
+    circles += '<circle cx="' + pos[i][0] + '" cy="' + pos[i][1] + '" r="4.4" fill="#e6d5b2" opacity=".92"/>';
   }
-  return '<svg viewBox="0 0 100 110" aria-hidden="true">' +
-    '<path d="M42 14 L42 30 C42 36 22 38 22 50 L22 92 Q22 100 30 100 L70 100 Q78 100 78 92 L78 50 C78 38 58 36 58 30 L58 14" ' +
+  return '<svg viewBox="0 0 100 118" aria-hidden="true">' +
+    '<path d="M10 26 A40 6.5 0 0 1 90 26 L90 100 A40 9 0 0 1 10 100 Z" ' +
     'fill="rgba(200,225,255,.09)" stroke="rgba(198,224,255,.34)" stroke-width="2"/>' +
+    '<ellipse cx="50" cy="26" rx="30" ry="4.6" fill="rgba(5,8,15,.42)" stroke="rgba(198,224,255,.28)" stroke-width="1"/>' +
     circles +
-    '<rect x="38" y="6" width="24" height="11" rx="3" fill="#b98a5a"/>' +
-    '<circle cx="50" cy="45" r="8.5" fill="rgba(169,75,63,.92)"/>' +
-    '<circle cx="47" cy="42" r="2" fill="rgba(255,255,255,.28)"/>' +
+    '<rect x="18" y="12" width="64" height="12" rx="5" fill="#b98a5a"/>' +
+    /* 蜡封滴在盖沿下方 —— 和主瓶"封上了蜡"的说法对得上，也不挡纸团点 */
+    '<circle cx="50" cy="33" r="6.5" fill="rgba(169,75,63,.92)"/>' +
+    '<circle cx="47.8" cy="30.8" r="1.7" fill="rgba(255,255,255,.28)"/>' +
     '</svg>';
 }
 
+/* 一格卡片：迷你瓶 + 「第 N 瓶」+「32 颗 · 12.06」。
+   ★ 点击只有抖动 + 提示，**不提供任何打开 / 展开入口** —— 能打开就会忍不住去看。 */
+function wbSealedCell(item, seq, isLatest, delay) {
+  var cell = document.createElement('div');
+  cell.className = 'sealed-item' + (isLatest ? ' latest' : '');
+  cell.style.animationDelay = Math.min(delay, 320) + 'ms';
+  cell.innerHTML = (isLatest ? '<span class="latest-tag">最新</span>' : '') +
+    wbMiniBottleSVG(item.n) +
+    '<span class="no">第 ' + seq + ' 瓶</span>' +
+    '<span class="meta">' + item.n + ' 颗 · ' + wbDayLabel(item.t) + '</span>';
+  cell.setAttribute('aria-label', '第 ' + seq + ' 瓶，' + item.n + ' 颗，' + wbDayAria(item.t));
+  cell.addEventListener('click', function () {
+    cell.classList.remove('shake');
+    void cell.offsetWidth;
+    cell.classList.add('shake');
+    wbToast('封存了，就打不开了');
+  });
+  return cell;
+}
+
+/* 封存架。三件事：
+   ① 按 t 倒序 —— 旧数据顺序是乱的（unshift / 同步合并都可能乱），不能依赖数组顺序；
+   ② 按年月分组，组内标题 sticky 在 .grid 的滚动区顶部；
+   ③ 编号按**时间正序**（1 = 最早），所以最新那瓶编号最大，符合「第几瓶」的直觉。 */
 function wbRenderArchive() {
   var el = wbEl(), w = wbData();
   el.grid.innerHTML = '';
-  if (!w.sealed.length) {
+
+  var list = w.sealed.slice().sort(function (a, b) { return b.t - a.t; });
+  var total = list.length;
+  var ballSum = 0;
+  for (var i = 0; i < total; i++) ballSum += list[i].n;
+
+  if (el.sheetSum) {
+    el.sheetSum.textContent = total ? ('共 ' + total + ' 瓶 · ' + ballSum + ' 颗') : '';
+  }
+
+  if (!total) {
     var empty = document.createElement('div');
     empty.className = 'empty-shelf';
     empty.textContent = '架子还空着，第一瓶就在眼前';
     el.grid.appendChild(empty);
     return;
   }
-  w.sealed.forEach(function (item, i) {
-    var cell = document.createElement('div');
-    cell.className = 'sealed-item';
-    cell.style.animationDelay = Math.min(i * 40, 320) + 'ms';
-    cell.innerHTML = wbMiniBottleSVG(item.n) +
-      '<span class="meta">' + item.n + ' 颗 · ' + wbFmtDate(item.t) + '</span>';
-    cell.addEventListener('click', function () {
-      cell.classList.remove('shake');
-      void cell.offsetWidth;
-      cell.classList.add('shake');
-      wbToast('封存了，就打不开了');
+
+  /* 倒序扫一遍 → 组按最新在前自然出现；seq = total - i 即时间正序的绝对序号 */
+  var groups = [], byKey = {};
+  for (var j = 0; j < total; j++) {
+    var it = list[j];
+    var key = wbMonthKey(it.t);
+    var g = byKey[key];
+    if (!g) {
+      g = byKey[key] = { key: key, label: wbMonthLabel(it.t), items: [] };
+      groups.push(g);
+    }
+    g.items.push({ item: it, seq: total - j });
+  }
+
+  var delay = 0;
+  groups.forEach(function (g) {
+    var sec = document.createElement('section');
+    sec.className = 'wb-group';
+
+    var head = document.createElement('div');
+    head.className = 'wb-group-head';
+    head.setAttribute('role', 'heading');
+    head.setAttribute('aria-level', '3');
+    var ym = document.createElement('span');
+    ym.className = 'ym';
+    ym.textContent = g.label;
+    var cnt = document.createElement('span');
+    cnt.className = 'cnt';
+    cnt.textContent = g.items.length + ' 瓶';
+    head.appendChild(ym);
+    head.appendChild(cnt);
+    sec.appendChild(head);
+
+    var box = document.createElement('div');
+    box.className = 'wb-group-grid';
+    g.items.forEach(function (rec, idx) {
+      box.appendChild(wbSealedCell(rec.item, rec.seq, g === groups[0] && idx === 0, delay));
+      delay += 40;
     });
-    el.grid.appendChild(cell);
+    sec.appendChild(box);
+    el.grid.appendChild(sec);
   });
 }
 
@@ -372,7 +468,8 @@ async function wbFlyToBottle(origin, slotIndex) {
   var mouthX = mouthRect.left + mouthRect.width / 2;
   var mouthY = mouthRect.top + mouthRect.height / 2;
 
-  var size = Math.max(34, Math.min(58, layerRect.width * 0.20));
+  /* 飞行中的纸团要和落定后一样大（.ball 是 20% 层宽），否则落地会"缩一下" */
+  var size = Math.max(18, layerRect.width * 0.20);
 
   var ball = document.createElement('div');
   ball.className = 'flying-ball';

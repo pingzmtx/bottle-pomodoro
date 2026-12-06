@@ -103,8 +103,10 @@ function _sumMinutes(recs) {
   return Math.round(
     recs.reduce(function (s, r) {
       /* 仅记录不算；未完成也不算（同 focusSeconds 口径）—— 番茄 0 个的日子
-         不该顶着一个「专注 15 分钟」的头衔 */
-      if (isLogRecord(r) || r.type === 'incomplete') return s;
+         不该顶着一个「专注 15 分钟」的头衔。
+         清醒计时（0.8 R2）同理：它记的是"在某个 App 上待了多久"，
+         混进专注分钟会让"平均专注时长"这类老指标被刷高（PRD Q3-A）。 */
+      if (isLogRecord(r) || r.type === 'incomplete' || isAwakeRecord(r)) return s;
       return s + recordSeconds(r) / 60;
     }, 0)
   );

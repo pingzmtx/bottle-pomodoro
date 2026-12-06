@@ -37,6 +37,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 SCRIPTS = os.path.join(SRC, "scripts")
 WEB_DIR = os.path.join(ROOT, "web")
+# 内置音效源目录（12 个 wav）。它**不**在 web/ 下而是仓库根：
+# 音效跟脚本是一起改的（换音色 = 改 ui_fx.js 的 SFX_FILES + 换文件），
+# 放根目录让「哪个 tone 对应哪个文件」一眼能对上，也不用多一层 web/ 转手。
+# 产物里落在产物根 sfx/（页面按 `sfx/xxx.wav` 取），见 _emit_multi。
+SFX_DIR = os.path.join(ROOT, "sfx")
 INDEX = os.path.join(ROOT, "index.html")
 TPL = os.path.join(SRC, "template.html")          # 模板**产物**（由片段拼装，勿手改）
 TPL_DIR = os.path.join(SRC, "template")           # 模板片段目录（★ 真源）
@@ -805,8 +810,8 @@ def scan_styles(text):
 def _sha12(s):
     return hashlib.sha256(s.encode("utf-8")).hexdigest()[:12]
 
-def _site_build_id(idx_path, assets_dir):
-    """站点版本号 = index.html + assets/ 全部文件的 sha256 前 12 位。
+def _site_build_id(idx_path, assets_dir, sfx_dir=None):
+    """站点版本号 = index.html + assets/ 全部文件（+ sfx/ 音效）的 sha256 前 12 位。
 
     ★ 只取 index.html 是不够的（2026-11-05 实测踩到）：模块化构建后脚本文件名是
     **固定**的 assets/app.js，不随内容变哈希。于是「只改了 JS、没改 CSS/模板」的一次
@@ -815,6 +820,12 @@ def _site_build_id(idx_path, assets_dir):
     表现：源码和线上都改好了，装了 PWA 的用户点按钮还是老行为，刷新清缓存都没用
     （缓存名没换，activate 里那套"删旧代"也就不会动它）。
     把 assets 一起算进哈希，任何一种文件变化都会换一代缓存，SW 才会真的更新。
+
+    ★ 0.6.36 再补 sfx/（2026-12-05）：音效文件名是**固定**的 start.wav / finish.wav…
+    （不像 CSS 带内容哈希），所以「只换了一个音色文件」时 index.html 和 assets/ 逐字节
+    不变 → BUILD_ID 不变 → sw.js 不变 → 装了 PWA 的用户永远听着旧音色，
+    而源码和 public/ 里都已经是新的。这类"看得见但换不掉"的失效只靠人记得清缓存是治不住的，
+    所以音效也进哈希：换一个 wav = 换一代缓存 = 老用户下次打开就换过来。
     """
     h = hashlib.sha256()
     h.update(open(idx_path, "rb").read())
@@ -824,6 +835,13 @@ def _site_build_id(idx_path, assets_dir):
                 p = os.path.join(root, f)
                 h.update(os.path.relpath(p, assets_dir).replace(os.sep, "/").encode("utf-8"))
                 h.update(open(p, "rb").read())
+    if sfx_dir and os.path.isdir(sfx_dir):
+        for f in sorted(os.listdir(sfx_dir)):
+            p = os.path.join(sfx_dir, f)
+            if not os.path.isfile(p):
+                continue
+            h.update(("sfx/" + f).encode("utf-8"))
+            h.update(open(p, "rb").read())
     return h.hexdigest()[:12]
 
 
@@ -928,8 +946,14 @@ def _emit_multi(dest=PUB, module=False):
     # 第三方 vendor（JSZip）：原样拷贝，文件名不变 —— SW 预缓存与排错都按这个名字找
     if os.path.isdir(VENDOR_DIR):
         shutil.copytree(VENDOR_DIR, os.path.join(assets, "vendor"))
+    # 内置音效（12 个 wav）：原样拷到产物根 sfx/，文件名不变。
+    # ★ 文件名**不带内容哈希**是有意的：ui_fx.js 里 SFX_FILES 直接写死 start.wav，
+    #   fetch 路径才能一眼对上；换内容的换代交给 BUILD_ID（见 _site_build_id）。
+    sfx_dest = os.path.join(dest, "sfx")
+    if os.path.isdir(SFX_DIR):
+        shutil.copytree(SFX_DIR, sfx_dest)
 
-    build_id = _site_build_id(idx_path, assets)
+    build_id = _site_build_id(idx_path, assets, sfx_dest)
     sw = open(os.path.join(WEB_DIR, "sw.js"), encoding="utf-8").read().replace("__BUILD_ID__", build_id)
     # ★ 只放 "./" 一份文档：Cache API 按 URL 原名存，"index.html" 与 "./" 是**两个 key**，
     #   同一份 292 KB 会被存两遍，且首访时预缓存那个必然再下一次（另一个 key 没进 HTTP 缓存）。
@@ -939,6 +963,16 @@ def _emit_multi(dest=PUB, module=False):
     # 第三方 vendor 进预缓存：离线时「导出备份」是仅剩的救命功能，缺 JSZip 就只能干看着。
     # 它们很小（JSZip ≈ 97KB）且极少变化，但换版后仍要跟着 BUILD_ID 换代重新落地。
     precache += ["assets/vendor/" + n for n in _vendor_js_files()]
+    # 内置音效进预缓存：共 12 个 wav、合计约 166 KB（单个最大 25 KB，远低于 PRECACHE_LIMIT）。
+    # ★ 必须预缓存，不能等 fetch 处理器惰性缓存：音效是**第一次点击按钮**就要响的东西
+    #   （开始专注的 'start'、点任何按钮的 'tap'），首次点击时再发请求意味着
+    #   那一下必然 404（离线）或明显延迟（弱网）—— 用户看到的是"点了没声音"。
+    #   代价是每次换代重下 166 KB，用「一次装好、之后永远即时」换，值得。
+    sfx_files = []
+    if os.path.isdir(sfx_dest):
+        sfx_files = sorted("sfx/" + n for n in os.listdir(sfx_dest)
+                           if n.lower().endswith(".wav"))
+        precache += sfx_files
     # 字体 / 图标不进按版本换代的 PRECACHE：它们**永不变化**，但每次发版换代都要重下
     # 一遍（光是文楷首屏块就 488 KB）。放进 STATIC_CACHE，跨版本共用，只在缺的时候补。
     # ★ 超过 PRECACHE_LIMIT 的单个字体**不预缓存**：文楷备用块有 1.15 MB，装 SW 时下它

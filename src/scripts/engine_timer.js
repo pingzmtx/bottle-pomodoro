@@ -24,6 +24,15 @@
 /* 跨模块函数替换的唯一入口（01g 用它包一层同步 UI） */
 function __replaceApplyTimerModeUI(fn) { applyTimerModeUI = fn; }
 function toggleTimer() {
+  /* ★ 0.7 修（用户报：「计划卡起正计时后，主页暂停/结束点了没反应」的兜底口）：
+     正常切模式不会走到这里，但凡 timerState 已经是自由专注、按钮却还绑在本函数上
+     （快照恢复、外部直接调、或某条入口漏了同步），下面 mode === 'idle' 的判断就会
+     直接落空 —— 用户点下去静悄悄什么都不发生，看起来就是"按钮坏了"。
+     与其默默 return，不如转发给自由专注的同名动作（它就是暂停/继续）。 */
+  if (timerState.mode === 'free') {
+    toggleFreeTimer();
+    return;
+  }
   if (timerState.mode === 'idle') {
     UIFX.showCountdown321(function () {
       startPomodoro();
@@ -272,6 +281,16 @@ function toggleFreeTimer(opts) {
   if (timerState.mode !== 'free') {
     const _ftWant = (_fo.freeType === 'stopwatch' || _fo.freeType === 'flowtime') ? _fo.freeType : '';
     const ft = _ftWant || (typeof window._freeType !== 'undefined' ? window._freeType : 'stopwatch');
+    /* ★ 0.7 修（用户报：「在计划页起的正计时，回主页点暂停、结束都没反应」）：
+       计划卡是直连进来的，没经过计时页的模式胶囊，于是 timerMode 一直停在
+       'pomodoro' —— applyTimerModeUI 从来没跑过，btnStart / btnFinish 还绑在
+       toggleTimer / finishPomodoro 上头。而这两个函数一看 timerState.mode 不是
+       'idle' / 'focus' 就直接 return，点下去毫无反应，看着就是"按钮死了"。
+       这里先走一次正规的模式切换（它就是胶囊点下去走的那条路：停掉旧番茄、
+       重置 UI、把两个按钮重新绑到 toggleFreeTimer / finishFreeTimer），
+       再建计时状态。放在建状态之前，是因为它内部的 resetFreeUI 会把 timerState
+       打回 idle —— 必须在"造新状态"之前做完，不能事后补。 */
+    if (timerMode !== ft) switchTimerMode(ft);
     /* 自由专注也读用户填的任务名／备注／当前状态（与番茄同一套输入区） */
     const _fNoteEl = document.getElementById('currentTodoNote');
     const _fNote = _fNoteEl && _fNoteEl.value ? _fNoteEl.value.trim() : '';
@@ -331,8 +350,13 @@ function toggleFreeTimer(opts) {
     try { UIFX.applyCurrentTaskHighlight(); } catch (e) { if (window.__silent) window.__silent(e, '01c:toggleFreeTimer'); }
     const bS = document.getElementById('btnStart');
     bS.innerHTML = '<span>⏸ 暂停</span><span class="btn-sub">pause</span>';
+    /* 绑定点再钉一次：上面的 switchTimerMode 在 timerMode 本来就等于 ft 时会提前
+       return（applyTimerModeUI 也就不跑）。正常情况这里写的是同一对函数，重复绑
+       没有副作用；异常情况（绑定被别的分支改过）这就是最后一道保险。 */
+    bS.onclick = function () { toggleFreeTimer(); };
     const bF = document.getElementById('btnFinish');
     bF.disabled = false;
+    bF.onclick = function () { finishFreeTimer(); };
     /* 与番茄钟一致：一开始就落一次快照。
        不能只靠 15s 心跳 —— 切到后台时 JS 定时器会被冻结、心跳根本不跑，
        自由专注就永远没写进磁盘，页面被回收/重载回来就全没了。 */
@@ -1145,6 +1169,12 @@ function restoreTimerSnapshot() {
                      「点一下就开」的时长必须可预期，不能因近 7 天数据变成别的分钟数。 */
 function startPomodoroCore(opts) {
   const _po = opts || {};
+  /* ★ 0.7 修（与 toggleFreeTimer 那条是**镜像**问题）：
+     从计划卡直接开「🍅 番茄」时，timerMode 可能还停在自由专注（stopwatch/flowtime），
+     于是计时页穿的是自由专注的皮：打断按钮被藏起来、结束按钮绑在 finishFreeTimer 上。
+     番茄一跑起来点「结束番茄」→ finishFreeTimer 第一行 `mode !== 'free'` 直接 return，
+     又是一个"按钮点了没反应"。先走一次正规模式切换，把皮和绑定都换回番茄钟。 */
+  if (timerMode !== 'pomodoro') switchTimerMode('pomodoro');
   checkBufferReset();
   /* ★ 进入专注时把已经挂着的提醒窗关掉：否则它会整轮遮着计时界面
      （提醒不丢，队列还在，专注结束 remindFocusFlush 会补弹）。 */

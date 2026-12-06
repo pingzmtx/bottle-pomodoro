@@ -121,9 +121,10 @@
   function getTheme() { return current(); }
 
   /* 切换主题：写设置 + 落盘 + 立即应用。
-     注意 saveSettings 的行为（见 engine_ui.js:717）：它是**整体重建**
-     appData.settings 对象，所以新字段必须同时加进 01b 的 defaultSettings，
-     否则会被抹掉 —— 这是本项目的一条既有陷阱，其中已在 01b 补了 theme 字段。
+     注意 saveSettings 的行为（见 ui_view.js 的 saveSettings）：0.8.5 起它是**合并写**
+     （`Object.assign({}, appData.settings || {}, {…})`），不会再抹掉没列进字面量的键；
+     这里仍然先显式写 `appData.settings.theme` 再落盘，作为兜底 —— 万一将来有人把它改回
+     重建式，theme 也不至于跟着被洗掉（这条陷阱历史上踩过一次）。
      落盘走既有 saveData 单通道，不自己写 localStorage，避免双写回流。 */
   function setTheme(id) {
     var key = applyTheme(id);

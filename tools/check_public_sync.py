@@ -58,7 +58,7 @@ PUB = os.path.join(ROOT, "public")
 
 # 产物命名空间：根目录只有这些位置是"线上站点"，其余是工程文件
 TOP_FILES = ("index.html", "config.js", "manifest.webmanifest", "sw.js")
-TOP_DIRS = ("assets", "icons", "fonts")
+TOP_DIRS = ("assets", "icons", "fonts", "sfx")  # sfx：内置音效，见 build.py 的 SFX_DIR
 
 # 便于人眼定位的标识：同一个文件两边名字一样但内容不同时，光看大小往往一样
 # （sw.js 两边都是 10044 B），必须把 build 号打出来才看得出谁旧。

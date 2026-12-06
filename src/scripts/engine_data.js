@@ -192,6 +192,10 @@ const defaultSettings = {
   /* 全站字号缩放倍率（1 = 标准）；档位定义见 00_pure_core 的 FONT_SCALE_STEPS */
   fontScale: 1,
   hour12: true,  /* 时间显示用 12 小时制（1–12，不带「上午/下午」前缀）；false → 24 小时制 */
+  /* 回顾页「只显示有番茄的记录」：产品级设置项，默认关（= 全部记录都参与回顾）。
+     显式写在这里是为了让导出/导入、`Object.assign(defaults, saved)` 这类兜底有明确语义；
+     真实用户值由 ui_log.js 的 setReviewPomodoroOnly 写入。 */
+  reviewPomodoroOnly: false,
   /* 左右滑动切换视图（边缘 34px 内不接管，给浏览器自己的前进/后退手势）。
      false → 完全关掉，只能用底部导航切。 */
   swipeNav: true

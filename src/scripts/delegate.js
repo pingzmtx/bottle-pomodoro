@@ -114,7 +114,15 @@
     if (!el || el.nodeType !== 1) el = el && el.parentElement;
     while (el && el.nodeType === 1) {
       var name = el.getAttribute('data-' + suffix);
-      if (name && run(el, ev, suffix, name)) break;   // data-stop 已切断上溯
+      /* ★ 运行期已用「元素 onclick」显式接管的，不再走声明式委托。
+         模板里的 `onclick="toggleTimer()"` 在启动时被 takeOver 转成了 data-act，
+         而引擎（resetFreeUI / applyTimerModeUI / toggleFreeTimer）又会在运行期
+         给同一个按钮赋 `onclick` —— 两条路都在，一次点击就执行两遍：
+         `#btnStart` 先是「启动正计时」，紧接着第二遍把它「暂停」，用户看到的是
+         「点了开始却在暂停」「点了暂停又继续」。0.8 的 C84 D1/D3 就是这么红的。
+         onclick 存在 = 运行期已经接管，交给它一个人负责。 */
+      var takenOver = (type === 'click' && el.onclick);
+      if (name && !takenOver && run(el, ev, suffix, name)) break;   // data-stop 已切断上溯
       el = el.parentElement;
     }
   }

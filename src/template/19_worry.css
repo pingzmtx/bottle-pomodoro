@@ -20,6 +20,13 @@
 
   --wb-glass-line:rgba(198,224,255,.40);
 
+  /* 颜色令牌的 RGB 三通道（0.6.36 封存架改版新增）。
+     用途：本文件后续只能用 rgba(var(--wb-x-rgb), a) 派生透明度，
+     不再新增裸色值 —— 颜色门禁( check_css_tokens.py )只准降不准升。 */
+  --wb-amber-rgb:240,184,120;
+  --wb-ink-rgb:236,230,218;
+  --wb-bg-rgb:16,24,42;
+
   --wb-serif:'Noto Serif SC','Songti SC','SimSun',serif;
 
   /* ---- 局部尺度令牌（0.6.35）----
@@ -180,9 +187,12 @@
 
 #worryOverlay .bottle-wrap{
   position:relative;
-  height:100%;
+  /* 留 30px 给底部的「这一瓶 N / 32」：瓶身画到 viewBox 底边（y=300），
+     不减这一截，进度字会被瓶底压住 */
+  height:calc(100% - var(--wb-s-30));
   max-height:100%;
-  aspect-ratio:200/320;
+  /* 与 32_worry.html 的 viewBox 一致（200×300 的广口圆柱罐） */
+  aspect-ratio:200/300;
   filter:drop-shadow(0 26px 46px rgba(0,0,0,.55));
   transition:opacity .35s ease;
 }
@@ -193,23 +203,24 @@
 }
 #worryOverlay .bottle-svg{display:block;width:100%;height:100%;}
 
-/* 瓶颈位置（投掷落点参考） */
+/* 瓶口位置（投掷落点参考）：口径 120/200、口沿中心在 y≈66/300，18% 落在口内 */
 #worryOverlay .mouth-marker{
-  position:absolute;left:50%;top:13%;
+  position:absolute;left:50%;top:18%;
   width:2px;height:2px;transform:translate(-50%,-50%);
   pointer-events:none;
 }
 
-/* 瓶内纸团层：与瓶身内腔对齐 */
+/* 瓶内纸团层：与圆柱内腔对齐。上边留到口沿以下（23%），别让球压到口沿上 */
 #worryOverlay .ball-layer{
   position:absolute;
-  left:17%;right:17%;top:41%;bottom:6%;
+  left:12%;right:12%;top:23%;bottom:5%;
   pointer-events:none;
 }
 
 /* --wb--------- 纸团 --wb--------- */
 #worryOverlay .ball{
   position:absolute;
+  /* 32 颗要排满：20% = 横向列距，4 列正好相切；再小就显不出是纸团 */
   width:20%;
   aspect-ratio:1;
   border-radius:48% 52% 46% 54% / 52% 46% 54% 48%;
@@ -425,35 +436,107 @@
 }
 #worryOverlay .sheet-head span{font-size:var(--wb-fs-11);color:var(--wb-text-mute);letter-spacing:.06em;}
 #worryOverlay .sheet-desc{
-  margin:var(--wb-s-8) 0 var(--wb-s-18);
+  margin:var(--wb-s-8) 0 var(--wb-s-4);
   font-size:var(--wb-fs-11_5);
   line-height:1.7;
   color:var(--wb-text-dim);
   letter-spacing:.03em;
 }
+/* 汇总：「共 N 瓶 · M 颗」。和上面的「已封 N 瓶」分工不同 ——
+   那个是入口上的瓶数，这个是架子上摊开后的总量，一次性看全 */
+#worryOverlay .sheet-sum{
+  margin:0 0 var(--wb-s-12);
+  font-size:var(--wb-fs-11);
+  letter-spacing:.08em;
+  color:rgba(var(--wb-amber-rgb),.68);
+  font-variant-numeric:tabular-nums;
+  min-height:1em;
+}
+/* 滚动区：本身是滚动容器，分组标题靠它做 sticky。
+   用 block 而不是 grid —— grid 项的 sticky 只在自身那一行内生效，滚动时会被带走。 */
 #worryOverlay .grid{
-  display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(76px,1fr));
-  gap:var(--wb-s-16) var(--wb-s-10);
+  flex:1 1 auto;
+  display:block;
   overflow-y:auto;
-  padding:var(--wb-s-2) 0 var(--wb-s-8);
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  padding:0 0 var(--wb-s-8);
   min-height:80px;
 }
+#worryOverlay .wb-group{margin:0 0 var(--wb-s-14);}
+#worryOverlay .wb-group:last-child{margin-bottom:0;}
+/* 分组标题：sticky 在滚动区顶部，底色压住从下面滚上来的瓶子 */
+#worryOverlay .wb-group-head{
+  position:sticky;top:0;z-index:3;
+  display:flex;align-items:baseline;justify-content:space-between;
+  gap:var(--wb-s-8);
+  padding:var(--wb-s-8) 0 var(--wb-s-6);
+  font-family:var(--wb-serif);
+  font-size:var(--wb-fs-12);
+  letter-spacing:.1em;
+  color:rgba(var(--wb-ink-rgb),.62);
+  background:rgba(var(--wb-bg-rgb),1);
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
+  border-bottom:1px solid rgba(var(--wb-ink-rgb),.06);
+}
+#worryOverlay .wb-group-head .cnt{
+  font-family:var(--wb-sans);
+  font-size:var(--wb-fs-10);
+  letter-spacing:.06em;
+  color:var(--wb-text-mute);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+#worryOverlay .wb-group-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(88px,1fr));
+  gap:var(--wb-s-12) var(--wb-s-8);
+  padding-top:var(--wb-s-8);
+}
 #worryOverlay .sealed-item{
+  position:relative;
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:var(--wb-s-6);
+  gap:var(--wb-s-2);
+  padding:var(--wb-s-8) var(--wb-s-4) var(--wb-s-6);
+  border:1px solid transparent;
+  border-radius:var(--wb-r-10);
   cursor:pointer;
   animation:wb-fadeUp .45s ease both;
 }
+/* 最新那一瓶：金色描边 + 右上角「最新」。只做视觉强调，仍然点不开 */
+#worryOverlay .sealed-item.latest{
+  border-color:rgba(var(--wb-amber-rgb),.42);
+  background:rgba(var(--wb-amber-rgb),.05);
+  box-shadow:inset 0 0 0 1px rgba(var(--wb-amber-rgb),.10);
+}
+#worryOverlay .latest-tag{
+  position:absolute;top:var(--wb-s-2);right:var(--wb-s-2);
+  padding:0 var(--wb-s-5);
+  font-size:var(--wb-fs-10);
+  line-height:1.6;
+  letter-spacing:.04em;
+  color:var(--wb-bg-0);
+  background:var(--wb-amber);
+  border-radius:var(--wb-r-8) var(--wb-r-4) var(--wb-r-8) var(--wb-r-4);
+}
 @keyframes wb-fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
-#worryOverlay .sealed-item svg{width:58px;height:64px;display:block;}
+#worryOverlay .sealed-item svg{width:52px;height:58px;display:block;}
+#worryOverlay .sealed-item .no{
+  font-size:var(--wb-fs-11);
+  color:rgba(var(--wb-ink-rgb),.76);
+  letter-spacing:.04em;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
 #worryOverlay .sealed-item .meta{
   font-size:var(--wb-fs-10);
   color:var(--wb-text-mute);
-  letter-spacing:.05em;
+  letter-spacing:.02em;
   font-variant-numeric:tabular-nums;
+  white-space:nowrap;
 }
 #worryOverlay .sealed-item.shake{animation:wb-itemShake .4s ease;}
 @keyframes wb-itemShake{
@@ -462,7 +545,6 @@
   #worryOverlay 75%{transform:translateX(3px) rotate(2deg);}
 }
 #worryOverlay .empty-shelf{
-  grid-column:1/-1;
   text-align:center;
   padding:var(--wb-s-26) 0 var(--wb-s-30);
   font-size:var(--wb-fs-12);
@@ -476,7 +558,7 @@
 #worryOverlay .toast{
   position:absolute;
   left:50%;
-  /* 原值 132px 是照着桌面版页脚高度调的；这里的页脚多了「这一瓶 N / 12」
+  /* 原值 132px 是照着桌面版页脚高度调的；这里的页脚多了「这一瓶 N / 32」
      和底部提示两行，132px 会正好压在进度字上（封瓶提示盖住刚归零的进度）。
      抬到 178px：仍在输入框上方，但不遮任何一行字。 */
   bottom:calc(env(safe-area-inset-bottom,0px) + 178px);

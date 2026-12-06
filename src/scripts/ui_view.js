@@ -337,10 +337,29 @@ function applySettingsToUI() {
   }
   applyFreeModeBtn();
 }
+/**
+ * 把设置页 DOM 上的当前取值写回 `appData.settings` 并落盘。
+ *
+ * ⚠️ 这里是**合并写**（Object.assign 到旧对象上），不是"按白名单重建对象"。
+ * 为什么必须是合并：下面这份字面量只列了"设置页这些控件负责的键"，
+ * 而 `appData.settings` 里还有一半是**别的入口**写的 —— 回顾页的
+ * `reviewPomodoroOnly` / `reviewMaxDays` / `reviewQuotaBonus`、
+ * 日历权限被拒记忆 `planCalDenied`、同步开关 `syncEnabled`、
+ * 幽灵数据 `ghostEnabled`、进度条样式 `progressStyle`、flowtime 时长
+ * `flowDuration`、备忘保留 `memoRetention`/`memoAutoDelete`…
+ * 旧实现 `appData.settings = { …白名单… }` 会把它们**整片静默丢弃**：
+ * 用户在设置页随手打开深色模式（toggleDarkMode → 本函数），
+ * 回顾页那个"只显示有番茄的记录"就自己关掉了（真实 bug，C141 回归）。
+ *
+ * 所以：新加设置键**不必**再登记进这份字面量；只要别在这里 `delete` 就行。
+ * 反过来，凡是本函数**负责**的键仍然必须逐个列出（否则它不会被写回）。
+ */
 function saveSettings() {
   const _wNew = parseInt(document.getElementById('setWork').value) || 25;
   const _wChanged = _wNew !== appData.settings.workDuration;
-  /* 手动改输入框时长=主动选择，自适应推荐不再覆盖 */ appData.settings = {
+  /* 手动改输入框时长=主动选择，自适应推荐不再覆盖。
+     合并写：{} 起手合并旧对象 → 未在下方列出的键原样保留（见函数头注释）。 */
+  appData.settings = Object.assign({}, appData.settings || {}, {
     workDuration: _wNew,
     workDurationTouched: true,
     shortBreak: parseInt(document.getElementById('setShortBreak').value) || 5,
@@ -396,13 +415,14 @@ function saveSettings() {
     fontScale: normFontScale(appData.settings.fontScale),
     difficultyTouched: appData.settings.difficultyTouched === true || _wChanged,
     /* 主题 id 不来自 DOM 控件（由 themeEngine 色卡直接写入 appData），
-       此处原样透传；若为 undefined 则回落 default，避免被重建时抹掉。 */
+       此处原样透传；若为 undefined 则回落 default。合并写下它本来也不会丢，
+       保留这行是给"以后有人改回重建写"留的兜底。 */
     theme: appData.settings.theme || 'default',
     /* 左右滑动切视图；控件不在（老页面）就保留旧值，别在重建时洗掉 */
     swipeNav: document.getElementById('setSwipeNav')
       ? document.getElementById('setSwipeNav').checked
       : appData.settings.swipeNav !== false
-  };
+  });
   /* 难度档位跟随时长反向同步（自定义时长按区间映射：≤15简单/16~35中等/>35沉浸式），保持「时长=难度=倍率」三位一体 */ appData.settings.difficulty =
     getDifficultyByDuration(appData.settings.workDuration);
   renderDifficultyPicker();
