@@ -11,7 +11,7 @@
  * 新增纯函数优先放这里 + tests/unit_pure.js 补用例。
  * @see ARCHITECTURE-DECISIONS.md #2（番茄单一口径）#5（金币账本）#6（收益乘数链）#7（依赖方向单向）
  * ES5/ES6 保守语法（雷区：老浏览器）。
- * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+189 更多）
+ * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+190 更多）
  * ============================================================ */
 function getTodayStr() {
   const d = new Date();
@@ -271,16 +271,26 @@ function calcPomos(effSec, type) {
    专注效率 / 专注时长 / 时长分布 / 最专注时段 / 段位积分 / 成就 / 番茄树 / 金币 / 连击。
    判断一律走本函数，别在别处手写 r.type === 'log'。 */
 function isLogRecord(r) { return !!r && r.type === 'log'; }
+/* 「清醒计时」（type:'awake'，0.8 新增）：原生侧记账、网页侧落库的一段"我在用某个 App"。
+   **独立口径**（PRD §8-Q3 选 A、arch 风险 R-11）：不算番茄、不进专注分钟 / 专注效率 /
+   平均专注时长 / 段位积分 / 成就 / 金币 / 连击，只作为记录留在时间线里可看可删。
+   不加这条的话，"刷了 2 小时短视频"会被算进用户看了半年的「平均专注时长」——
+   指标一变脸，他会先怀疑数据坏了，而不是去翻是哪条记录。
+   判断一律走本函数，别在别处手写 r.type === 'awake'。 */
+function isAwakeRecord(r) { return !!r && r.type === 'awake'; }
 /* 计入「专注时长」的秒数 —— 未完成（incomplete）不计。
    未完成的语义就是「这一段没有产出专注成果」：番茄账上记 0，时长却照收，
    于是账本自相矛盾 —— 1 个完整🍅（25 分）+ 1 条 15 分未完成，页面写「专注 40 分钟」，
    而番茄只有 1 个（用户 2026-11-29 报的正是这一条）。
    记录本身仍保留 effectiveSeconds：日志里那条还写着「未完成 · 15 分钟」，
    他看得见自己坐过多久；这里只统一**汇总口径**（统计/日记/目标/成就/段位积分）。
-   判断一律走本函数，别在各处手写 r.type === 'incomplete'。 */
+   判断一律走本函数，别在各处手写 r.type === 'incomplete'。
+   清醒计时同理（独立口径，见 isAwakeRecord）：它记的是"这段时间在某个 App 上"，
+   不是"这段时间在专注"，混进专注时长就是把两件事加到一张账上。 */
 function focusSeconds(r) {
   if (!r) return 0;
   if (isLogRecord(r) || r.type === 'incomplete') return 0;
+  if (isAwakeRecord(r)) return 0;
   return Number(r.effectiveSeconds) || 0;
 }
 /* ===== 金币抽奖额度（唯一口径）=====
@@ -413,6 +423,7 @@ const RECORD_TYPE_LABELS = {
   half: '半个',
   incomplete: '未完成',
   log: '仅记录',
+  awake: '清醒计时',
 };
 function typeLabel(t) { return RECORD_TYPE_LABELS[t] || (t == null ? '' : String(t)); }
 /* CSV 单元格转义：换行折叠成空格（Excel 里单元格内换行会把行切乱）；
@@ -3735,6 +3746,7 @@ function outboxMerge(list, uid, kind, op, at, cap) {
     REPEAT_WEEK_CN: REPEAT_WEEK_CN,
     getPomos: getPomos,
     isLogRecord: isLogRecord,
+    isAwakeRecord: isAwakeRecord,
     focusSeconds: focusSeconds,
     asArray: asArray,
     lotteryQuotaOf: lotteryQuotaOf,

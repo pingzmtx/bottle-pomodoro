@@ -3345,13 +3345,14 @@ def c134_diary_bio_shape():
         name, okv = _r[0], _r[1]
         check(okv, name)
 
-@case("C135 烦恼瓶：只存三个数字 / 12 颗封一瓶 / 刷新还在 / 入口只在日记页（2026-11-29）", tier="feature", owner="ui_worry engine_data")
+@case("C135 烦恼瓶：只存三个数字 / 32 颗封一瓶 / 刷新还在 / 封存架不可打开 / 入口只在日记页（2026-11-29）", tier="feature", owner="ui_worry engine_data")
 def c135_worry_bottle():
     """用户要给网站和安卓端加「烦恼瓶」：写下来、揉成团、丢掉。
 
     它的价值全在**不存**上 —— 文字在点下按钮那一帧就清空，落盘的只有
-    {rot,dx,dy} 三个视觉参数；满 12 颗封一瓶，封存架只显示「12 颗 · 日期」。
-    断言因此主要盯「不该留下的东西有没有留下来」，顺带守容量与入口显隐。"""
+    {rot,dx,dy} 三个视觉参数；满 32 颗封一瓶，封存架只显示「颗数 · 日期」，
+    且不提供任何打开入口。断言因此主要盯「不该留下的东西有没有留下来」，
+    顺带守容量、封存架排序/分组与入口显隐。"""
     res = json.loads(js(_case_js("c135_worry_bottle.js")))
     for _r in res:
         name, okv = _r[0], _r[1]
@@ -3394,6 +3395,22 @@ def c138_island_finish():
     附：暂停态点 ■ 也要能结束（小窗变灰时 ■ 仍可点），且暂停那段算打断不算专注。
     """
     res = json.loads(js(_case_js("c138_island_finish.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
+@case("C141 改一个设置不许洗掉别的设置（saveSettings 合并写 · 2026-12-08）", tier="feature", owner="ui_view plan_sys engine_data")
+def c141_settings_keep():
+    """用户：「回顾只展示有番茄的那个设置为什么老是自己关掉呀」。
+
+    根因：saveSettings() 曾是白名单式**整体重建** `appData.settings = {…36 键…}`，
+    任何没列进字面量的键都会在"用户改别的设置"时被静默清零 —— 一共 13 个键，
+    reviewPomodoroOnly 只是最扎眼的那个（同源的 reviewMaxDays / syncEnabled /
+    planCalDenied 一起被抹）。修法：改成 Object.assign 合并写；planSysSetDenied
+    这种"只改一个键"的入口改走 saveData()，不再去读设置页那 36 个控件。
+    这条用例把 13 个键一次性钉住，防止以后又有人把合并写改回重建写。
+    """
+    res = json.loads(js(_case_js("c141_settings_keep.js")))
     for _r in res:
         name, okv = _r[0], _r[1]
         check(okv, name)

@@ -33,7 +33,7 @@
  *     `_todoSig` / `SUB_CB_SVG` 外**全部自包含**。
  *   · 回退方式：把本文件内容按段粘回 01e（第一段插在 `_subValSafe` 处、第二段插在
  *     `renderTodos` 处），并删掉 src/manifest.json 里本文件那一行。
- * 函数索引（TOC）：_todoSplit/_todoViewGroups/_subValSafe/removeNewTodoSubRow/addNewTodoSubRow/collectNewTodoSubs/_readAddTodoDraft/_applyAddTodoDraft/renderAddTodoExtraChips/syncAddBlockInputs/syncAddBlockGhost/onAddBlockInputChange（+94 更多）
+ * 函数索引（TOC）：_todoSplit/_todoViewGroups/_subValSafe/removeNewTodoSubRow/addNewTodoSubRow/collectNewTodoSubs/_readAddTodoDraft/_applyAddTodoDraft/renderAddTodoExtraChips/syncAddBlockInputs/syncAddBlockGhost/onAddBlockInputChange（+102 更多）
  * ============================================================ */
 
 /* 周计划：列表当前跟着哪一天渲染（与 01eA 的网格锚定日期同一值）。
@@ -1049,11 +1049,32 @@ function toggleTodo(id) {
 }
 function showDeleteConfirm(id) {
   __setTodoToDeleteId(id);
+  /* 0.8（R3/C3②）：这条计划写过日历日程时，在弹窗里补一行「同时删掉日历里的日程？」
+     （默认勾上：用户删计划的意图通常包含"别再提醒我了"；取消勾选就只删 App 内的）。
+     插 DOM 的活全在 plan_sys.js 里，模板文件一个字没改 —— 删掉那个文件即还原。 */
+  var _t = (appData.todos || []).filter(function (x) { return idEq(x.id, id); })[0];
+  if (typeof planSysDeleteHint === 'function') planSysDeleteHint(_t);
   showModal('deleteConfirmModal');
 }
 function executeDelete() {
   if (!todoToDeleteId) return;
   var _goneTodo = appData.todos.filter(x => idEq(x.id, todoToDeleteId));
+  /* 勾着"同时删掉日历日程"才删（C-12 取消勾选 → 日历里那条留着）。
+     删除是异步的（桥调用），**不 await**：删计划本身不能被一次日历写入拖住，
+     日历那边失败也不该让计划删不掉（账本各管各的）。 */
+  var _delChk = document.getElementById('planDelCalChk');
+  var _withCal = !!(_delChk && _delChk.checked);
+  if (_withCal && typeof planSysCalDelete === 'function') {
+    _goneTodo.forEach(function (x) {
+      /* 判据与弹窗那一行（`planSysDeleteHint`）**同一份**：有主 id，或者还剩例外日 id。
+         只看 `calEventId > 0` 会漏掉一种真实状态 —— 主事件被用户在系统日历里删掉了
+         （`planSysVerifyWritten` 把 calEventId 清了）、而单日改期的那几条还在，
+         计划删掉之后它们就成了日历里几条说不清来历的幽灵日程。 */
+      if (!x) return;
+      var hasDay = (typeof planSysDayIdList === 'function') && planSysDayIdList(x).length > 0;
+      if (Number(x.calEventId) > 0 || hasDay) planSysCalDelete(x);
+    });
+  }
   appData.todos = appData.todos.filter(x => !idEq(x.id, todoToDeleteId));
   _goneTodo.forEach(function (x) { tombstone(x.uid, 'todo'); });
   delete todoAutoSaveTimers[todoToDeleteId];
@@ -1619,12 +1640,13 @@ function renderTodos() {
       );
     })
     .join('|') +
-    /* ★ 一键开专注的两样状态也必须进**这道**全量签名（0.7 · R4）。
+    /* ★ 「挂在哪条计划 / 什么模式 / 在不在跑」必须进**这道**全量签名（0.6.36 起仍是同一口径）。
        行级签名里早写了它们，但这里是第一道门：不进 → 命中早退 →
-       行签名根本没机会跑（本文件反复记的那个坑："行签名改了也没用，因为这里先 return"）。
-       症状就是「点 ⏳ 倒计时 不展开」「开了专注卡片不变进行中」——都算"点了没反应"。 */
-    '||fc' + String(_focusCountdownOpen || '') +
-    '|' + ((typeof timerState !== 'undefined' && timerState && timerState.linkedTodoId != null)
+       行签名根本没机会跑（本文件反复记的那个坑："行签名改了没用，因为这里先 return"）。
+       症状就是「开了专注卡片不变进行中」——算"点了没反应"。
+       （0.6.36 之前这里还带 _focusCountdownOpen：倒计时就地展开已改为模式选择浮层，
+         浮层不在任务行的 DOM 里，行不会因为它变样，那个字段随之删干净。） */
+    '||fc' + ((typeof timerState !== 'undefined' && timerState && timerState.linkedTodoId != null)
       ? String(timerState.linkedTodoId) : '') +
     '|' + ((typeof timerState !== 'undefined' && timerState) ? String(timerState.mode || '') : '') +
     '|' + ((typeof timerState !== 'undefined' && timerState && timerState.running) ? '1' : '0');
@@ -2136,8 +2158,21 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
     <button class="btn-small" onclick="addTodoSub(${idArg(t.id)})">＋ 添加</button>
   </div>`
         : '';
-      /* 一键开专注的三个 chip（0.7 · R4）：详情态才有，编辑态不给（那会儿在改字段） */
-      const _focusChips = _focusChipsHtml(t);
+      /* 「🍅 开始」按钮 = 开专注的**唯一**入口（0.6.36）。
+         用户原话：「我是让你放在那个设置，还有个小眼睛的左边那个番茄，开始计时按钮，
+         你点一下，然后它就会让你选那个模式」——
+         于是按钮进 .tf-actions（👁 左边），三种模式收进点开之后的选择层，
+         卡片中间的三个 chip 已整块删掉（不留死代码：见下面的 _focusMenuHtml）。
+         已完成的任务不给开专注：与「全部勾选 / 取消」同一条口径 ——
+         不许出现「父完成、子还在跑」的矛盾态。 */
+      const _beginArg = escapeHtml(JSON.stringify(t.id == null ? '' : t.id));
+      const _beginLive = _todoFocusLive(t.id);
+      const _beginBtn = t.done
+        ? ''
+        : (_beginLive.mine
+          /* 进行中：按钮自己变成状态条（点它去计时页，不重开、不覆盖） */
+          ? `<button class="btn-small tf-begin is-live" data-act="todoFocusView" data-stop="1" title="这一轮专注挂在这条计划上，点它去计时页看">${escapeHtml(_focusLiveText(_beginLive))} · 查看</button>`
+          : `<button class="btn-small tf-begin" data-act="todoFocusMenu" data-act-args='[${_beginArg}]' data-stop="1" title="开一轮专注：番茄 / 正计时 / 倒计时">🍅 开始</button>`);
       /* 详情模式（只读）：把「这条任务是什么」摊开看，不放任何输入框。
          编辑控件（备注框 / 日期 / 标签 / 番茄）统一收进「设置」，点一下才出现。 */
       const viewPanel = isExpanded && !isEditing
@@ -2151,7 +2186,13 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
         <div class="tf-view-meta">
           <span class="tf-meta-item${t.remindAt && !t.reminded ? ' on' : ''}">⏰ ${
             t.remindAt ? escapeHtml(fmtClockHM(String(t.remindAt).replace('T', ' '))) : '未设提醒/开始'
-          }</span>
+          }</span>${
+            /* 0.8（R3/C1①）：提醒行旁「⏰ 加到手机闹钟」。
+               渲染与置灰全在 plan_sys.js 里判（设备有没有时钟、提醒过没过、加没加过），
+               这里只负责给它一个位置 —— 判定只写一处，才不会出现"卡片说能加、
+               点下去说没有时钟 App"这种自相矛盾。 */
+            (typeof planSysAlarmBtn === 'function') ? planSysAlarmBtn(t) : ''
+          }
           <span class="tf-meta-item">🏷 ${t.tag ? escapeHtml(t.tag) : '无标签'}</span>
           <span class="tf-meta-item${_rpRule ? ' on' : ''}" title="${_rpRule && _rpRule.until ? '重复到 ' + _rpRule.until + ' 为止' : '一直重复'}${_rpRule && _rpRule.subsMode === 'clear' ? ' · 次日子任务清空' : (_rpRule && _rpRule.subsMode === 'clearDone' ? ' · 次日子任务只留未完成' : ' · 次日子任务全部重置')}">🔄 ${_rpRule ? todoRepeatLabel(_rpRule) : '不重复'}${_rpRule && _rpRule.subsMode === 'clear' ? ' · 子任务次日清空' : (_rpRule && _rpRule.subsMode === 'clearDone' ? ' · 子任务次日只留未完成' : '')}${_skippedToday ? ' · 本次已跳过' : ''}</span>
           <span class="tf-meta-item" title="任务的预计番茄数">预计 ${
@@ -2168,9 +2209,14 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
           }</span>
         </div>
         ${_subProgHtml}
-        ${_focusChips}
         ${subsListHtml}
         <div class="tf-actions">
+          ${_beginBtn}
+          ${
+            /* 0.8（R3/C2①）：「📅 写进日历」。三态（可写 / 已写入 / 置灰+原因）
+               同样全在 plan_sys.js 里判；这里只放进操作区。 */
+            (typeof planSysCalBtn === 'function') ? planSysCalBtn(t) : ''
+          }
           ${
             /* 只保留「跳过本次」：重复任务今天不做时说一声，不记完成、不计番茄。
                复制任务 / 顺延到明天已移除，
@@ -2427,11 +2473,16 @@ window.renderAddTodoPomoQuick = renderAddTodoPomoQuick;
 window.setAddTodoPomo = setAddTodoPomo;
 window.syncAddTodoPomoQuick = syncAddTodoPomoQuick;
 /* ==========================================================================
- * 【段七之二】计划卡一键开专注（0.7 · R4）
- * 展开态的详情区里一行三个 chip：番茄 / 正计时 / 倒计时。
+ * 【段七之二】计划卡一键开专注（0.6.36 改版）
+ * 「🍅 开始」按钮在 .tf-actions 里（👁 左边），点开才选模式：番茄 / 正计时 / 倒计时，
+ * 倒计时再选 15 / 25 / 45 / 60 / 自定义（1–180）。
  *   · 番茄   → startPomodoroCore({todoId, workDuration: settings.workDuration})
  *   · 正计时 → toggleFreeTimer({todoId, freeType:'stopwatch'})
  *   · 倒计时 → toggleFreeTimer({todoId, freeType:'flowtime', minutes:n})
+ * ★ 为什么不再是三个平铺 chip：用户 0.6.36 原话「我不是让你放在那，我是让你放在那个设置，
+ *   还有个小眼睛的左边那个番茄，开始计时按钮，你点一下，然后它就会让你选那个模式」——
+ *   平铺 chip 占掉了卡片中间最显眼的一行，却在折叠态/编辑态都不该出现，读起来像两排标签。
+ *   收进按钮之后：卡片上只有**一个**入口，模式是点开之后的第二件事。
  * 三条口径（都靠 02 引擎里的**可选参数**落地，不传参时行为逐字节不变）：
  *   ① **不写 select.value 再还原**：写 DOM 再还原，任何一处抛异常都会把用户当前的
  *      选择永久改掉（污染下一轮）；todoId 直接当参数传进内核。
@@ -2440,12 +2491,9 @@ window.syncAddTodoPomoQuick = syncAddTodoPomoQuick;
  *      （那是设置页 4 档的用户设置）。
  *   ③ 正计时 / 倒计时只累加「已用时长 + 段记录」，**不累加番茄数** ——
  *      与网页现有自由专注口径一致，不新造一套。
- * 触控一律走 data-act（内联 onclick 只准降），样式只用令牌（见 13_plan.css 的 .tf-chip--focus）。
+ * 触控一律走 data-act（内联 onclick 只准降），样式只用令牌（见 13_plan.css 的 .tf-fmenu）。
  * ========================================================================== */
 
-/* 「倒计时」那一行现在给哪条计划展开着（'' = 都没展开）。
-   ★ 必须进 todoRowSig：它不进签名，点一下「倒计时」行不会重绘，看起来就是"点了没反应"。 */
-let _focusCountdownOpen = '';
 /* 已经排队、等结算收口之后要开的那个入口（见 _focusEndThenStart） */
 let _focusPendingStart = null;
 let _focusPendingIv = null;
@@ -2484,50 +2532,175 @@ function _focusLiveText(live) {
   return '● ' + word + ' · ' + (stopwatch ? '已用 ' : '剩 ') + _focusClockText(live.sec);
 }
 
-/* 三个 chip（+ 进行中提示 + 倒计时就地展开的时长行）。已完成的不给开专注：
-   与「全部勾选 / 取消」同一条口径 —— 不许出现「父完成、子还在跑」的矛盾态。 */
-function _focusChipsHtml(t) {
-  if (!t || t.done) return '';
-  const _jid = escapeHtml(JSON.stringify(t.id == null ? '' : t.id));
-  const _live = _todoFocusLive(t.id);
-  const _open = String(_focusCountdownOpen) === String(t.id);
-  const _chip = function (kind, minutes, label, title, extraCls) {
-    return `<span class="tf-chip tf-chip--focus${extraCls || ''}" role="button" tabindex="0" data-stop="1"` +
-      ` data-act="todoFocusStart" data-act-args='[${_jid},"${kind}",${Math.round(Number(minutes) || 0)}]'` +
-      ` title="${title}">${label}</span>`;
-  };
-  const _mins = [15, 25, 45, 60].map(function (n) {
-    return _chip('flowtime', n, n + ' 分钟', '倒计时 ' + n + ' 分钟，点完立刻开始');
-  }).join('');
-  /* ★ 结构分两组（只影响排版，不动 data-act）：
-       .tf-focus-head  = 「专注」+ 进行中状态文字（进行中时独占一整行，见 13_plan.css）；
-       .tf-focus-chips = 四个 chip 一组。待机态两组同排（一行放得下），
-       进行中时 head 撑满一行、chips 整组换行 —— 不允许 chip 被拆成一上三下。 */
-  return `<div class="tf-focus">
-          <div class="tf-focus-row${_live.mine ? ' tf-focus-row--live' : ''}">
-            <span class="tf-focus-head">
-              <span class="tf-focus-label">专注</span>
-              ${_live.mine ? `<span class="tf-focus-live" title="这一轮专注挂在这条计划上">${_focusLiveText(_live)}</span>` : ''}
-            </span>
-            <span class="tf-focus-chips">
-              ${_chip('pomodoro', 0, '🍅 番茄', '用设置里的番茄时长（' + escapeHtml(String(appData.settings.workDuration || '')) + ' 分钟）直接开始')}
-              ${_chip('stopwatch', 0, '⏱ 正计时', '想坐多久坐多久，结束再记')}
-              <span class="tf-chip tf-chip--focus${_open ? ' on' : ''}" role="button" tabindex="0" data-stop="1" data-act="todoFocusCountdown" data-act-args='[${_jid}]' title="倒计时：就地选一个时长">⏳ 倒计时</span>
-              ${_live.mine ? `<span class="tf-chip tf-chip--focus" role="button" tabindex="0" data-stop="1" data-act="todoFocusView" title="去计时页看这一轮">查看</span>` : ''}
-            </span>
-          </div>
-          ${_open ? `<div class="tf-focus-row tf-focus-row--mins">
-            <span class="tf-focus-label">多久</span>
-            ${_mins}
-            <span class="tf-chip tf-chip--focus" role="button" tabindex="0" data-stop="1" data-act="todoFocusCustom" data-act-args='[${_jid}]' title="自己填分钟数（1–180）">自定义</span>
-          </div>` : ''}
-        </div>`;
+/* ===== 「🍅 开始」的模式选择层（0.6.36）=====
+ * 卡片上只留一个按钮（.tf-actions 里、👁 左边），模式是点开之后的第二件事。
+ *   step 'kind'    → 番茄 / 正计时 / 倒计时
+ *   step 'minutes' → 15 / 25 / 45 / 60 / 自定义（1–180）
+ * 为什么不用 rsConfirm 家族：它只有「确定 / 取消」两颗按钮，塞不下三选一 + 五档时长，
+ * 用它得连开两层弹窗（选完模式再选时长），点两下才开跑，比平铺 chip 更烦。
+ * 为什么也不引第三方：面板就是一个 <div> + 现成的 data-act 委托（delegate 挂在 document 上，
+ * 动态插入的节点同样生效），零依赖、零新组件。
+ * ★ 面板 append 到 body，不在任务行的 DOM 里：行重绘（每秒都可能发生）不会把它冲掉，
+ *   所以 _focusMenuId / _focusMenuStep **不进** todoRowSig —— 它不改变任何一行的长相。 */
+let _focusMenuId = '';
+let _focusMenuStep = 'kind';
+let _focusMenuEl = null;
+let _focusMenuOff = null; /* 打开期间挂上的 document 级监听（关闭时逐个注销） */
+
+/* 倒计时四档：与设置页「倒计时」4 档同值，再多一个自定义。 */
+function _focusMenuPresets() {
+  return [15, 25, 45, 60];
 }
 
-/* 展开 / 收起「倒计时」那一行时长。就地展开（不弹窗），与 PRD「不在卡片上塞输入框」一致 */
-function todoFocusCountdown(id) {
-  _focusCountdownOpen = String(_focusCountdownOpen) === String(id) ? '' : String(id);
-  renderTodos();
+/* 面板内容。文案全是常量，唯一的变量是番茄时长（settings.workDuration）。 */
+function _focusMenuHtml() {
+  const _pomoMin = Math.max(1, Math.round(Number(appData.settings.workDuration) || 25));
+  if (_focusMenuStep === 'minutes') {
+    const _btns = _focusMenuPresets().map(function (n) {
+      return `<button type="button" class="tf-fmenu-btn tf-fmenu-btn--num" data-act="todoFocusPick"` +
+        ` data-act-args='["flowtime",${n}]' data-stop="1"` +
+        ` title="倒计时 ${n} 分钟，点完立刻开始">${n}<i>分</i></button>`;
+    }).join('');
+    return `<div class="tf-fmenu-head">倒计时多久？</div>
+      <div class="tf-fmenu-grid">${_btns}</div>
+      <div class="tf-fmenu-foot">
+        <button type="button" class="tf-fmenu-btn tf-fmenu-btn--wide" data-act="todoFocusPickCustom" data-stop="1" title="自己填分钟数（1–180）">自定义时长…</button>
+        <button type="button" class="tf-fmenu-back" data-act="todoFocusMenuStep" data-act-args='["kind"]' data-stop="1" title="回到模式选择">‹ 返回</button>
+      </div>`;
+  }
+  return `<div class="tf-fmenu-head">开始一轮专注</div>
+    <div class="tf-fmenu-list">
+      <button type="button" class="tf-fmenu-btn" data-act="todoFocusPick" data-act-args='["pomodoro",0]' data-stop="1" title="用设置里的番茄时长（${_pomoMin} 分钟）直接开始"><span class="tf-fmenu-ico">🍅</span><span class="tf-fmenu-txt">番茄</span><i>${_pomoMin} 分</i></button>
+      <button type="button" class="tf-fmenu-btn" data-act="todoFocusPick" data-act-args='["stopwatch",0]' data-stop="1" title="想坐多久坐多久，结束再记"><span class="tf-fmenu-ico">⏱</span><span class="tf-fmenu-txt">正计时</span><i>不限</i></button>
+      <button type="button" class="tf-fmenu-btn" data-act="todoFocusMenuStep" data-act-args='["minutes"]' data-stop="1" title="倒计时：选一个时长"><span class="tf-fmenu-ico">⏳</span><span class="tf-fmenu-txt">倒计时</span><i>选时长 ›</i></button>
+    </div>`;
+}
+
+/* 找到这条计划的「🍅 开始」按钮（面板贴在它上方）。
+   ★ 不用属性选择器拼 id：id 可能是任意字符串，拼进 CSS 选择器要转义，容易整段抛错。 */
+function _focusMenuAnchor(id) {
+  const items = document.querySelectorAll('.todo-item');
+  for (let i = 0; i < items.length; i++) {
+    if (String(items[i].getAttribute('data-id')) !== String(id)) continue;
+    return items[i].querySelector('.tf-begin') || items[i];
+  }
+  return null;
+}
+
+/* 定位：默认贴按钮上方；上方放不下就落到下方，左右夹在视口内（12px 安全边）。
+   fixed 定位 + 量完高度再显示，避免先闪一下再跳位。 */
+function _focusMenuPlace(el) {
+  const anchor = _focusMenuAnchor(_focusMenuId);
+  if (!el || !anchor || typeof anchor.getBoundingClientRect !== 'function') return;
+  const r = anchor.getBoundingClientRect();
+  const vw = window.innerWidth || 390;
+  const vh = window.innerHeight || 844;
+  const w = Math.min(300, vw - 24);
+  el.style.width = w + 'px';
+  el.style.visibility = 'hidden';
+  el.style.left = '12px';
+  el.style.top = '12px';
+  const h = el.offsetHeight || 170;
+  let top = r.top - h - 8;
+  if (top < 8) top = r.bottom + 8;
+  if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+  let left = r.left + r.width / 2 - w / 2;
+  if (left < 12) left = 12;
+  if (left + w > vw - 12) left = vw - w - 12;
+  el.style.top = Math.round(top) + 'px';
+  el.style.left = Math.round(left) + 'px';
+  el.style.visibility = '';
+}
+
+/* 关闭：节点 + 监听一起收（幂等，重复调用不报错）。 */
+function closeFocusMenu() {
+  const off = _focusMenuOff;
+  if (off) {
+    try {
+      document.removeEventListener('pointerdown', off.down, true);
+      document.removeEventListener('keydown', off.key, true);
+      window.removeEventListener('resize', off.close);
+      window.removeEventListener('scroll', off.close, true);
+    } catch (e) { if (window.__silent) window.__silent(e, '01e:closeFocusMenu'); }
+    _focusMenuOff = null;
+  }
+  if (_focusMenuEl && _focusMenuEl.parentNode) _focusMenuEl.parentNode.removeChild(_focusMenuEl);
+  _focusMenuEl = null;
+  _focusMenuId = '';
+  _focusMenuStep = 'kind';
+}
+
+/* 重画面板（首次调用时建节点 + 挂监听）。 */
+function _renderFocusMenu() {
+  const t = _todoById(_focusMenuId);
+  if (!t) { closeFocusMenu(); return; }
+  if (!_focusMenuEl) {
+    if (typeof document === 'undefined' || !document.body) return;
+    const el = document.createElement('div');
+    el.className = 'tf-fmenu';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', '开始一轮专注');
+    _focusMenuEl = el;
+    document.body.appendChild(el);
+    /* 点外部关闭：capture 阶段先看一眼 —— 比冒泡更早，不会被行里的 stopPropagation 吃掉；
+       点「🍅 开始」自己不算外部（它负责"再点一次收起"，先关后开会闪一下）。 */
+    const down = function (ev) {
+      if (!_focusMenuEl) return;
+      const n = ev.target;
+      if (n && _focusMenuEl.contains(n)) return;
+      if (n && n.closest && n.closest('.tf-begin')) return;
+      closeFocusMenu();
+    };
+    const key = function (ev) {
+      if (ev && (ev.key === 'Escape' || ev.key === 'Esc')) closeFocusMenu();
+    };
+    const dismiss = function () { closeFocusMenu(); };
+    _focusMenuOff = { down: down, key: key, close: dismiss };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('keydown', key, true);
+    window.addEventListener('resize', dismiss);
+    /* 滚动就关：贴在固定坐标上的浮层跟着滚动会飘到别处，关了比飘着好 */
+    window.addEventListener('scroll', dismiss, true);
+  }
+  _focusMenuEl.innerHTML = _focusMenuHtml();
+  _focusMenuPlace(_focusMenuEl);
+}
+
+/* 打开模式选择。data-act="todoFocusMenu" 的落点（按钮 = .tf-actions 里 👁 左边那个）。 */
+function todoFocusMenu(id) {
+  const t = _todoById(id);
+  if (!t) { showToast('这条计划已经不在了'); return; }
+  if (t.done) { showToast('这条计划已完成，先取消勾选再开专注'); return; }
+  /* 同一颗按钮再点一次 = 收起（原地切换，不闪） */
+  if (_focusMenuEl && String(_focusMenuId) === String(id)) { closeFocusMenu(); return; }
+  closeFocusMenu();
+  _focusMenuId = String(id);
+  _focusMenuStep = 'kind';
+  _renderFocusMenu();
+}
+
+/* 面板里「倒计时 ›」换到时长那一屏；「‹ 返回」换回模式屏。 */
+function todoFocusMenuStep(step) {
+  _focusMenuStep = String(step) === 'minutes' ? 'minutes' : 'kind';
+  _renderFocusMenu();
+}
+
+/* 选完模式/时长：先收面板，再开跑。
+   顺序不能反：开跑会触发 renderTodos（按钮要变成「● 番茄中 · 剩 …」），
+   面板留着就会贴着一个已经换了形态的按钮。 */
+function todoFocusPick(kind, minutes) {
+  const id = _focusMenuId;
+  closeFocusMenu();
+  if (!id) return;
+  todoFocusStart(id, String(kind || 'pomodoro'), Math.round(Number(minutes) || 0));
+}
+
+/* 自定义时长：面板里那一颗 → 走应用内输入框（与设置页/老 chip 同一个入口）。 */
+function todoFocusPickCustom() {
+  const id = _focusMenuId;
+  closeFocusMenu();
+  if (!id) return;
+  todoFocusCustom(id);
 }
 
 /* 自定义分钟数：走应用内统一输入框（原生 prompt 在手机上排版和主题都失控），1–180 校验 */
@@ -2587,7 +2760,7 @@ function todoFocusStart(id, kind, minutes) {
 
 /* 真正开一轮：todoId / 时长全部走参数（不碰下拉、不碰用户设置） */
 function _focusRunStart(req) {
-  _focusCountdownOpen = '';
+  closeFocusMenu(); /* 双保险：任何一条路径开跑，浮层都收干净（不留一个贴在旧按钮上的面板） */
   let okv = true;
   try {
     if (req.kind === 'pomodoro') {
@@ -2704,6 +2877,12 @@ function todoRowSig(t, dateStr, lastTs) {
     '\u0001' + (t.deadline || '') +
     '\u0001' + (t.remindAt || '') +
     '\u0001' + (t.reminded ? 1 : 0) +
+    /* 0.8（R3）：系统日历/闹钟的"写到哪儿去了"必须进签名 —— 两者都只改计划对象
+       上的一个字段（calEventId / alarmAt），点完按钮如果不进签名，行按"没变化"
+       复用旧节点，表现就是"点了按钮界面一点反应都没有"（本签名栽过的同一个坑：
+       actualSegs / 搁置天数 / tag）。 */
+    '\u0001' + (t.calEventId || 0) +
+    '\u0001' + (t.alarmAt || '') +
     '\u0001' + todoEstEnd(t, appData.settings) +
     /* 手动态（estEndManual）也进签名：结束值相同、标记不同时，
        行上的标签/输入框属性会变（见 renderTodoRowHtml 的预计结束一栏） */
@@ -2740,16 +2919,15 @@ function todoRowSig(t, dateStr, lastTs) {
         return s.start + '~' + s.end;
       }).join(',');
     }).join(';') +
-    /* ★ 当前专注挂在哪条计划 / 什么模式 / 在不在跑（0.7 · R4）。
-       卡片上的「🍅 番茄 / ⏱ 正计时 / ⏳ 倒计时」会随它变成「● 番茄中 · 剩 24:58 / 查看」，
+    /* ★ 当前专注挂在哪条计划 / 什么模式 / 在不在跑（0.6.36 起仍是同一口径）。
+       「🍅 开始」按钮会随它变成「● 番茄中 · 剩 24:58 · 查看」，
        这是**屏幕上看得见的**变化；不进口令，行就永远复用旧节点
-       —— 也就是"数据对了、界面是旧的"（本签名栽过的同一个坑：actualSegs / 搁置天数）。 */
+       —— 也就是"数据对了、界面是旧的"（本签名栽过的同一个坑：actualSegs / 搁置天数）。
+       （0.6.36 删掉了 _focusCountdownOpen 那一项：模式选择浮层不在行的 DOM 里。） */
     '\u0001' + ((typeof timerState !== 'undefined' && timerState && timerState.linkedTodoId != null)
       ? String(timerState.linkedTodoId) : '') +
     '\u0001' + ((typeof timerState !== 'undefined' && timerState) ? String(timerState.mode || '') : '') +
-    '\u0001' + ((typeof timerState !== 'undefined' && timerState && timerState.running) ? 1 : 0) +
-    /* 倒计时那一行给谁展开着（模块级状态）：不进口令 → 点「⏳ 倒计时」不重绘 = 点了没反应 */
-    '\u0001' + String(_focusCountdownOpen || '')
+    '\u0001' + ((typeof timerState !== 'undefined' && timerState && timerState.running) ? 1 : 0)
   );
 }
 /* 重复规则里「影响长什么样」的那部分（不含 last/next 这类会自己走的字段） */
@@ -2905,6 +3083,11 @@ function forceSaveTodoDetail(id, skipRender) {
   }
   touchRecord(t);   /* 数据契约：编辑即刷新 updatedAt（同步判冲突用） */
   saveData();
+  /* 0.9 日历跟随：改过提醒/重复/排期后让系统日历跟上（只对**已写过日历**的计划生效，
+     判据在 planSysAutoSync 内部）。`typeof` 守卫：plan_sys 在 L2、本文件在 L1。 */
+  if (typeof planSysAutoSync === 'function') {
+    try { planSysAutoSync(id); } catch (e) { if (window.__silent) window.__silent(e, '01e:calFollow'); }
+  }
   if (!skipRender) {
     renderTodos();
     refreshTodoSelect();

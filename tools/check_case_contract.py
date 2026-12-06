@@ -33,7 +33,9 @@ RUNNER = os.path.join(ROOT, "tools", "run_smoke.py")
 
 # 不是"用例"的文件：公共契约、探针、临时脚本、Node 单测（自己 assert，不走 R 契约）
 NOT_CASES = {"_contract.js", "_probe.js", "_tmp_block.js", "unit_pure.js",
-              "sync_p2p_unit.js"}  # 多端同步：Node 直跑（verify.py 的 syncunit 段）
+              "sync_p2p_unit.js",   # 多端同步：Node 直跑（verify.py 的 syncunit 段）
+              "c140_plan_sys.js"}   # 系统闹钟/日历的取舍逻辑：Node 直跑（verify.py 的 plancal 段）
+                             # ↑ 它自己用一个 vm 沙箱装 pure_core + plan_sys，不返回 R 契约
 
 fails = []
 notes = []

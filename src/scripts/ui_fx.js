@@ -1,28 +1,46 @@
 // @layer: L1
 /* ===== 耦合契约（只读注释，不改运行逻辑）=====
- * 音效与动效层：对外 = playSound / updateSfxVolume / showFocusQuote / popEl / shakeEl / fxVal / fxNumPop / fxVibrate。
+ * 音效与动效层：对外 = playSound / sfxPreload / updateSfxVolume / showFocusQuote / popEl / shakeEl / fxVal / fxNumPop / fxVibrate。
  * 被依赖多（01c 计时、01d 结算、01e 各处、01f 沉浸）：全部**顶层函数声明**，跨 script 全局可见。
  * 红线：这些名字是全局契约，改名会让所有调用点一起失效；
  *       本文件必须排在 engine_ui.js **之后**加载（见 src/manifest.json 的槽 1 files）。 */
-/* ==================== 模块: 04eH-ui-fx.js | 职责: 音效与动效（WebAudio 合成 + DOM 特效） | 分组: ui ==================== */
+/* ==================== 模块: 04eH-ui-fx.js | 职责: 音效与动效（声音文件 + DOM 特效） | 分组: ui ==================== */
 
 /* ============================================================
  * 【模块说明】本文件说明供「番茄钟合成器」识别展示，改功能时请同步更新
  * 文件名：04eH-ui-fx.js（源文件 ui_fx.js）
  * 分组：ui
- * 职责：音效（WebAudio 合成，无 mp3 资产）+ 焦点语录 + 轻量 DOM 动效 ｜症状：没声音 · 音效卡住 · 焦点语录不出来
+ * 职责：音效（播放 sfx/*.wav 打包音频，**不含任何合成器**）+ 焦点语录 + 轻量 DOM 动效
+ *   ｜症状：没声音 · 音效卡住 · 焦点语录不出来
  *   · 只搬「顶层函数声明 + 它们的私有常量」，**不搬任何顶层立即执行语句** ——
  *     因此跨 script 的加载顺序只影响「谁先定义」，不影响「谁能看见谁」。
  *   · 搬迁做过自动化安全检查：段内引用的标识符**全部自包含**，没有一处依赖
  *     01e 里未随之搬走的顶层变量（漏搬会以 TDZ/undefined 的形式在运行时炸）。
  *   · 回退方式：把本文件内容粘回 01e、并删掉 manifest 里的这一行即可。
- * 函数索引（TOC）：getSfxCtx/ensureSfxResumed/playSound/showFocusQuote/popEl/shakeEl/updateSfxVolume/fxNumPop/fxVibrate/fxVal
+ * 函数索引（TOC）：_sfxWarn/_sfxAudio/sfxPreload/ensureSfxResumed/_sfxPlay/playSound/showFocusQuote/popEl/shakeEl/updateSfxVolume/fxNumPop/fxVibrate（+1 更多）
  * ============================================================ */
 
 /* =====   UI/动效/声音层（原创实现，未抄袭任何具体音色/动画/插画/文案） ===== */
-/* 多级 Web Audio 音效：用 WebAudio 合成清脆的电子音，避免引入 mp3 文件；
-   5 种：start（低嘟）/finish（高叮）/reward（双叮咚）/error（短噗）/tap（轻嗒） */
-let _sfxCtx = null;
+/* ===== 音效：播放打包好的 wav 文件，不再用 WebAudio 合成 =====
+ * 0.6.36 用户原话：「彻底移除，在APP端移除那个合成音……全部换成开源的那些音频」。
+ * 于是本来在这里的 `createOscillator()` 合成器**整段删掉**了（不是留着不用、也不是
+ * 加个开关默认关）—— 12 个 tone 各自对应 sfx/ 下一个 wav，源文件见 web-src/sfx/，
+ * 构建时原样拷到产物根 sfx/ 并进 SW 预缓存（tools/build.py）。
+ *
+ * 为什么换掉合成音（不是口味问题）：
+ *   · 合成音依赖 AudioContext：需要用户手势解锁、切后台会被挂起、部分安卓 WebView
+ *     干脆不出声 —— 用户听到的就是「这个 App 没有声音」；
+ *   · 打包 wav 走 HTMLAudioElement，与「用户自定义上传的音色」是同一条链路
+ *     （enh571 的 _playCustom 先试自定义，失败再落到这里），行为一致、可预测。
+ *
+ * 三条不变的口径：
+ *   ① 静音总闸 appData.settings.sound / 开关 sfxEnabled === false —— 一律最先判；
+ *   ② 音量只读 appData.settings.sfxVolume，NaN 兜底 0.55，clamp 到 [0,1]；
+ *   ③ 冷却只拦高频轻音（tap / nearEnd），关键反馈（start/finish/reward/…）不被吞。
+ * 一条新增的口径：
+ *   ④ 文件缺失/被浏览器拒绝一律**静默**（不进 __errRep、不弹 toast），console.warn 只一次；
+ *      少一个 wav 绝不能让整条播放链路抛异常（否则 finish 时刻的结算逻辑会被带崩）。
+ */
 let _sfxLastPlay = 0;
 const SFX_COOLDOWN_MS = 60;
 /* 别名：调用方历史遗留的三种名字，统一映射到已有音色 */
@@ -42,25 +60,99 @@ const SFX_IMPORTANT = {
   completeFull: 1,
   nearEnd: 1
 };
-function getSfxCtx() {
-  if (_sfxCtx) return _sfxCtx;
-  try {
-    _sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
-  } catch (e) {
-    _sfxCtx = null;
-  }
-  return _sfxCtx;
+/* tone → wav 文件名。**逐一列全**（不用 tone + '.wav' 硬拼）：
+   这份表就是"内置音色有哪些"的唯一定义，漏一个 tone 时静态检查能直接看出来。
+   文件位于产物根 sfx/ 下（源：web-src/sfx/）。 */
+const SFX_FILES = {
+  start: 'start.wav',
+  finish: 'finish.wav',
+  reward: 'reward.wav',
+  breakStart: 'breakStart.wav',
+  nearEnd: 'nearEnd.wav',
+  microStart: 'microStart.wav',
+  microEnd: 'microEnd.wav',
+  taskDone: 'taskDone.wav',
+  habitDone: 'habitDone.wav',
+  completeFull: 'completeFull.wav',
+  error: 'error.wav',
+  tap: 'tap.wav'
+};
+/* 相对路径：站点入口是 "./"，产物根下有 sfx/ —— 与 icons/ fonts/ 同级。 */
+const SFX_BASE = 'sfx/';
+/* tone → <audio>（复用同一个元素：每次 new Audio 会让快速连发时叠出一堆解码器） */
+let _sfxPool = {};
+let _sfxPreloaded = false;
+let _sfxWarned = false;
+/* 单个 tone 的失败只记一次，避免 1 秒 1 次的滴答把控制台刷满 */
+let _sfxBadTone = {};
+
+/* 静默告警：整个音效层只允许 warn 一次（用户看不到，排错时能看到）。 */
+function _sfxWarn(msg) {
+  if (_sfxWarned) return;
+  _sfxWarned = true;
+  try { console.warn('[sfx] ' + msg); } catch (e) { if (window.__silent) window.__silent(e, '01e:_sfxWarn'); }
 }
+/* 取（并按需创建）某个 tone 的 audio 元素。失败返回 null —— 调用方一律静默。 */
+function _sfxAudio(tone) {
+  if (!tone) return null;
+  const hit = _sfxPool[tone];
+  if (hit) return hit;
+  if (_sfxBadTone[tone]) return null;
+  try {
+    if (typeof Audio !== 'function') { _sfxWarn('当前环境没有 Audio'); return null; }
+    const a = new Audio();
+    a.preload = 'auto';
+    a.src = SFX_BASE + (SFX_FILES[tone] || (tone + '.wav'));
+    /* 加载/解码失败：标记这个 tone 不再重试，整层只 warn 一次（静默兜底）。 */
+    a.addEventListener('error', function () {
+      _sfxBadTone[tone] = 1;
+      _sfxWarn('音频加载失败：' + SFX_BASE + (SFX_FILES[tone] || (tone + '.wav')));
+    });
+    _sfxPool[tone] = a;
+    return a;
+  } catch (e) {
+    _sfxBadTone[tone] = 1;
+    _sfxWarn('音频初始化失败：' + tone);
+    return null;
+  }
+}
+/* 预热：把 12 个 wav 一次性 load() 进 HTTP 缓存 & 解码队列。
+ * ★ 只在**首次用户手势之后**（playSound 或 ensureSfxResumed）调用，绝不在页面加载时跑：
+ *   首页并发拉 12 个音频会跟字体/脚本抢带宽，首个按钮点下去反而更慢。 */
+function sfxPreload() {
+  if (_sfxPreloaded) return;
+  _sfxPreloaded = true;
+  for (const tone in SFX_FILES) {
+    if (!Object.prototype.hasOwnProperty.call(SFX_FILES, tone)) continue;
+    const a = _sfxAudio(tone);
+    if (!a) continue;
+    try { a.load(); } catch (e) { if (window.__silent) window.__silent(e, '01e:sfxPreload'); }
+  }
+}
+/* 首次用户手势解锁（engine_init 的 pointerdown 回调，once）：
+ * 现在没有 AudioContext 要 resume 了，这个入口只负责"趁手势把音效预热上"。
+ * 名字保留 —— 它是对外契约（engine_init 与 e2e 都按这个名字找）。 */
 function ensureSfxResumed() {
-  const ctx = getSfxCtx();
-  if (!ctx) return;
-  if (ctx.state === 'suspended') {
-    try {
-      ctx.resume();
-    } catch (e) { if (window.__silent) window.__silent(e, '01e:ensureSfxResumed'); }
+  sfxPreload();
+}
+/* 真正发声：音量/静音已在 playSound 里判过。任何失败都不抛。 */
+function _sfxPlay(tone, vol) {
+  const a = _sfxAudio(tone);
+  if (!a) return;
+  try {
+    a.volume = vol;
+    try { a.currentTime = 0; } catch (e) { if (window.__silent) window.__silent(e, '01e:_sfxPlay'); }
+    const p = a.play();
+    /* 自动播放策略拒绝（首次手势前/静音策略）→ 静默。用户听不到，但不该有报错。 */
+    if (p && typeof p.catch === 'function') {
+      p.catch(function () { _sfxWarn('播放被拒绝：' + tone); });
+    }
+  } catch (e) {
+    _sfxWarn('播放失败：' + tone);
   }
 }
 function playSound(type) {
+  if (!appData || !appData.settings) return;
   if (appData.settings.sound) return; /* v5.7.6 全局静音：一键全静（含提示音/滴答/语音） */
   if (appData.settings.sfxEnabled === false) return;
   /* 先归一化别名，冷却/分支都以 _t 为准 */
@@ -69,98 +161,17 @@ function playSound(type) {
   /* 冷却只拦高频轻音（点击音 / 临近结束提示）；开始·完成·休息·打卡·扭蛋等关键反馈不受冷却吞掉 */
   if (!SFX_IMPORTANT[_t] && now - _sfxLastPlay < SFX_COOLDOWN_MS) return;
   _sfxLastPlay = now;
-  const ctx = getSfxCtx();
-  if (!ctx) return;
   let vol = Number(appData.settings.sfxVolume);
   if (!isFinite(vol)) vol = 0.55; /* 音量被写成 NaN 会让整条链路抛错被 catch 吞掉 => 全部静默，这里兜底。
                                      0.55 = 新用户默认音量（2026-11：用户反馈 0.3 下「微休息听不见」）；
                                      与 engine_data 的 DEFAULT_SETTINGS.sfxVolume、原生 Bridge/Sfx 兜底同值。 */
   vol = Math.max(0, Math.min(1, vol));
   if (vol <= 0) return;
-  try {
-    const t0 = ctx.currentTime;
-    const tone = function (freq, dur, when, peak) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(freq, when);
-      o.connect(g);
-      g.connect(ctx.destination);
-      const p = peak || vol * 0.4;
-      g.gain.setValueAtTime(0, when);
-      g.gain.linearRampToValueAtTime(p, when + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-      o.start(when);
-      o.stop(when + dur + 0.02);
-    };
-    if (_t === 'start') {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(220, t0);
-      o.frequency.linearRampToValueAtTime(180, t0 + 0.18);
-      o.connect(g);
-      g.connect(ctx.destination);
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(vol * 0.35, t0 + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
-      o.start(t0);
-      o.stop(t0 + 0.22);
-    } else if (_t === 'finish') {
-      tone(660, 0.35, t0, vol * 0.35);
-      tone(880, 0.3, t0 + 0.04, vol * 0.3);
-      tone(1320, 0.2, t0 + 0.08, vol * 0.18);
-    } else if (_t === 'reward') {
-      tone(660, 0.18, t0, vol * 0.35);
-      tone(880, 0.22, t0 + 0.08, vol * 0.3);
-    } else if (_t === 'error') {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'square';
-      o.frequency.setValueAtTime(200, t0);
-      o.frequency.linearRampToValueAtTime(100, t0 + 0.2);
-      o.connect(g);
-      g.connect(ctx.destination);
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(vol * 0.18, t0 + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
-      o.start(t0);
-      o.stop(t0 + 0.24);
-    } else if (_t === 'tap') {
-      tone(1200, 0.05, t0, vol * 0.18);
-    } else if (_t === 'microStart') {
-      /* 微休息开始：轻快上行两音，提示可以放松一下
-         ★ 2026-10-23 峰值从 0.22/0.20 抬到 0.26/0.24：用户反馈 80% 音量下
-         微休息的音几乎听不见。微休息本来就是"轻提醒"，但轻到没有就是 bug。 */
-      tone(523, 0.12, t0, vol * 0.26);
-      tone(698, 0.14, t0 + 0.06, vol * 0.24);
-    } else if (_t === 'microEnd') {
-      /* 微休息结束：下行回收，提示回到专注（同样 0.20/0.18 → 0.26/0.24） */
-      tone(698, 0.1, t0, vol * 0.26);
-      tone(523, 0.14, t0 + 0.05, vol * 0.24);
-    } else if (_t === 'breakStart') {
-      /* 长休息开始：舒缓下行 */
-      tone(587, 0.16, t0, vol * 0.28);
-      tone(440, 0.24, t0 + 0.09, vol * 0.24);
-    } else if (_t === 'taskDone') {
-      /* 计划完成：明亮上行三音 */
-      tone(784, 0.12, t0, vol * 0.26);
-      tone(988, 0.14, t0 + 0.05, vol * 0.24);
-      tone(1319, 0.18, t0 + 0.1, vol * 0.2);
-    } else if (_t === 'habitDone') {
-      /* 习惯打卡：清脆单音 + 高泛音 */
-      tone(1046, 0.1, t0, vol * 0.24);
-      tone(1568, 0.14, t0 + 0.05, vol * 0.16);
-    } else if (_t === 'completeFull') {
-      /* 整番茄完成：比 finish 更轻，叠加时不会太吵 */
-      tone(880, 0.16, t0, vol * 0.24);
-      tone(1174, 0.2, t0 + 0.06, vol * 0.18);
-    } else if (_t === 'nearEnd') {
-      /* 最后 1 分钟提醒：两声短促同音，和点击音区分开，且不受冷却吞掉 */
-      tone(700, 0.16, t0, vol * 0.26);
-      tone(700, 0.16, t0 + 0.24, vol * 0.26);
-    }
-  } catch (e) { if (window.__silent) window.__silent(e, '01e:playSound'); }
+  if (!SFX_FILES[_t]) return; /* 未知 tone：静默（历史遗留调用不该发出莫名其妙的音） */
+  /* 第一次播放顺手把全部音效预热上：这一次可能略有延迟，之后全是内存里的解码缓存。
+     不 await、不阻塞本次播放 —— 顺序上先预热再播，第 2 次起就是瞬时。 */
+  sfxPreload();
+  _sfxPlay(_t, vol);
 }
 /* 计时器引言：简短中文，随机抽取 */
 const FOCUS_QUOTES_START = [

@@ -1,7 +1,7 @@
 <!-- ========== 烦恼瓶 · 全屏覆盖层 ========== -->
 <!-- 来源：用户提供的「烦恼瓶」单页（手写原生 JS，零依赖）。移植时保留三件事：
      ① 只存纸团的 {rot,dx,dy}，从不存文字 —— 写下来才没有心理负担；
-     ② 12 颗封一瓶，封存架只显示「颗数 · 日期」，不提供任何「打开」入口；
+     ② 32 颗封一瓶，封存架只显示「颗数 · 日期」，不提供任何「打开」入口；
      ③ 原文案不改：「文字不会被保存，只剩下一颗纸团」。
      样式见 19_worry.css（全部作用域在 #worryOverlay 下，不碰主应用）；
      逻辑见 ui_worry.js。 -->
@@ -26,7 +26,10 @@
     <div class="glow"></div>
 
     <div class="bottle-wrap" id="wbBottleWrap">
-      <svg class="bottle-svg" viewBox="0 0 200 320" aria-hidden="true">
+      <!-- 广口圆柱罐：上下等宽（x 20–180），口沿是椭圆环（外 rx 80 / 内 rx 60），
+           底一点点透视收口。clipPath 与瓶身是同一条 path —— 分开写迟早会错位，
+           错位就会让纸团溢出到瓶外。 -->
+      <svg class="bottle-svg" viewBox="0 0 200 300" aria-hidden="true">
         <defs>
           <linearGradient id="wbGlassGrad" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stop-color="#d4e8ff" stop-opacity=".17"/>
@@ -43,6 +46,11 @@
             <stop offset=".45" stop-color="#dcae7c"/>
             <stop offset="1" stop-color="#b07f4f"/>
           </linearGradient>
+          <radialGradient id="wbMouthDepth" cx=".5" cy=".30" r=".66">
+            <stop offset="0" stop-color="#05080f" stop-opacity=".55"/>
+            <stop offset=".72" stop-color="#05080f" stop-opacity=".24"/>
+            <stop offset="1" stop-color="#05080f" stop-opacity=".06"/>
+          </radialGradient>
           <radialGradient id="wbFloorGlow" cx=".5" cy=".9" r=".62">
             <stop offset="0" stop-color="#f0b878" stop-opacity=".15"/>
             <stop offset="1" stop-color="#f0b878" stop-opacity="0"/>
@@ -62,30 +70,37 @@
             <stop offset="1" stop-color="#c8e1ff" stop-opacity="0"/>
           </radialGradient>
           <clipPath id="wbBottleClip">
-            <path d="M86 44 L86 86 C86 100 34 106 34 138 L34 280 Q34 300 54 300 L146 300 Q166 300 166 280 L166 138 C166 106 114 100 114 86 L114 44 Z"/>
+            <path d="M20 60 A80 13 0 0 1 180 60 L180 280 A80 20 0 0 1 20 280 Z"/>
           </clipPath>
         </defs>
 
-        <!-- 瓶身 -->
-        <path d="M86 44 L86 86 C86 100 34 106 34 138 L34 280 Q34 300 54 300 L146 300 Q166 300 166 280 L166 138 C166 106 114 100 114 86 L114 44 Z"
+        <!-- 瓶身：口沿后半弧 → 左右直壁 → 底部椭圆（y 60–300 = 主体高 240） -->
+        <path d="M20 60 A80 13 0 0 1 180 60 L180 280 A80 20 0 0 1 20 280 Z"
               fill="url(#wbGlassGrad)" stroke="rgba(198,224,255,.42)" stroke-width="2"/>
         <!-- 内腔阴影 -->
-        <path d="M86 44 L86 86 C86 100 34 106 34 138 L34 280 Q34 300 54 300 L146 300 Q166 300 166 280 L166 138 C166 106 114 100 114 86 L114 44 Z"
+        <path d="M20 60 A80 13 0 0 1 180 60 L180 280 A80 20 0 0 1 20 280 Z"
               fill="url(#wbInnerGrad)" clip-path="url(#wbBottleClip)"/>
         <!-- 底部暖光 -->
-        <ellipse cx="100" cy="270" rx="88" ry="70" fill="url(#wbFloorGlow)" clip-path="url(#wbBottleClip)"/>
-        <!-- 玻璃反光：径向渐变柔光斑 -->
-        <ellipse cx="62" cy="208" rx="34" ry="76" fill="url(#wbHlBig)" clip-path="url(#wbBottleClip)"/>
-        <ellipse cx="59" cy="170" rx="13" ry="30" fill="url(#wbHlSmall)" clip-path="url(#wbBottleClip)"/>
-        <ellipse cx="148" cy="232" rx="20" ry="52" fill="url(#wbHlCool)" clip-path="url(#wbBottleClip)"/>
-        <!-- 瓶颈环 -->
-        <rect x="80" y="41" width="40" height="7" rx="3.5" fill="rgba(215,235,255,.20)" stroke="rgba(198,224,255,.4)" stroke-width="1"/>
+        <ellipse cx="100" cy="264" rx="88" ry="70" fill="url(#wbFloorGlow)" clip-path="url(#wbBottleClip)"/>
+        <!-- 玻璃反光：径向渐变柔光斑（左侧高光 / 右侧冷光） -->
+        <ellipse cx="52" cy="196" rx="30" ry="80" fill="url(#wbHlBig)" clip-path="url(#wbBottleClip)"/>
+        <ellipse cx="46" cy="158" rx="11" ry="26" fill="url(#wbHlSmall)" clip-path="url(#wbBottleClip)"/>
+        <ellipse cx="160" cy="214" rx="18" ry="58" fill="url(#wbHlCool)" clip-path="url(#wbBottleClip)"/>
+        <!-- 口沿：三重椭圆环做出厚度（外沿 / 玻璃壁 / 内孔） -->
+        <ellipse cx="100" cy="60" rx="80" ry="13" fill="none" stroke="rgba(198,224,255,.48)" stroke-width="3"/>
+        <ellipse cx="100" cy="60" rx="70" ry="11" fill="none" stroke="rgba(215,235,255,.14)" stroke-width="5"/>
+        <ellipse cx="100" cy="60" rx="60" ry="9" fill="url(#wbMouthDepth)" stroke="rgba(198,224,255,.32)" stroke-width="1.5"/>
+        <!-- 口沿前缘的一条高光，交代"这是从上方看进去的开口" -->
+        <path d="M24 64 Q100 78 176 64" stroke="rgba(255,255,255,.22)" stroke-width="2" fill="none" stroke-linecap="round"/>
         <!-- 瓶底厚度 -->
-        <path d="M46 292 Q100 300 154 292" stroke="rgba(255,255,255,.13)" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <!-- 软木塞 -->
+        <path d="M28 284 Q100 300 172 284" stroke="rgba(255,255,255,.13)" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <!-- 盖子压出来的接触阴影：让盖子"坐"在口沿上，而不是浮着 -->
+        <ellipse cx="100" cy="52" rx="62" ry="7" fill="rgba(0,0,0,.22)"/>
+        <!-- 宽口盖：128 宽 × 20 厚，压在口沿上（封瓶动画仍是整瓶缩放 / 上移） -->
         <g class="cork">
-          <rect x="79" y="16" width="42" height="28" rx="6" fill="url(#wbCorkGrad)" stroke="rgba(120,84,48,.55)" stroke-width="1"/>
-          <path d="M85 24 L115 24 M85 31 L115 31 M85 38 L115 38" stroke="rgba(120,84,48,.22)" stroke-width="1.2"/>
+          <rect x="36" y="32" width="128" height="20" rx="8" fill="url(#wbCorkGrad)" stroke="rgba(120,84,48,.55)" stroke-width="1"/>
+          <rect x="44" y="36" width="112" height="3" rx="1.5" fill="rgba(255,255,255,.16)"/>
+          <path d="M48 46 L152 46" stroke="rgba(120,84,48,.24)" stroke-width="1.2"/>
         </g>
       </svg>
 
@@ -93,7 +108,7 @@
       <div class="mouth-marker" id="wbMouthMarker"></div>
     </div>
 
-    <div class="progress" id="wbProgress"><span id="wbProgressText">这一瓶 0 / 12</span></div>
+    <div class="progress" id="wbProgress"><span id="wbProgressText">这一瓶 0 / 32</span></div>
   </main>
 
   <footer class="composer">
@@ -114,6 +129,7 @@
       <span>已封 <b id="wbSheetCount" style="color:#c8914d;font-weight:500">0</b> 瓶</span>
     </div>
     <p class="sheet-desc">每一瓶都封上了蜡。放下的东西，不再打开。</p>
+    <p class="sheet-sum" id="wbSheetSum"></p>
     <div class="grid" id="wbArchiveGrid"></div>
   </section>
 </div>

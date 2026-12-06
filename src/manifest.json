@@ -42,6 +42,7 @@
         "ui_remind.js",
         "ui_audio.js",
         "ui_todo.js",
+        "plan_sys.js",
         "ui_log.js",
         "ui_lifegoal.js",
         "ui_lifecycle.js",
@@ -70,9 +71,10 @@
         "engine_immersive.js",
         "ui_script_import.js",
         "backup_zip.js",
+        "awake_rec.js",
         "engine_init.js"
       ],
-      "parts": 32
+      "parts": 30
     },
     {
       "slot": 2,

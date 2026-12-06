@@ -200,6 +200,12 @@ def transform(pub):
     vdir = os.path.join(pub, "assets", "vendor")
     if os.path.isdir(vdir):
         precache += ["assets/vendor/" + f for f in sorted(os.listdir(vdir)) if f.endswith(".js")]
+    # ★ 内置音效同理（2026-12-05，与 vendor 是同一个坑）：这里**重算**整份清单，
+    #   _emit_multi 里加进去的 sfx/*.wav 会被整份覆盖掉 —— 漏了这一步，离线/首次点击
+    #   取音效就是 404，而这在联网的浏览器里完全看不出来（HTTP 缓存兜住了）。
+    sdir = os.path.join(pub, "sfx")
+    if os.path.isdir(sdir):
+        precache += ["sfx/" + f for f in sorted(os.listdir(sdir)) if f.lower().endswith(".wav")]
     # ★ 字体 / 图标不放这里：它们跨版本不变，放进按 BUILD_ID 换代的预缓存 = 每次发版
     #   重下 1.9 MB（文楷 1.5 MB）。它们归 STATIC_CACHE，见 web/sw.js 的 STATIC_ASSETS。
     #   这里同时写 STATIC_ASSETS，是为了加/删字体文件时不用手改两处。

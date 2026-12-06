@@ -5,7 +5,7 @@
  * 症状：星数不对 · 待办第二天没重置 · 排期改了不生效
  * 主要入口：addRankStars / settlePreviousDay / todoEnsureBlocks / todoDayPlanSet
  * 归位：2026-11-14 由 engine_features.js 按域拆出（拆分前同一文件，行为未变）
- * 函数索引（TOC）：addRankStars/settlePreviousDay/resetTodoOccurrence/resetDueRepeatingTodos/skipTodoOccurrence/todoEnsureBlocks/todoAddBlock/todoRemoveBlock/todoDayPlanAdd/todoDayPlanSet/todoDayPlanClear/todoDayPlanRemoveSeg（+2 更多）
+ * 函数索引（TOC）：addRankStars/settlePreviousDay/resetTodoOccurrence/resetDueRepeatingTodos/skipTodoOccurrence/todoCalFollow/todoEnsureBlocks/todoAddBlock/todoRemoveBlock/todoDayPlanAdd/todoDayPlanSet/todoDayPlanClear（+3 更多）
  * ============================================================ */
 
 /* ===== 段位星统一记账入口 =====
@@ -317,6 +317,26 @@ function skipTodoOccurrence(id) {
  * 不清的话会同时出现三种「看着不对」：提醒停在旧日期上不再触发、截止徽标天天标过期、
  * 日程表当天不收它（列表里有、网格里没有）。
  * 重复计划不走这里 —— 由 resetDueRepeatingTodos 把时间平移到下一轮。 */
+/* ===== 排期改动 → 系统日历跟随（引擎 → 增强层，单向）=====
+ * 为什么要有这一层：日历里那条日程是**模板**的投影，改了模板/覆盖却不告诉日历，
+ * 用户在系统日历里看到的就是上一次的时间（"我在 App 里改成了 08:00，日历里还是 09:30"）。
+ *
+ * 为什么是 `typeof` 防御式调用：`plan_sys.js` 在 L2（增强层），本文件在 L1。
+ * 直接裸调会让"引擎反向依赖增强层"成立（层门禁判违例），而且没有桥/老壳时
+ * 那个符号根本不存在 → ReferenceError 会把一次正常的排期写入带崩。
+ *
+ * 为什么不在这一层判"有没有写过日历"：那是 `planSysAutoSync` 的闸门（它才知道
+ * `PLAN_CAP` 与 `calEventId` 的语义）。这里无条件通知，由它决定要不要真的发桥调用
+ * —— 判据只留一处，不然"什么算写过"迟早有两个版本。
+ */
+function todoCalFollow(id) {
+  if (typeof planSysAutoSync !== 'function') return;
+  try {
+    planSysAutoSync(id);
+  } catch (e) {
+    if (window.__silent) window.__silent(e, '01d:calFollow');
+  }
+}
 /* ===== 排期段的写入口（唯一）=====
  * 新模型：t.blocks = [{start, end}] 就是**全部**段，没有主次之分。
  * 首次写入时把旧字段合成进来（remindAt/estEnd + extraBlocks），之后不再读写旧字段。 */
@@ -362,6 +382,7 @@ function todoAddBlock(id, dateStr, aMin, bMin) {
   list.push({ start: dsUse + ' ' + tbMinToHHMM(lo), end: dsUse + ' ' + tbMinToHHMM(hi) });
   t.blocks = normExtraBlocks(list);
   saveData();
+  todoCalFollow(id);
   return { ok: true, count: t.blocks.length, movedTo: movedTo };
 }
 /* 删一段：按 start 字符串定位（不用下标 —— 下标依赖"渲染顺序 == 数组顺序"这条隐式约定） */
@@ -374,6 +395,7 @@ function todoRemoveBlock(id, startStr) {
   if (next.length === list.length) return false;
   t.blocks = next;
   saveData();
+  todoCalFollow(id);
   return true;
 }
 /* ===== 单独某天的排期（dayPlan）的写入口 =====
@@ -403,6 +425,7 @@ function todoDayPlanAdd(id, dateStr, aMin, bMin) {
   list.push({ start: ds + ' ' + tbMinToHHMM(lo), end: ds + ' ' + tbMinToHHMM(hi) });
   t.dayPlan[ds] = normExtraBlocks(list);
   saveData();
+  todoCalFollow(id);
   /* replaced：这天的覆盖是**这一次新建**的（原来那套模板时段被整组替换）——
      UI 据此提示一句，免得用户以为模板也跟着改了。 */
   return { ok: true, count: t.dayPlan[ds].length, replaced: wasEmpty };
@@ -419,6 +442,7 @@ function todoDayPlanSet(id, dateStr, segs) {
   if (!t.dayPlan || typeof t.dayPlan !== 'object' || Array.isArray(t.dayPlan)) t.dayPlan = {};
   t.dayPlan[ds] = clean;
   saveData();
+  todoCalFollow(id);
   return { ok: true, count: clean.length };
 }
 /* 撤掉某一天的覆盖 → 那天回到模板排期 */
@@ -431,6 +455,7 @@ function todoDayPlanClear(id, dateStr) {
   /* 空了就把字段一起删掉：留着空对象会让导出多一行无意义的 dayPlan:{} */
   if (!Object.keys(t.dayPlan).length) delete t.dayPlan;
   saveData();
+  todoCalFollow(id);
   return true;
 }
 /* 删掉某天覆盖里的一段；删空了 = 这天回到模板 */
@@ -446,6 +471,7 @@ function todoDayPlanRemoveSeg(id, dateStr, startStr) {
   if (!next.length) return todoDayPlanClear(id, ds);
   t.dayPlan[ds] = next;
   saveData();
+  todoCalFollow(id);
   return true;
 }
 /* 日切清理：删掉早于今天的覆盖。

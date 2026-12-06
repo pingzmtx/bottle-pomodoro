@@ -56,7 +56,9 @@ git remote set-url origin "$REPO" 2>/dev/null || git remote add origin "$REPO"
 # 根目录新出现的文档、截图、导出、备份一律不进 —— 要进就显式 `git add <路径>`。
 # 第二道锁在 pre-commit（暂存区含凭据/备份/日志/系统垃圾 → FAIL），不只靠这一段。
 git add -u
-for p in src tools assets icons fonts index.html config.js sw.js manifest.webmanifest 上线.sh; do
+# `sfx` 是 0.7 新增的音效目录（AOSP 通知音，网页端播放用）。原来漏在列表外 ——
+# `git add -u` 只收已跟踪文件，新目录会整块留在工作区，push 后线上音效全是 404。
+for p in src tools assets icons fonts sfx index.html config.js sw.js manifest.webmanifest 上线.sh; do
   [ -e "$p" ] && git add -- "$p"
 done
 if git diff --cached --quiet; then
