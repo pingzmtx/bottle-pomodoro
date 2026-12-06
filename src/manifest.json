@@ -57,6 +57,7 @@
         "ui_summary.js",
         "ui_misc.js",
         "ui_embedded.js",
+        "ui_forum.js",
         "ui_skin.js",
         "ui_memo.js",
         "ui_timeblock.js",

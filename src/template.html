@@ -10910,6 +10910,13 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
     <!-- 烦恼瓶（0.6.35）：与日记页右下角的悬浮按钮同一个入口，只是多给一处快捷路径。
          data-after 关面板；openWorryBottle 自己不做任何滚动/切页，关掉就回原处。 -->
     <div class="qp-item" data-action="worry" data-act="openWorryBottle" data-after="closeQuickPanel"><span class="qp-ico">🏺</span><span class="qp-name">烦恼瓶</span><span class="qp-go">›</span></div>
+    <!-- 交流论坛（0.8.7）：用户自建的小论坛。**本项不写 URL** —— 地址只有一处真源
+         （scripts/ui_forum.js 的 FORUM_URL），这里只写一个动作名。
+         ★ 应用内打开的是原生内嵌页（自己的 WebView 层，返回键先被它吃掉）；
+           浏览器里没有原生那一层，走新标签页。同一份网页产物，两条落地路径，
+           地址只有一处 —— 两头各写一份 URL 的话，改域名那天一定会漏一处。
+         data-after 先关面板：面板是 fixed 的，不关就会压在论坛上面。 -->
+    <div class="qp-item" data-action="forum" data-act="openForum" data-after="closeQuickPanel"><span class="qp-ico">💬</span><span class="qp-name">交流论坛</span><span class="qp-go">↗</span></div>
     <a class="qp-item" data-action="docs" href="https://docs.qq.com/doc/DR2haQ1FHZG1BRWJk?dver=" target="_blank" rel="noopener noreferrer" data-act="closeQuickPanel" style="margin-top:var(--sp-4); padding-top:var(--sp-10); border-top:1px solid var(--border); border-radius:0; text-decoration:none; color:var(--text)"><span class="qp-ico">📄</span><span class="qp-name">查看文档</span><span class="qp-go">↗</span></a>
   </div>
   <span class="header-spacer right" aria-hidden="true"></span>
@@ -12020,15 +12027,26 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
     <div class="settings-group foldable" data-group="more">
       <h3 class="group-header" data-act="toggleGroup" data-act-args='["more"]'>🧩 更多 <span class="group-arrow">▼</span></h3>
       <div class="group-body">
-        <!-- 0.4.1：这一组只剩「小眠」一行。
+        <!-- 0.8.7：这一组现在两行 —— 「交流论坛」（上）与「小眠」（下）。
              ★「内在微风 · 呼吸」整项移除（用起来很糟糕）；
              ★「开源致谢」这一行也删掉了 —— 下面「关于 → 关于借鉴」里已经有同一份列表，
                重复了（用户原话："里面就有那个关于借鉴，那个就是用来开源致谢的"）。
-             ★ 这一行要**看得出来能点**：左侧图标 + 右侧 ›。两者都用行内样式，
+             ★ 两行都要**看得出来能点**：左侧图标 + 右侧 ›。全部用行内样式，
                复用页面已有令牌（--fs-sub / --text-light），不新增 CSS 类、不动别的行 ——
                设置页原本没有"图标 + 箭头"的 setting-row 可照抄（grep 确认过）。
-             ★ 它只是**入口**：真正打开的是原生独立页面（自己的 origin，与网页存储隔离），
-               所以这里不写任何 URL，只传一个 id（xmsleep）。 -->
+             ★ 两行都只是**入口**，而且是两种不同的入口：
+               · 小眠 → 原生独立页面（自己的 origin，与网页存储隔离），这里不写任何 URL，只传 id；
+               · 交流论坛 → 用户自建的外部站点（外站，只能 http），地址的真源在
+                 scripts/ui_forum.js 的 FORUM_URL，这里同样只写动作名，不写 URL。
+               两处都不抄 URL：改域名那天只有一处要改。 -->
+        <div class="setting-row" data-act="openForum" style="cursor:pointer">
+          <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">💬</span>
+          <div class="setting-label">交流论坛
+            <div class="setting-desc">和一起专注的人聊聊 · 在 App 内打开，随时返回</div>
+          </div>
+          <span style="flex-shrink:0; color:var(--text-light); font-size:var(--fs-title); line-height:1">›</span>
+        </div>
+
         <div class="setting-row" data-act="openEmbeddedSpace" data-act-args='["xmsleep"]' style="cursor:pointer">
           <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">🎧</span>
           <div class="setting-label">小眠 · 白噪音

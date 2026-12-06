@@ -3415,6 +3415,24 @@ def c141_settings_keep():
         name, okv = _r[0], _r[1]
         check(okv, name)
 
+@case("C142 交流论坛：两个入口 + 有桥走桥 / 没桥开新页 / 被拦就本页跳（2026-12-09）", tier="feature", owner="ui_forum")
+def c142_forum_entry():
+    """用户要把自建的小论坛接进网页版与应用端，两个入口（快捷功能 + 设置页「🧩 更多」）。
+
+    只会红在四件事上：
+    ① 快捷面板那条没了 / 位置被挪到「查看文档」后面 / 文案被改；
+    ② 设置页那条没了 / 被挪到小眠**后面**（用户点名要「白噪音上面」）；
+    ③ 有原生桥时还去开 window.open（应用端会变成"跳出去一个浏览器"）；
+    ④ `window.open` 返回 null 时不兜底 —— 表现是「点了没反应」，只有用户碰得到。
+
+    落地路径的三段（桥 / 新标签 / 本页跳）都在 c142_forum_entry.js 里用桩跑，
+    **不真的导航**：真跳会把测试页带走，后面所有用例连页面都没了。
+    """
+    res = json.loads(js(_case_js("c142_forum_entry.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
 def main():
     global ws, js, JS_ERRORS, PROFILE, PORT, CURRENT_CASE
     _guard_stale()
