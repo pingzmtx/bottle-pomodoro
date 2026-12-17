@@ -80,9 +80,9 @@
   ok('B1 卡片有阶段框（阶段名 + 第 1/1 天）', t1.indexOf('阶段 1') >= 0 && /第 1\/1 天/.test(t1), t1.slice(0, 120));
   ok('B2 卡片有累计行（累计 0/1 天）', t1.indexOf('累计 0/1 天') >= 0, t1.slice(0, 160));
   ok('B3 不会出现「阶段 1 · 阶段 1」重复', t1.indexOf('阶段 1 · 阶段 1') < 0, t1.slice(0, 120));
-  ok('B4 卡片有训练区（阶段摘要 + 查看计划）', !!c1 && !!c1.querySelector('.lg-cplan')
-    && t1.indexOf('已打 0 天') >= 0 && t1.indexOf('查看计划') >= 0, t1.slice(0, 200));
-  ok('B5 训练区有编辑训练内容入口', !!c1 && !!c1.querySelector('.lg-cplan [data-act="openLifePhaseEdit"]'), '');
+  ok('B4 卡片有训练区（进度一行 + 全程入口）', !!c1 && !!c1.querySelector('.lg-cplan')
+    && t1.indexOf('已打 0 天') >= 0 && t1.indexOf('全程 1 天') >= 0, t1.slice(0, 200));
+  ok('B5 卡片有「全程」进入训练页（不再套编辑弹层）', !!c1 && !!c1.querySelector('.lg-cplan [data-act="openLifePhasePage"]'), '');
 
   /* —— C 详情 0 阶段：一个空状态卡，不堆三重空话 —— */
   if (typeof openLifeGoalDetail === 'function') openLifeGoalDetail(g0.id);
@@ -161,8 +161,8 @@
   if (typeof renderLifeGoals === 'function') renderLifeGoals();
   var cW = cardOf(g1.id);
   var htmlW = cW ? String(cW.textContent || '') : '';
-  ok('F1 按周训练区显示「每周 7 次 · 本周已打卡 1 次」与累计', htmlW.indexOf('每周 7 次 · 本周已打卡 1 次') >= 0
-    && htmlW.indexOf('已打卡 1 次 · 累计 1/') >= 0, htmlW.slice(0, 220));
+  ok('F1 按周训练区显示累计次数与每周频率', htmlW.indexOf('每周 7 次') >= 0
+    && /已打卡 1 次 · 累计 1\/\d+ 次/.test(htmlW), htmlW.slice(0, 220));
   ok('F2 按周阶段标题用的是「阶段 2 · 每周一三五」', htmlW.indexOf('阶段 2 · 每周一三五') >= 0, htmlW.slice(0, 160));
 
   /* 非训练日（今天不在 weekdays 里）→ 卡片只给一条「今天休息」 */
@@ -202,21 +202,89 @@
       && /天里训练 \d+ 天 · 休息 \d+ 天/.test(mTxt), mTxt.slice(0, 200));
     ok('G4 开始阶段弹层不再出现「内容套数」和「按周循环」切换', mTxt.indexOf('内容套数') < 0
       && mTxt.indexOf('推进方式') < 0, mTxt.slice(0, 200));
-    var pickImp = mb ? mb.querySelector('[data-act="lifePhaseStartPick"][data-args*="import"]') : null;
-    if (pickImp) pickImp.click();
-    var mb2 = document.getElementById('lifePhaseBody');
-    var sampleBtn = mb2 ? mb2.querySelector('[data-act="lifePhaseStartSample"]') : null;
-    ok('G5 导入 JSON 有「填入示例」', !!sampleBtn, mb2 ? String(mb2.textContent).slice(0, 160) : '');
-    if (sampleBtn) sampleBtn.click();
-    var ta = document.getElementById('lgPhStartImport');
-    var sampleTxt = ta ? String(ta.value || '') : '';
-    var sp = null, vres = null;
-    try { sp = JSON.parse(sampleTxt); } catch (e) { sp = null; }
-    try { vres = (typeof lifePhaseDocValidate === 'function') ? lifePhaseDocValidate(sampleTxt) : null; } catch (e2) { vres = null; }
-    ok('G6 示例是合法 bottle-training v2 JSON 且能过校验', !!sp && !!vres && vres.ok === true
-      && sampleTxt.indexOf('"restWeekdays"') >= 0 && sampleTxt.indexOf('"days"') >= 0, sampleTxt.slice(0, 80));
+    ok('G5 开始阶段只保留 空白 / 复制上一阶段，不再有导入 JSON', !mb.querySelector('[data-args*="import"]')
+      && mTxt.indexOf('导入 JSON') < 0 && mTxt.indexOf('填入示例') < 0, mTxt.slice(0, 200));
     if (typeof closeLifePhaseModal === 'function') closeLifePhaseModal();
   }
+
+  /* —— H 方案 A 训练页：一层到底、每行可展开、管理面板 —— */
+  var g2 = mkGoal('g_c145_page', 'C145 训练页目标（临时）');
+  var pDays = [];
+  for (var pdI = 1; pdI <= 6; pdI++) pDays.push({ day: pdI, title: '第 ' + pdI + ' 课', tasks: [{ id: 'pt' + pdI, type: 'text', title: '读第 ' + pdI + ' 课', text: '正文', required: true }] });
+  var pg2 = {
+    id: 'p_c145_page', uid: 'ph_c145_page', goalId: g2.id, no: 1, name: '阶段 1 · 训练页',
+    mode: 'sequence', totalDays: 6, graceDays: 2, weekdays: [], restWeekdays: [], days: pDays,
+    status: 'active', closedReason: null, startDate: today, endedAt: null, lastSettledDate: today,
+    log: {}, createdAt: 1, updatedAt: 1
+  };
+  appData.lifePhases.push(pg2);
+  if (typeof openLifePhasePage === 'function') openLifePhasePage(g2.id, false);
+  var ppb = document.getElementById('lifePhasePageBody');
+  var ppTxt = ppb ? String(ppb.textContent || '') : '';
+  ok('H1 训练页渲染阶段概览 + 全程 6 天列表', !!ppb && /全程 6 天/.test(ppTxt) && ppb.querySelectorAll('.lg-pp-day').length === 6, ppTxt.slice(0, 160));
+  ok('H2 今天那一行默认展开并显示任务', !!ppb && ppb.querySelector('.lg-pp-day.today.open') && ppTxt.indexOf('读第 1 课') >= 0, ppTxt.slice(0, 200));
+  ok('H3 管理面板默认收起', !!ppb && !ppb.querySelector('.lg-pp-manage'), '');
+  if (typeof lifePhasePageManage === 'function') lifePhasePageManage();
+  var ppb2 = document.getElementById('lifePhasePageBody');
+  ok('H4 点「管理」展开管理项（编辑/批量/下一阶段/结束/导出）', !!ppb2 && !!ppb2.querySelector('.lg-pp-manage')
+    && String(ppb2.textContent).indexOf('学习') < 0 && String(ppb2.textContent).indexOf('批量管理') >= 0
+    && String(ppb2.textContent).indexOf('导出训练计划 JSON') >= 0, ppb2 ? String(ppb2.textContent).slice(0, 200) : '');
+  if (typeof lifePhasePageDay === 'function') lifePhasePageDay(2);
+  var ppb3 = document.getElementById('lifePhasePageBody');
+  ok('H5 点其他天原地展开任务，不弹第二层', !!ppb3 && ppb3.querySelectorAll('.lg-pp-day.open').length === 1
+    && String(ppb3.textContent || '').indexOf('读第 3 课') >= 0, ppb3 ? String(ppb3.textContent).slice(0, 200) : '');
+  if (typeof closeLifePhasePage === 'function') closeLifePhasePage();
+
+  /* —— I 编辑弹层：批量添加（选范围 + # 编号）/ 复制某天 / 多选删除 —— */
+  if (typeof openLifePhaseEdit === 'function') openLifePhaseEdit(pg2.id);
+  ok('I1 编辑弹层打开且有批量添加入口', !!document.getElementById('lifePhaseEditBody')
+    && !!document.querySelector('[data-act="lifePhaseEditBatchToggle"]'), '');
+  if (typeof lifePhaseEditBatchToggle === 'function') lifePhaseEditBatchToggle();
+  if (typeof lifePhaseEditBatchType === 'function') lifePhaseEditBatchType('text');
+  if (typeof lifePhaseEditBatchField === 'function') lifePhaseEditBatchField('title', '看网课第 # 节');
+  if (typeof lifePhaseEditBatchNum === 'function') { lifePhaseEditBatchNum('from', 2); lifePhaseEditBatchNum('to', 4); lifePhaseEditBatchNum('startNo', 1); }
+  if (typeof lifePhaseEditBatchApply === 'function') lifePhaseEditBatchApply();
+  var bDays = (_phEdit && _phEdit.days) || [];
+  ok('I2 批量添加只写到第 2–4 天，标题按 # 递增', bDays.length === 6
+    && bDays[0].tasks.length === 1 && bDays[1].tasks.length === 2 && bDays[3].tasks.length === 2 && bDays[4].tasks.length === 1 && bDays[5].tasks.length === 1
+    && bDays[1].tasks[1].title === '看网课第 1 节' && bDays[2].tasks[1].title === '看网课第 2 节' && bDays[3].tasks[1].title === '看网课第 3 节',
+    JSON.stringify(bDays.map(function (d) { return d.tasks.map(function (x) { return x.title; }); })));
+  if (typeof lifePhaseEditBatchToggle === 'function') lifePhaseEditBatchToggle();
+  if (typeof lifePhaseEditBatchMode === 'function') lifePhaseEditBatchMode('copy');
+  if (typeof lifePhaseEditBatchNum === 'function') { lifePhaseEditBatchNum('srcDay', 3); lifePhaseEditBatchNum('from', 5); lifePhaseEditBatchNum('to', 5); }
+  if (typeof lifePhaseEditBatchApply === 'function') lifePhaseEditBatchApply();
+  var cDays = (_phEdit && _phEdit.days) || [];
+  ok('I3 复制第 3 天到第 5 天（含批量加的那条编号 2）', cDays[4].tasks.length === 3
+    && cDays[4].tasks[1].title === '读第 3 课' && cDays[4].tasks[2].title === '看网课第 2 节' && cDays[5].tasks.length === 1,
+    JSON.stringify(cDays.map(function (d) { return d.tasks.length; })));
+  if (typeof lifePhaseEditSelectToggle === 'function') lifePhaseEditSelectToggle();
+  if (typeof lifePhaseEditSelToggle === 'function') { lifePhaseEditSelToggle(1); lifePhaseEditSelToggle(2); }
+  if (typeof lifePhaseEditDeleteSelected === 'function') lifePhaseEditDeleteSelected();
+  var dDays = (_phEdit && _phEdit.days) || [];
+  ok('I4 多选删除第 2、3 天（草稿变 4 天，未保存前阶段还是 6 天）',
+    dDays.length === 4 && appData.lifePhases.filter(function (x) { return x.id === pg2.id; })[0].days.length === 6,
+    dDays.length);
+  if (typeof lifePhaseSaveEdit === 'function') lifePhaseSaveEdit();
+  var savedP = appData.lifePhases.filter(function (x) { return x.id === pg2.id; })[0] || {};
+  ok('I5 保存后阶段变 4 天且总天数同步', (savedP.days || []).length === 4 && savedP.totalDays === 4, savedP.totalDays);
+  if (typeof closeLifePhaseEditModal === 'function') closeLifePhaseEditModal();
+
+  /* —— J 习惯目标只记累计次数，没有「应打 N 次」和百分比 —— */
+  var hb = { id: 'h_c145', name: '喝水', freqPerWeek: 7 };
+  appData.habits = appData.habits || [];
+  appData.habits.push(hb);
+  if (!appData.habitLogs) appData.habitLogs = {};
+  appData.habitLogs.h_c145 = [today, today, (function () { return addDaysStr(today, -1); })()];
+  var gh = { id: 'g_c145_habit', uid: 'lg_g_c145_habit', title: 'C145 习惯目标（临时）', progressSource: 'habit',
+    habitId: 'h_c145', horizon: 'year', status: 'active', startDate: '2026-01-01', targetDate: today.slice(0, 4) + '-12-31', milestones: [] };
+  appData.lifeGoals.push(gh); appData.lifeGoalOrder.push(gh.uid);
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  var hc = cardOf(gh.id);
+  var hcTxt = hc ? String(hc.textContent || '') : '';
+  ok('J1 习惯卡只显示累计次数（同一天重复只算一次）', hcTxt.indexOf('累计打卡') >= 0 && hcTxt.indexOf('2') >= 0
+    && hcTxt.indexOf('本周') >= 0, hcTxt.slice(0, 160));
+  ok('J2 习惯卡没有百分比和「要打几次」', !hc.querySelector('.lg-pct') && hcTxt.indexOf('%') < 0
+    && hcTxt.indexOf('应打') < 0 && hcTxt.indexOf('待衡量') < 0, hcTxt.slice(0, 160));
 
   /* —— 收尾：恢复 appData —— */
   appData.lifePhases = bakPhases;

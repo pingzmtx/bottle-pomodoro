@@ -153,86 +153,38 @@
       };
     }
 
-    /* ===== 习惯驱动 =====
-       ★ 两次返工，记下原因：
-       第一版：分母用 habitExpectedIn 的**滚动窗口**（近 30 天）折算。
-         用户原话「我是这个月的月计划，这个月打卡次数 ≥ 80% 或者至少 5 次，
-         你这个也做不到呀」—— 对。目标是「10 月的」，进度却按近 30 天滚，
-         跨月就串味：11 月 3 号看这条 10 月目标，算的是 10/5–11/3。
-       第二版（现在）：**一律按目标自己的区间** [startDate, targetDate] 算，
-       而且允许用户直接指定「要打几次卡」（g.habitTarget）——
-         · 有 habitTarget → 分母就是它，进度 = 区间内实际打卡 / habitTarget
-           （「这个月至少打卡 5 次」直接能写出来）
-         · 没 habitTarget → 分母按 freqPerWeek 在这一整段里折算
-           （「完成率 ≥ 80%」= 打了 / 该打）
-       两句都用同一个分子：落在区间里的打卡天数。 */
+        /* 习惯口径（现版本）：只统计打卡了多少次，不再折算百分比、不再有「应打 N 次」。
+       分母是人为估出来的，估多了显得永远差一截，估少了第一天就 100%，所以干脆不估。 */
     if (src === 'habit') {
-      if (!g.habitId || !g.startDate) return { pct: null, measured: false, source: src };
+      if (!g.habitId) return { pct: null, measured: false, source: src };
       var habits = (ctx && ctx.habits) || [];
       var h = null;
       for (var q = 0; q < habits.length; q++) {
         if (habits[q] && _idEq(habits[q].id, g.habitId)) { h = habits[q]; break; }
       }
-      if (!h) return { pct: null, measured: false, source: src };   /* 习惯被删了，不算 0 */
-
-      var logs = (ctx && ctx.habitLogs && ctx.habitLogs[g.habitId]) || null;
-      if (!logs || !logs.length) return { pct: null, measured: false, source: src };
-
-      /* 目标区间：[起始日, 截止日]；没有截止日就说到今天，不假装有终点 */
-      var spanStart = String(g.startDate).slice(0, 10);
-      var hasEnd = /^\d{4}-\d{2}-\d{2}$/.test(String(g.targetDate || ''));
-      var spanEnd = hasEnd ? String(g.targetDate).slice(0, 10) : today;
-      if (spanEnd < spanStart) spanEnd = spanStart;
-      var countUntil = (spanEnd < today) ? spanEnd : today;   /* 只数到已经过去的部分 */
-      if (countUntil < spanStart) countUntil = spanStart;
-
-      /* 分子：区间内实际打过几次（去重 —— 同一天打两次卡也只算一次） */
-      var seen = {}, doneInSpan = 0;
+      if (!h) return { pct: null, measured: false, source: src };
+      var logs = (ctx && ctx.habitLogs && ctx.habitLogs[g.habitId]) || [];
+      var seenAll = {}, totalCount = 0;
       for (var li = 0; li < logs.length; li++) {
         var dd = String(logs[li] || '').slice(0, 10);
-        if (dd.length < 10 || dd < spanStart || dd > countUntil) continue;
-        if (seen[dd]) continue;
-        seen[dd] = 1; doneInSpan++;
+        if (dd.length < 10 || seenAll[dd]) continue;
+        seenAll[dd] = 1; totalCount++;
       }
-
+      var wdToday = isoWd(today) || 1;
+      var weekStart = shiftDay(today, -(wdToday - 1));
+      var weekEnd = shiftDay(weekStart, 6);
+      var weekCount = 0;
+      Object.keys(seenAll).forEach(function (dk) {
+        if (dk >= weekStart && dk <= weekEnd) weekCount++;
+      });
       var perWeek = Number(h.freqPerWeek || h.timesPerWeek || 0);
-
-      /* 分母：用户指定的次数优先，其次按频率在这一整段里折算 */
-      var habitTarget = num(g.habitTarget);
-      var needTotal = null;
-      if (habitTarget !== null && habitTarget >= 1) {
-        needTotal = Math.round(habitTarget);
-      } else if (perWeek > 0) {
-        /* 习惯是后来才建的：区间前段它还不存在，不能凭空要次数 */
-        var from = spanStart;
-        var created = h.createdAt ? String(h.createdAt).slice(0, 10) : '';
-        if (/^\d{4}-\d{2}-\d{2}$/.test(created) && created > from) from = created;
-        var fullDays = (from > spanEnd) ? 0 : (daysBetween(from, spanEnd) + 1);
-        if (fullDays > 0) {
-          needTotal = (perWeek >= 7) ? fullDays : Math.max(1, Math.round(fullDays * perWeek / 7));
-        }
-      }
-      if (!needTotal) return { pct: null, measured: false, source: src };
-      if (!doneInSpan && !hasEnd) return { pct: null, measured: false, source: src };
-
-      /* 分母是整段（含未来），所以「月中看着还差很多」是正常的；
-         但绝不能超 100 —— 提前完成就是 100，不给 103%。 */
-      var rate = doneInSpan / needTotal;
       return {
-        pct: capPct(rate * 100),
-        done: doneInSpan,
-        total: needTotal,
-        /* 卡片上那句「到 12/31 需 61 次，已打 24 次」用这两个 */
-        doneAll: doneInSpan,
-        needTotal: needTotal,
+        pct: null, measured: false, source: src, countOnly: true,
+        doneAll: totalCount, weekCount: weekCount,
+        habitName: String(h.name || ''),
         perWeek: perWeek > 0 ? perWeek : null,
-        spanEnd: spanEnd,
-        spanStart: spanStart,
-        /* 有 habitTarget 才是「凑次数」；否则是「按频率坚持」——卡片文案要分开说 */
-        byTarget: (habitTarget !== null && habitTarget >= 1),
-        windowDays: Math.max(1, daysBetween(spanStart, countUntil) + 1),
-        measured: true,
-        source: src
+        spanStart: String(g.startDate || today).slice(0, 10),
+        spanEnd: /^\d{4}-\d{2}-\d{2}$/.test(String(g.targetDate || '')) ? String(g.targetDate).slice(0, 10) : today
       };
     }
 

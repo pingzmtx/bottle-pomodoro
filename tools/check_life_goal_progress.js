@@ -107,28 +107,23 @@ function daysAgo(n) {
   return new Date(Date.parse('2026-10-26T00:00:00Z') - n * 86400000).toISOString().slice(0, 10);
 }
 const hDaily = { id: 'h1', freqPerWeek: 7, createdAt: '2020-01-01' };
-eq('16. 30 天窗口打了 15 天 → 50%',
-  G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1', startDate: daysAgo(29) },
-    habitCtx(Array.from({ length: 15 }, (_, i) => daysAgo(i * 2)), [hDaily])).pct, 50);
+var h16 = G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1', startDate: daysAgo(29) },
+  habitCtx(Array.from({ length: 15 }, (_, i) => daysAgo(i * 2)), [hDaily]));
+eq('16. 习惯目标只记累计次数：15 天打卡 → doneAll 15、没有百分比', [h16.pct, h16.measured, h16.doneAll], [null, false, 15]);
 eq('17. 习惯被删 → 未测量（不是 0%）',
   G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1', startDate: daysAgo(29) }, habitCtx([], [])).measured, false);
-eq('18. 没有 startDate → 未测量',
-  G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1' }, habitCtx([], [hDaily])).measured, false);
-/* ★ 这条守的是「366 截断」回归：
-   2022-01-01 起、1760 天、1395 次打卡 → 1395/1760 ≈ 79%。
-   若实现里把窗口封成 366 天，会算成 0.3%。 */
+eq('18. 没有 startDate 也能计数（不再依赖区间折算）',
+  G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1' }, habitCtx([daysAgo(0)], [hDaily])).doneAll, 1);
+/* ★ 这条守的是「跨年日志不被截断」回归：1760 天里 1395 次打卡，次数要全部数到。 */
 const longLogs = Array.from({ length: 1395 }, (_, i) => daysAgo(i));
-eq('19. 跨年度目标不被截断（1760 天 / 1395 次 → ≈79%，不是 0%）',
-  G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1', startDate: '2022-01-01' },
-    habitCtx(longLogs, [hDaily])).pct, 79);
-/* 每周 3 次：30 天窗口的期望是 round(30×3/7)=13 次，不是 30 次。
-   打满 13 次即 100%（若分母错用「天数」，会算成 13/30=43%）。 */
-eq('20. 每周 3 次、30 天窗口打 13 次 → 100%（分母 13 不是 30）',
-  G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1', startDate: daysAgo(29) },
-    habitCtx(Array.from({ length: 13 }, (_, i) => daysAgo(i)), [{ id: 'h1', freqPerWeek: 3, createdAt: '2020-01-01' }])).pct, 100);
-eq('20b. 每周 3 次、30 天窗口打 6 次 → 46%（6/13，不是 20%）',
-  G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1', startDate: daysAgo(29) },
-    habitCtx(Array.from({ length: 6 }, (_, i) => daysAgo(i)), [{ id: 'h1', freqPerWeek: 3, createdAt: '2020-01-01' }])).pct, 46);
+var h19 = G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1', startDate: '2022-01-01' },
+  habitCtx(longLogs, [hDaily]));
+eq('19. 跨年度日志数全（1395 次）且不算百分比', [h19.doneAll, h19.pct], [1395, null]);
+var h20 = G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1', startDate: daysAgo(29) },
+  habitCtx(Array.from({ length: 6 }, (_, i) => daysAgo(i)), [{ id: 'h1', freqPerWeek: 3, createdAt: '2020-01-01' }]));
+eq('20. 本周打卡次数单独统计（10/26 周一当天 1 次）', [h20.doneAll, h20.weekCount], [6, 1]);
+eq('20b. 同一天重复打卡只算一次',
+  G.lifeGoalProgress({ progressSource: 'habit', habitId: 'h1' }, habitCtx([daysAgo(0), daysAgo(0), daysAgo(0)], [hDaily])).doneAll, 1);
 
 console.log('\n【manual / 时间线 / 落后】');
 eq('21. manual 40 → 40%', G.lifeGoalProgress({ progressSource: 'manual', manualPct: 40 }, ctxBase).pct, 40);

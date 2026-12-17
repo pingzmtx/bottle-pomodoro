@@ -694,7 +694,7 @@ function lifeGoalCardHtml(g, ctx, TF) {
      原来各占一行 —— 领域一行、空一行、卡片结束，三张未测量的目标就是六行
      同样的灰字，整屏读下来只有「事业」「健康」「成长」三个词。
      现在一张卡两行：标题、领域 + 状态。 */
-  const needMeasure = !isSomeday && !isPast && !prog.measured && (!g.status || g.status === 'active');
+  const needMeasure = !isSomeday && !isPast && !prog.measured && g.progressSource !== 'habit' && (!g.status || g.status === 'active');
   const _mt = lifeGoalCardMetaTail(g, ctx, TF, prog, { needMeasure: needMeasure });
   if (area || _mt) {
     h += '<div class="lg-metarow">';
@@ -708,7 +708,9 @@ function lifeGoalCardHtml(g, ctx, TF) {
        要么是还没做完（那就不该标达成），要么是达成了而里程碑没勾全（那这句 50% 是假的）。
        卡片这里说「做成了」，进度留给往年的展厅去交代。 */
   if (!isSomeday && g.status !== 'achieved') {
-    if (prog.measured) {
+    if (g.progressSource === 'habit') {
+      h += (typeof lifeHabitCountHtml === 'function') ? lifeHabitCountHtml(prog) : '';
+    } else if (prog.measured) {
       h += '<div class="lg-track">';
       h += '<div class="lg-fill" style="width:' + pct + '%"></div>';
       /* 时间线只在「真的走了一段」时画：刚开始的目标（0%）画出来只是个白点 */
@@ -919,50 +921,25 @@ function openLifeGoalModal(id, presetArea, presetTitle) {
    ★ 数值一律走 TFGoal.lifeGoalProgress —— 卡片上显示的和这里显示的
      必须是同一个函数算的，否则表单里说 23%、卡片上写 18%，比不说还糟。 */
 function habitLinkPreviewHtml(d, habits) {
-  const TF = window.TFGoal;
   const hb = (habits || []).filter(function (x) { return String(x.id) === String(d.habitId); })[0];
   if (!hb) {
-    return '<div class="lg-help lg-help--pad">选一个习惯，这个目标的进度就等于它的打卡率 —— '
-      + '不用自己填。不选的话卡片会一直显示「未测量」。</div>';
+    return '<div class="lg-help lg-help--pad">选一个习惯，这个目标只记录累计打卡了多少次 — '
+      + '不设目标次数，也不折算百分比。</div>';
   }
   const per = Number(hb.freqPerWeek || 0);
   const freq = per >= 7 ? '每天' : (per > 0 ? ('每周 ' + per + ' 次') : '未设频次');
-  const start = String(d.startDate || '');
-  const end = String(d.targetDate || '');
-  const fmt = function (ds) { return ds && ds.length >= 10 ? (Number(ds.slice(5, 7)) + '/' + Number(ds.slice(8, 10))) : ''; };
-  const span = (start && end) ? (fmt(start) + ' – ' + fmt(end)) : (start ? (fmt(start) + ' 起') : '');
-  let line2 = '';
-  if (TF && TF.lifeGoalProgress) {
-    let pr = null;
-    try {
-      pr = TF.lifeGoalProgress({
-        progressSource: 'habit', habitId: d.habitId,
-        startDate: d.startDate || '', targetDate: d.targetDate || '',
-        habitTarget: d.habitTarget || ''
-      }, { habits: habits, habitLogs: (appData.habitLogs || {}) });
-    } catch (e) { pr = null; }
-    if (pr && pr.needTotal !== null && pr.needTotal !== undefined) {
-      const doneN = (pr.doneAll === null || pr.doneAll === undefined) ? 0 : pr.doneAll;
-      /* 两句话不一样长，因为两种口径本来就不一样：
-           · 填了次数 → 「这个周期打够 N 次就算完成」
-           · 留空     → 「按每周 n 次折算，这段时间该打 N 次」 */
-      line2 = (pr.byTarget ? '这段要打够 ' : (span ? span + ' 按频率折算要 ' : '要 '))
-        + pr.needTotal + ' 次'
-        + '，已打 ' + doneN + ' 次'
-        + ' → ' + Math.round(pr.pct) + '%';
-    } else if (pr && !pr.measured) {
-      line2 = '这段还没打过卡，所以卡片先显示「未测量」';
-    }
-  }
-  let out = '<div class="lg-link-prev">'
-    + '<div class="lg-link-prev-l1">' + escapeHtml(hb.name || '') + ' · ' + escapeHtml(freq) + '</div>';
-  if (line2) out += '<div class="lg-link-prev-l2">' + escapeHtml(line2) + '</div>';
-  out += '<div class="lg-link-prev-l3">'
-    + (d.habitTarget
-      ? '打够这个次数就是 100%，超了也算 100%。'
-      : '留空就按习惯的频率折算：「每周 3 次」跑满这一个月 ≈ 13 次。想写「至少 5 次」就填上面那格。')
-    + '</div></div>';
-  return out;
+  const logs = (appData.habitLogs || {})[String(hb.id)] || [];
+  const seen = {};
+  logs.forEach(function (x) { const ds = String(x || '').slice(0, 10); if (ds.length === 10) seen[ds] = 1; });
+  let cnt = 0;
+  Object.keys(seen).forEach(function (k) {
+    if (d.startDate && k < String(d.startDate).slice(0, 10)) return;
+    cnt++;
+  });
+  return '<div class="lg-link-prev">'
+    + '<div class="lg-link-prev-l1">' + escapeHtml(hb.name || '') + ' · ' + escapeHtml(freq) + '</div>'
+    + '<div class="lg-link-prev-l2">已打卡 ' + cnt + ' 次 · 只记次数，不算百分比</div>'
+    + '</div>';
 }
 
 function renderLifeGoalModal() {
@@ -1111,16 +1088,6 @@ function renderLifeGoalModal() {
           h += '<option value="' + escapeHtml(String(hb.id)) + '"' + sel + '>' + escapeHtml(hb.name || '') + '</option>';
         });
         h += '</select></div>';
-        /* 选完习惯立刻问一句「这个周期要打几次」——这是用户真正卡住的地方：
-           「我这个月至少打卡 5 次」「完成率 ≥ 80%」。前者靠这个数字，
-           后者留空就按习惯的频率折算。 */
-        if (d.habitId) {
-          h += '<div class="lg-row"><span class="lg-row-k">要打几次</span>'
-            + '<input class="lg-row-v lg-input" type="number" inputmode="numeric" min="1" step="1"'
-            + ' value="' + (d.habitTarget ? escapeHtml(String(d.habitTarget)) : '') + '"'
-            + ' placeholder="留空 = 按习惯频率折算"'
-            + ' data-change="lifeGoalDraftSet" data-change-args=\'["habitTarget","@value"]\'></div>';
-        }
         h += habitLinkPreviewHtml(d, habits);
       }
     } else if (d.progressSource === 'plan') {

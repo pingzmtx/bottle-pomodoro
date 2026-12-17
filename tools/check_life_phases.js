@@ -382,6 +382,16 @@ const vRestAll = P.lifePhaseDocValidate({
 });
 eq('73. 导入文档 7 天全休 → 报 REST_ALL', [vRestAll.ok, vRestAll.errors[0].code], [false, 'REST_ALL']);
 
+
+/* ---- 批量任务标题与删除天数 ---- */
+eq('74. 批量标题：# 按天递增', P.lifePhaseBatchTitles('看网课第 # 节', 1, 1, 3), ['看网课第 1 节', '看网课第 2 节', '看网课第 3 节']);
+eq('75. 批量标题：不含 # 时原样重复', P.lifePhaseBatchTitles('深蹲 4 组', 1, 1, 3), ['深蹲 4 组', '深蹲 4 组', '深蹲 4 组']);
+eq('76. 批量标题：支持自定义起始编号', P.lifePhaseBatchTitles('第 # 课', 5, 1, 2), ['第 5 课', '第 6 课']);
+const rmP = { days: [{ day: 1, title: 'a', tasks: [] }, { day: 2, title: 'b', tasks: [] }, { day: 3, title: 'c', tasks: [] }, { day: 4, title: 'd', tasks: [] }],
+  log: { '2026-01-01': { day: 1, status: 'done' }, '2026-01-02': { day: 2, status: 'done' }, '2026-01-04': { day: 4, status: 'done' } } };
+const rmR = P.lifePhaseRemoveDays(rmP, [1, 2]);
+eq('77. 删除第 2、3 天：留下天数重排为 2 天', [rmR.totalDays, rmR.days.map(function (d) { return d.title; }), rmR.days.map(function (d) { return d.day; })], [2, ['a', 'd'], [1, 2]]);
+eq('78. 删除天对应的打卡一起清掉，其余 day 前移', [Object.keys(rmR.log).sort(), rmR.log['2026-01-01'].day, rmR.log['2026-01-04'].day], [['2026-01-01', '2026-01-04'], 1, 2]);
 /* ---- 汇总 ---- */
 console.log('\n' + (fails.length ? '✗ 失败 ' + fails.length + ' 条：' + fails.join(' / ') : '✓ 全部 ' + pass + ' 条通过'));
 process.exit(fails.length ? 1 : 0);
