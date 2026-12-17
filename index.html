@@ -279,7 +279,7 @@
 <meta data-page-node-id="QvAACMTbWxzccKOtGkixTn" content="番茄专注" name="apple-mobile-web-app-title">
 <meta data-page-node-id="vUERiOdt3gUjUmdr1jlNHy" content="black-translucent" name="apple-mobile-web-app-status-bar-style">
 <title data-page-node-id="aLYARGncyQlgcELCiGxuU1" data-pnid-children="3yqjw3HhflXfpy391ah9uQ">番茄专注</title>
-<link id="jyvx-css" rel="stylesheet" href="assets/style.287437c626f3.css">
+<link id="jyvx-css" rel="stylesheet" href="assets/style.46585a750b42.css">
 <!-- 启动画面：静态首元素。
      必须写在这里（body 第一个节点、主样式块之后），而不是由 JS 动态创建：
      index.html 单文件里 slot1~slot9 的内联脚本全排在正文之后，等 JS 跑到
@@ -599,6 +599,8 @@
       <div id="tbShellHost" style="margin-bottom:var(--sp-14)"></div>
       <!-- 今日必做（由昨日「明日必做」次日自动带入；带特殊标记，位于计划列表顶部） -->
       <div id="planTodoMustRows" style="margin-bottom:var(--sp-14)"></div>
+      <!-- 今日训练：只渲染有 active 阶段的目标；没有阶段时留空（CSS :empty 隐藏，零高度） -->
+      <div id="planTrainingToday"></div>
       <div data-page-node-id="MXyyS9s2KZRoiJ7UY5zFq5" id="todoPersistHint" style="display:none; font-size:var(--fs-caption); color:var(--text-light); line-height:1.6; margin:var(--sp-4) 0 var(--sp-10); padding:var(--sp-8) var(--sp-10); border-radius:var(--radius); background:var(--surface-2)"><!--pnid:SwxWirCcBS5LI5OHvRbSTT-->未完成的任务会一直保留在这里，直到你完成或手动删除；已勾选完成的会在次日零点自动清掉。</div>
       <div data-page-node-id="9b5rwDL56JAOZcUXSsROyU" id="planCountdownList" style="margin-bottom:var(--sp-12)"></div>
       <!-- 周计划日期题头：看非今天时显示「正在看哪天」；看今天时隐藏（界面与改版前一致）。
@@ -683,6 +685,8 @@
            「这周做什么」比「今年做什么」近，打开目标页第一眼该看到的是它。
            由 ui_lifecycle.js 渲染；为空时不占高度（innerHTML 是空串）。 -->
       <div id="lifeWeekFocus" style="margin-top:var(--sp-16)"></div>
+      <!-- 目标 tab 的「今日训练」：与计划 tab 同一份渲染（没有阶段时留空） -->
+      <div id="lifeTrainingToday"></div>
       <!-- 人生目标（年 / 月 / 愿望）。★ 容器名是 lifeGoalsList，不是 planGoalList：
            planGoal* 是既有 ID 家族（View/MustDo/Main），由 switchPlanTab 与
            renderGoalPage 统一管理，往里插新成员会让「这 ID 归谁渲染」变含混；

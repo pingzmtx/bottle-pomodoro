@@ -5777,6 +5777,71 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 /* ===== 目标详情 / 训练阶段 / 今日训练（v4 训练）=====
    颜色只用令牌：10 个外观与深色都由 body.dark-mode 的令牌翻转自动成立。
    间距只用 --sp-* 档位、字号只用 --fs-*、圆角只用 --radius-*（build.py lint 硬拦字面量）。 */
+#planTrainingToday:empty, #lifeTrainingToday:empty { display: none; }
+#lifeGoalDetailBox .lg-dt-meta { display: flex; flex-wrap: wrap; gap: var(--sp-6); color: var(--text-light); font-size: var(--fs-caption); margin-bottom: var(--sp-8); }
+#lifeGoalDetailBox .lg-dt-sec { margin-top: var(--sp-12); padding-top: var(--sp-10); border-top: 1px solid var(--hairline); }
+#lifeGoalDetailBox .lg-dt-sech { color: var(--text-light); font-size: var(--fs-caption); font-weight: var(--fw-medium); margin-bottom: var(--sp-8); }
+#lifeGoalDetailBox .lg-dt-row { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-caption); color: var(--text); padding: var(--sp-4) 0; }
+#lifeGoalDetailBox .lg-dt-acts { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-top: var(--sp-8); }
+#lifeGoalDetailBox .lg-dt-prog { margin: var(--sp-8) 0; }
+#lifeGoalDetailBox .lg-dt-danger { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-top: var(--sp-16); padding-top: var(--sp-10); border-top: 1px solid var(--hairline); }
+.lg-ph-line { color: var(--text-light); font-size: var(--fs-caption); margin-top: var(--sp-6); }
+.lg-ph-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: var(--sp-10); margin-top: var(--sp-8); }
+.lg-ph-card.off { background: var(--surface-3); }
+.lg-ph-cardh { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); }
+.lg-ph-name { font-size: var(--fs-note); font-weight: var(--fw-medium); color: var(--text); overflow-wrap: anywhere; }
+.lg-ph-badge { flex: 0 0 auto; font-size: var(--fs-micro); color: var(--text-light); background: var(--surface-chip); border-radius: var(--radius-full); padding: var(--sp-2) var(--sp-8); }
+.lg-ph-meta { color: var(--text-light); font-size: var(--fs-caption); margin-top: var(--sp-4); }
+.lg-ph-formula { margin-top: var(--sp-8); padding: var(--sp-8) var(--sp-10); border-radius: var(--radius); background: var(--primary-soft); color: var(--text); font-size: var(--fs-caption); overflow-wrap: anywhere; }
+.lg-ph-sum { color: var(--text-light); font-size: var(--fs-caption); margin-top: var(--sp-8); }
+.lg-ph-sumrow { display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-caption); color: var(--text); padding: var(--sp-4) 0; }
+.lg-ph-sumno { flex: 0 0 auto; width: var(--sp-16); color: var(--text-light); }
+.lg-ph-sumt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-ph-sumn { flex: 0 0 auto; color: var(--text-light); }
+.lg-ph-wds { display: flex; flex-wrap: wrap; gap: var(--sp-6); flex: 1 1 auto; justify-content: flex-end; }
+.lg-ph-wd { min-width: var(--tap-min); padding: var(--sp-4) var(--sp-8); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font-size: var(--fs-caption); }
+.lg-ph-wd.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.lg-ph-confirm { text-align: center; font-size: var(--fs-note); color: var(--text); margin: var(--sp-8) 0; }
+.lg-ph-days { margin-top: var(--sp-10); }
+.lg-ph-day { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--sp-6); background: var(--surface-1); overflow: hidden; }
+.lg-ph-dayhead { display: flex; align-items: center; gap: var(--sp-8); width: 100%; padding: var(--sp-8) var(--sp-10); background: transparent; border: 0; color: var(--text); font-size: var(--fs-caption); text-align: left; }
+.lg-ph-dayno { flex: 0 0 auto; color: var(--text-light); }
+.lg-ph-dayt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-ph-dayn { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-micro); }
+.lg-ph-daybody { padding: 0 var(--sp-10) var(--sp-10); display: flex; flex-direction: column; gap: var(--sp-6); }
+.lg-ph-task { border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: var(--sp-8); background: var(--surface-2); display: flex; flex-direction: column; gap: var(--sp-6); }
+.lg-ph-task-top { display: flex; align-items: center; gap: var(--sp-6); }
+.lg-ph-ty { flex: 0 0 auto; font-size: var(--fs-micro); color: var(--text-light); background: var(--surface-chip); border-radius: var(--radius-xs); padding: var(--sp-2) var(--sp-6); }
+.lg-ph-tin { flex: 1 1 auto; min-width: 0; }
+.lg-ph-task-focus { display: flex; align-items: center; gap: var(--sp-6); font-size: var(--fs-caption); color: var(--text-light); }
+.lg-ph-tmin { width: var(--sp-24); flex: 0 0 auto; }
+.lg-ph-req { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-micro); color: var(--text-light); }
+.lg-ph-addrow { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-top: var(--sp-4); }
+.lg-ph-hist { margin-top: var(--sp-8); }
+.lg-ph-histbtn { width: 100%; padding: var(--sp-8) var(--sp-10); border: 1px dashed var(--border); border-radius: var(--radius); background: transparent; color: var(--text-light); font-size: var(--fs-caption); text-align: left; }
+.lg-ph-histrow { border-bottom: 1px solid var(--hairline); padding: var(--sp-8) 0; }
+.lg-ph-histh { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-caption); color: var(--text); }
+.lg-ph-histb { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-micro); }
+.lg-ph-histm { color: var(--text-light); font-size: var(--fs-micro); margin-top: var(--sp-2); }
+.lg-ph-histd { color: var(--text-light); font-size: var(--fs-micro); margin-top: var(--sp-2); overflow-wrap: anywhere; }
+.lg-tr-group { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); padding: var(--sp-10); margin-bottom: var(--sp-10); }
+.lg-tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8); }
+.lg-tr-gt { flex: 1 1 auto; min-width: 0; font-size: var(--fs-note); font-weight: var(--fw-medium); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-tr-ph { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-caption); }
+.lg-tr-dayt { color: var(--text-light); font-size: var(--fs-caption); margin-top: var(--sp-4); overflow-wrap: anywhere; }
+.lg-tr-task { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) 0; border-top: 1px solid var(--hairline); cursor: pointer; }
+.lg-tr-task.done .lg-tr-t { color: var(--text-light); text-decoration: line-through; }
+.lg-tr-t { flex: 1 1 auto; min-width: 0; font-size: var(--fs-caption); color: var(--text); overflow-wrap: anywhere; }
+.lg-tr-req { color: var(--text-light); font-size: var(--fs-micro); }
+.lg-tr-write { margin: 0 0 var(--sp-6); }
+.lg-tr-url { color: var(--text-light); font-size: var(--fs-micro); overflow-wrap: anywhere; padding-bottom: var(--sp-6); }
+.lg-tr-foot { display: flex; align-items: center; gap: var(--sp-8); margin-top: var(--sp-8); }
+.lg-tr-done { color: var(--ok); font-size: var(--fs-caption); margin-top: var(--sp-8); }
+.lg-io-ok { margin-top: var(--sp-10); padding: var(--sp-8) var(--sp-10); border-radius: var(--radius); background: var(--ok-soft); color: var(--text); font-size: var(--fs-caption); }
+.lg-io-bad { margin-top: var(--sp-10); color: var(--danger); font-size: var(--fs-caption); font-weight: var(--fw-medium); }
+.lg-io-err { margin-top: var(--sp-4); font-size: var(--fs-caption); color: var(--text); overflow-wrap: anywhere; }
+.lg-io-p { color: var(--text-light); font-size: var(--fs-micro); }
+.lg-io-h { color: var(--text-light); }
 /* ---------- 6. 二级 Tab 条：日志 / 计划 / 统计三页共用同一套语言 ----------
    改前这三页各写一套：日志=1.5px 边 + 硬阴影 + 胶囊圆角，统计=1px 边 + 8px 圆角 +
    条状底边。三个页面来回切，同一个控件跳两种形态。
@@ -11131,6 +11196,8 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
       <div id="tbShellHost" style="margin-bottom:var(--sp-14)"></div>
       <!-- 今日必做（由昨日「明日必做」次日自动带入；带特殊标记，位于计划列表顶部） -->
       <div id="planTodoMustRows" style="margin-bottom:var(--sp-14)"></div>
+      <!-- 今日训练：只渲染有 active 阶段的目标；没有阶段时留空（CSS :empty 隐藏，零高度） -->
+      <div id="planTrainingToday"></div>
       <div data-page-node-id="MXyyS9s2KZRoiJ7UY5zFq5" id="todoPersistHint" style="display:none; font-size:var(--fs-caption); color:var(--text-light); line-height:1.6; margin:var(--sp-4) 0 var(--sp-10); padding:var(--sp-8) var(--sp-10); border-radius:var(--radius); background:var(--surface-2)"><!--pnid:SwxWirCcBS5LI5OHvRbSTT-->未完成的任务会一直保留在这里，直到你完成或手动删除；已勾选完成的会在次日零点自动清掉。</div>
       <div data-page-node-id="9b5rwDL56JAOZcUXSsROyU" id="planCountdownList" style="margin-bottom:var(--sp-12)"></div>
       <!-- 周计划日期题头：看非今天时显示「正在看哪天」；看今天时隐藏（界面与改版前一致）。
@@ -11215,6 +11282,8 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
            「这周做什么」比「今年做什么」近，打开目标页第一眼该看到的是它。
            由 ui_lifecycle.js 渲染；为空时不占高度（innerHTML 是空串）。 -->
       <div id="lifeWeekFocus" style="margin-top:var(--sp-16)"></div>
+      <!-- 目标 tab 的「今日训练」：与计划 tab 同一份渲染（没有阶段时留空） -->
+      <div id="lifeTrainingToday"></div>
       <!-- 人生目标（年 / 月 / 愿望）。★ 容器名是 lifeGoalsList，不是 planGoalList：
            planGoal* 是既有 ID 家族（View/MustDo/Main），由 switchPlanTab 与
            renderGoalPage 统一管理，往里插新成员会让「这 ID 归谁渲染」变含混；
