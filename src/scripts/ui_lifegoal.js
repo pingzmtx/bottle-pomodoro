@@ -279,10 +279,7 @@ function renderLifeHub() {
     + '<span class="lg-hub-ic">📖</span><span class="lg-hub-t">复盘</span></button>'
     + '<button class="lg-hub-c" data-act="openLifeWish">'
     + '<span class="lg-hub-ic">✨</span><span class="lg-hub-t">人生愿望</span></button>'
-    + '</div>'
-    /* 训练计划的导入导出面板一直没有入口（openLifePhaseIo 只定义没人调）——
-       挂在导航条下面一行，跟三格分开，不挤占导航 */
-    + '<div class="lg-hub-io"><button class="lg-hub-iobtn" data-act="openLifePhaseIo">导入训练计划</button></div>';
+    + '</div>';
   if (box.dataset.y === y) return;
   box.dataset.y = y;
   box.innerHTML = h;

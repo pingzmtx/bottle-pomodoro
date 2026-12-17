@@ -119,7 +119,15 @@ function lifeGoalCardPlanHtml(g, ctx, TF, prog) {
         + '<button class="lg-btn primary" data-act="openLifePhaseModal" data-args=\''
         + JSON.stringify(['next', g.id, null]) + '\' data-stop="1">开下一阶段</button>' + editBtn + '</div>';
     } else {
-      h += '<div class="lg-cplan-rest">今天不在训练日里</div>';
+      const slRest = (typeof lifePhaseSlotOn === 'function') ? lifePhaseSlotOn(p, today) : null;
+      const restDays = (typeof lifePhaseRestWeekdays === 'function') ? lifePhaseRestWeekdays(p) : [];
+      if (slRest && slRest.rest) {
+        const cn = ['', '一', '二', '三', '四', '五', '六', '日'];
+        const names = restDays.map(function (k) { return cn[k] || ''; }).join('、');
+        h += '<div class="lg-cplan-rest">今天休息 · 每周' + esc(names) + '休息</div>';
+      } else {
+        h += '<div class="lg-cplan-rest">今天不在训练日里</div>';
+      }
       h += '<div class="lg-cplan-foot">' + editBtn + '</div>';
     }
     h += '</div>';

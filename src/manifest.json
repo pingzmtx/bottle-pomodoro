@@ -16,6 +16,7 @@
         "storage.js",
         "goal_progress.js",
         "goal_phases.js",
+        "goal_phase_doc.js",
         "training_tasks.js",
         "engine_data.js",
         "achievements.js",
