@@ -142,7 +142,7 @@ function renderLifeGoalDetail() {
 
     /* ③ 进度口径 5 项（改即写） */
     h += '<div class="lg-dt-sec"><div class="lg-dt-sech">进度怎么算</div>';
-    h += '<div class="lg-seg-group">';
+    h += '<div class="lg-seg-group lg-seg-group--wrap">';
     [['milestone', '里程碑'], ['measure', '数值'], ['habit', '习惯'], ['plan', '训练'], ['manual', '手动']].forEach(function (it) {
       const on = String(g.progressSource || 'milestone') === it[0];
       h += '<button class="lg-seg-item' + (on ? ' on' : '') + '" data-act="lifeGoalDetailSource" data-args=\''
