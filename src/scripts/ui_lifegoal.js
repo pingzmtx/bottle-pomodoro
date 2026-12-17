@@ -570,6 +570,8 @@ function renderLifeGoals() {
       try { el.scrollIntoView({ block: 'center' }); } catch (e) { el.scrollIntoView(); }
     }, 60);
   }
+  /* 目标 tab 的「今日训练」块跟着目标一起刷新；没有 active 阶段时它自己把 innerHTML 留空 */
+  try { if (typeof renderLifeTrainingBlock === 'function') renderLifeTrainingBlock('lifeTrainingToday'); } catch (e) { if (window.__silent) window.__silent(e, 'ui_lifegoal:train'); }
 }
 
 /* 把一条往期目标转到当前周期（10 月的月度目标 11 月还在做 → 转到 11 月）。
@@ -680,7 +682,7 @@ function lifeGoalCardHtml(g, ctx, TF) {
   let h = '<div class="lg-card' + (_lgSortMode ? ' sorting' : '')
     + ((_lgFocusId && idEq(g.id, _lgFocusId)) ? ' focus' : '') + '"'
     + ' data-uid="' + escapeHtml(String(g.uid || g.id || '')) + '"'
-    + (_lgSortMode ? '' : ' data-act="openLifeGoalModal" data-args=\'["' + g.id + '"]\'')
+    + (_lgSortMode ? '' : ' data-act="openLifeGoalDetail" data-args=\'["' + g.id + '"]\'')
     + '>';
   h += '<div class="lg-card-top">';
   h += '<div class="lg-title">' + escapeHtml(g.title || '（未命名）') + '</div>';
@@ -741,6 +743,9 @@ function lifeGoalCardHtml(g, ctx, TF) {
           /* 落后多少并进同一行。原来它单独占一行，而「时间已过 83%」已经暗示了
              同一个意思 —— 一张卡上两行说一件事，读起来像在催。 */
           + (pace === 'danger' ? ' · 落后 ' + Math.round(timePct - pct) + ' 点' : ''));
+      }
+      if (prog.source === 'plan' && prog.doneDays !== undefined && prog.plannedDays !== undefined) {
+        right.push('累计 ' + prog.doneDays + '/' + prog.plannedDays + ' 天');
       }
       if (prog.source === 'habit') {
         /* 习惯目标不写「基于 x/y 项」—— 它没有「项」可数，只有次数。
@@ -827,6 +832,20 @@ function lifeGoalCardHtml(g, ctx, TF) {
        这里给一步到位的副本：标题 / 领域 / 衡量方式都继承，里程碑重置为未勾。 */
     h += '<button class="lg-roll lg-repeat" data-act="lifeGoalRepeat" data-args=\'' +
       JSON.stringify([g.id]) + '\' data-stop="1">↻ 再来一次</button>';
+  }
+
+  /* 训练角标：阶段 2 · 第 3/30 天（读数走 goal_phases；卡面百分比仍走 lifeGoalProgress） */
+  if (g.progressSource === 'plan' && typeof lifePhaseOfGoal === 'function') {
+    const _phs = lifePhaseOfGoal(g.id);
+    if (_phs.length) {
+      const _avp = _phs.filter(function (x) { return x && x.status === 'active'; })[0] || _phs[_phs.length - 1];
+      const _no = Number(_avp.no) || 1;
+      const _tot = Math.max(1, Number(_avp.totalDays) || 1);
+      const _day = (typeof lifePhaseCurrentDayNo === 'function') ? Math.min(_tot, lifePhaseCurrentDayNo(_avp)) : 1;
+      h += '<div class="lg-ph-line">阶段 ' + _no + ' · '
+        + (_avp.mode === 'weekly' ? ('按周循环 · 内容 ' + _tot + ' 套') : ('第 ' + _day + '/' + _tot + ' 天'))
+        + '</div>';
+    }
   }
 
   /* 100% 了还叫「在做」，是这套系统里最伤人的一处 ———
@@ -1058,6 +1077,7 @@ function renderLifeGoalModal() {
         { key: 'progressSource', k: 'milestone', label: '里程碑' },
         { key: 'progressSource', k: 'measure', label: '数值' },
         { key: 'progressSource', k: 'habit', label: '习惯' },
+        { key: 'progressSource', k: 'plan', label: '训练' },
         { key: 'progressSource', k: 'manual', label: '手动' }
       ], d.progressSource || 'milestone', 'lifeGoalDraftSet')
       + '</div>';
@@ -1123,6 +1143,10 @@ function renderLifeGoalModal() {
         }
         h += habitLinkPreviewHtml(d, habits);
       }
+    } else if (d.progressSource === 'plan') {
+      /* 训练口径：进度 = 阶段打卡天数 ÷ 阶段计划天数（公式在 goal_phases/plan 分支，这里只说明）。
+         0 阶段也允许保存 —— 阶段在详情里的「开始训练」开，不在这里预填 30 天空壳。 */
+      h += '<div class="lg-row"><span class="lg-row-v lg-row-v--left">进度 = 阶段打卡 ÷ 阶段计划</span></div>';
     } else {
       h += '<div class="lg-row lg-row--stack">'
         + '<input class="lg-range" type="range" min="0" max="100" step="5" value="' + (Number(d.manualPct) || 0) + '"'
@@ -1142,6 +1166,8 @@ function renderLifeGoalModal() {
          这里不再补一句「按每周 N 次折算」—— 一句没有数字的解释等于没解释。 */
     } else if (d.progressSource === 'manual') {
       h += '<div class="lg-help lg-help--pad">自己估个进度</div>';
+    } else if (d.progressSource === 'plan') {
+      h += '<div class="lg-help lg-help--pad">保存后到目标详情里点「＋ 开始训练」开第一个阶段；没开阶段时先显示「还没有可算的进度」。</div>';
     }
 
     /* 季度检查点：只有年度目标有，放在表单最底部（它是三个月看一次的东西，
@@ -1446,7 +1472,17 @@ function deleteLifeGoal(id) {
     h.updatedAt = Date.now();
   });
 
-  _lifeGoalUndo = { goal: g, idx: idx, orderIdx: orderIdx, todos: relinked, timer: null };
+  /* 阶段跟着目标走：不级联删会留下一堆 goalId 指不到的孤儿阶段，历史里永远挂着。
+     先按原下标快照再摘掉，撤销时按升序插回 —— 顺序与条数都能还原。 */
+  const phaseSnaps = [];
+  if (Array.isArray(appData.lifePhases)) {
+    for (let pi = appData.lifePhases.length - 1; pi >= 0; pi--) {
+      const pp = appData.lifePhases[pi];
+      if (pp && idEq(pp.goalId, g.id)) { phaseSnaps.unshift({ idx: pi, phase: pp }); appData.lifePhases.splice(pi, 1); }
+    }
+  }
+
+  _lifeGoalUndo = { goal: g, idx: idx, orderIdx: orderIdx, todos: relinked, phases: phaseSnaps, timer: null };
   saveData();
   closeLifeGoalModal();
   renderLifeGoals();
@@ -1469,6 +1505,12 @@ function undoDeleteLifeGoal() {
   if (u.orderIdx >= 0) appData.lifeGoalOrder.splice(u.orderIdx, 0, u.goal.uid);
   else appData.lifeGoalOrder.push(u.goal.uid);
   (u.todos || []).forEach(function (t) { if (t) t.lifeGoalId = u.goal.id; });
+  /* 阶段原样插回（下标升序，见 deleteLifeGoal 的快照顺序） */
+  if (!Array.isArray(appData.lifePhases)) appData.lifePhases = [];
+  (u.phases || []).forEach(function (it) {
+    if (!it || !it.phase) return;
+    appData.lifePhases.splice(Math.min(it.idx, appData.lifePhases.length), 0, it.phase);
+  });
   /* 习惯镜像跟着回来：删除时被摘掉的那条，恢复后重新指回这个目标 */
   if (u.goal.habitId) syncHabitLink(u.goal, null);
   _lifeGoalUndo = null;

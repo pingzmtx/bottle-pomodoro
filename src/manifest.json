@@ -46,6 +46,8 @@
         "plan_sys.js",
         "ui_log.js",
         "ui_lifegoal.js",
+        "ui_goal_detail.js",
+        "ui_goal_phase.js",
         "ui_lifecycle.js",
         "ui_lifereview.js",
         "ui_lifewish.js",
