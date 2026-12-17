@@ -1515,6 +1515,8 @@ function renderTodos() {
   try {
     renderPlanHabitDock();
   } catch (e) { if (window.__silent) window.__silent(e, '01eC:renderPlanHabitDock'); }
+  /* 今日训练块：同样只读 lifePhases、同样必须在早退之前刷（空态时自己留空） */
+  try { if (typeof renderPlanTrainingToday === 'function') renderPlanTrainingToday(); } catch (e2) { if (window.__silent) window.__silent(e2, '01eC:renderPlanTrainingToday'); }
   /* 拖拽排序中：等拖拽结束再重建，避免松手瞬间列表闪烁 */
   if (document.querySelector('.todo-item.dragging')) {
     setTimeout(function () {

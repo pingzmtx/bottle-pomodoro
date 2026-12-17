@@ -48,6 +48,8 @@
         "ui_lifegoal.js",
         "ui_goal_detail.js",
         "ui_goal_phase.js",
+        "ui_goal_training.js",
+        "ui_goal_io.js",
         "ui_lifecycle.js",
         "ui_lifereview.js",
         "ui_lifewish.js",
