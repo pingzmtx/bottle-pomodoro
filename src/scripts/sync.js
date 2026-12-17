@@ -146,7 +146,7 @@ function syncPayload() {
   /* 键名必须和 _kindOfUid 切出来的前缀一致：`lg_xxx` → 'lg'、`rv_xxx` → 'rv'。
      写成 'lifeGoal' / 'review' 永远命中不到，下面 `if (!pool) return;` 会静默丢弃。 */
   const byKind = {
-    record: [], todo: [], habit: [], memo: [], cd: [], lg: [], rv: [],
+    record: [], todo: [], habit: [], memo: [], cd: [], lg: [], ph: [], rv: [],
     /* 2026-11 多端同步补齐的 5 类。漏一个的症状不是报错，而是「按另一种记录发出去」
        （下面没有回落分支了，所以现在是「静默不发」）：
          wf     → 周重点（旧代码把它塞进 records，对端会多出一条假专注记录）
@@ -180,6 +180,7 @@ function syncPayload() {
           : k === 'memo' ? appData.memos
             : k === 'cd' ? appData.countdowns
               : k === 'lg' ? appData.lifeGoals
+                : k === 'ph' ? appData.lifePhases
                 : k === 'rv' ? appData.reviews
                   : k === 'wf' ? appData.weekFocus
                     : k === 'area' ? appData.lifeAreas
@@ -208,6 +209,7 @@ function syncPayload() {
     memos: byKind.memo,
     countdowns: byKind.cd,
     lifeGoals: byKind.lg,
+    lifePhases: byKind.ph,
     reviews: byKind.rv,
     weekFocus: byKind.wf,
     lifeAreas: byKind.area,
@@ -241,13 +243,14 @@ function applyRemoteBatch(batch, opts) {
   try {
     const tombs = mergeTombstoneLists(appData.tombstones, batch.tombstones, TOMBSTONE_MAX);
     const mopts = { skewMs: Number(o.skewMs) || 0 };
-    /* ① 12 个数组集合：同一个合并器，逐个落地（漏一个 = 那一类永远同步不过来） */
+    /* ① 13 个数组集合：同一个合并器，逐个落地（漏一个 = 那一类永远同步不过来） */
     const r = mergeRemoteRecords(appData.records, batch.records, tombs, mopts);
     const t = mergeRemoteRecords(appData.todos, batch.todos, tombs, mopts);
     const h = mergeRemoteRecords(appData.habits, batch.habits, tombs, mopts);
     const m = mergeRemoteRecords(appData.memos, batch.memos, tombs, mopts);
     const c = mergeRemoteRecords(appData.countdowns, batch.countdowns, tombs, mopts);
     const lg = mergeRemoteRecords(appData.lifeGoals, batch.lifeGoals, tombs, mopts);
+    const ph = mergeRemoteRecords(appData.lifePhases, batch.lifePhases, tombs, mopts);
     const rv = mergeRemoteRecords(appData.reviews, batch.reviews, tombs, mopts);
     const wf = mergeRemoteRecords(appData.weekFocus, batch.weekFocus, tombs, mopts);
     const ar = mergeRemoteRecords(appData.lifeAreas, batch.lifeAreas, tombs, mopts);
@@ -262,6 +265,7 @@ function applyRemoteBatch(batch, opts) {
     appData.memos = m.list;
     appData.countdowns = c.list;
     appData.lifeGoals = lg.list;
+    appData.lifePhases = ph.list;
     appData.reviews = rv.list;
     appData.weekFocus = wf.list;
     appData.lifeAreas = ar.list;
@@ -413,6 +417,7 @@ function applyRemoteBatch(batch, opts) {
     const changed = r.added + r.updated + t.added + t.updated
       + h.added + h.updated + m.added + m.updated + c.added + c.updated
       + lg.added + lg.updated + rv.added + rv.updated + wf.added + wf.updated
+      + ph.added + ph.updated
       + ar.added + ar.updated + hc.added + hc.updated + sr.added + sr.updated + wi.added + wi.updated
       + dy.changed + md.changed + hl + hs + objApplied;
     if (changed || (batch.tombstones && batch.tombstones.length)) {
@@ -430,7 +435,8 @@ function applyRemoteBatch(batch, opts) {
     return {
       records: r.added + r.updated, todos: t.added + t.updated,
       habits: h.added + h.updated, memos: m.added + m.updated, countdowns: c.added + c.updated,
-      lifeGoals: lg.added + lg.updated, reviews: rv.added + rv.updated, weekFocus: wf.added + wf.updated,
+      lifeGoals: lg.added + lg.updated, lifePhases: ph.added + ph.updated,
+      reviews: rv.added + rv.updated, weekFocus: wf.added + wf.updated,
       lifeAreas: ar.added + ar.updated, habitCats: hc.added + hc.updated,
       selfRewards: sr.added + sr.updated, wishes: wi.added + wi.updated,
       diaries: dy.changed, mustDos: md.changed, habitMaps: hl + hs,
@@ -438,7 +444,7 @@ function applyRemoteBatch(batch, opts) {
       /* objects：整块对象（settings/tree/…）本次真正落地的个数。原生按「非 skipped/tombs
          的键」求和 → 界面会显示「收下 1 条」，比 0 更诚实。 */
       objects: objApplied,
-      skipped: r.skipped + t.skipped + h.skipped + m.skipped + c.skipped + lg.skipped + rv.skipped
+      skipped: r.skipped + t.skipped + h.skipped + m.skipped + c.skipped + lg.skipped + ph.skipped + rv.skipped
         + wf.skipped + ar.skipped + hc.skipped + sr.skipped + wi.skipped + objSkipped
     };
   } finally {

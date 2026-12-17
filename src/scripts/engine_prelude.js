@@ -80,7 +80,8 @@ window.__ivGov = (function () {
  * 新增结构迁移：STEPS 登记一行 + DATA_VERSION 同步 +1，再删对应内联兜底。
  * ★ 版本号口径：**DATA_VERSION 是「数据结构版本」，与产品版本号无关**。
  *   产品版本号统一用「源码改动日期」（形如 2026.10.12，见 build.py 写入产物首行 + 设置页页脚 #buildVer）。
- *   数据结构已趋于稳定，DATA_VERSION 冻结在 '3.9'，不再随每次发布 +1；日后真有结构变更才动它。
+ *   数据结构已趋于稳定，DATA_VERSION 不随每次发布 +1（'3.9' 冻结过一段时间）；
+ *   4.0 为训练阶段表 lifePhases 的结构变更，日后真有结构变更才动它。
  * ============================================================ */
 window.__dataMig = (function () {
   let STEPS = [
@@ -104,6 +105,17 @@ window.__dataMig = (function () {
          而「要不要按它当时标的『完整🍅』把历史那批补成 1」属于产品决策，尚未确定。
          定了以后另加一步（只上调、幂等，内联阈值不引用后置槽位常量）。 */
       run: function () {}
+    },
+    {
+      v: '4.0',
+      name: '训练阶段表（lifePhases）+ 进度口径加 plan',
+      /* 幂等归一（goal_phases.js 的 lifePhaseHealAll）：只做加法与纠正、不删条目；
+         函数不可用时只补空表，绝不抛（失败不覆盖原数据，见 _dataLoaded 放行判据）。 */
+      run: function (d) {
+        if (!d || typeof d !== 'object') return;
+        if (typeof lifePhaseHealAll === 'function') lifePhaseHealAll(d);
+        else if (!Array.isArray(d.lifePhases)) d.lifePhases = [];
+      }
     }
   ];
   function verNum(v) {
@@ -112,9 +124,9 @@ window.__dataMig = (function () {
   }
   function curVer() {
     try {
-      return typeof DATA_VERSION !== 'undefined' ? DATA_VERSION : '3.9';
+      return typeof DATA_VERSION !== 'undefined' ? DATA_VERSION : '4.0';
     } catch (e) {
-      return '3.9';
+      return '4.0';
     }
   }
   function run(app, fromVer, scene) {

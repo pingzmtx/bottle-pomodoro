@@ -23,7 +23,7 @@
 
 const STORAGE_KEY = 'tomato_focus_v3';
 /* 备份文件格式版本：数据结构变更时 +1，导入时兼容旧版本 */
-const DATA_VERSION = '3.9';
+const DATA_VERSION = '4.0';
 /* ===== 导出结构 schema 版本（独立于数据版本号）
  * exportData 每次写当前 EXPORT_SCHEMA_VERSION；导入方校验：
  * 更高 schema = 更新版本导出（字段结构可能不兼容）→ 拒绝并提示先升级（防静默错位）；
@@ -85,7 +85,7 @@ function _dataScale(d) {
   let n = 0;
   const arrs = [
     'todos', 'records', 'memos', 'selfRewards', 'biographies',
-    'lifeGoals', 'weekFocus', 'reviews', 'wishes',
+    'lifeGoals', 'lifePhases', 'weekFocus', 'reviews', 'wishes',
     'habits', 'countdowns', 'unlockedAchievements'
   ];
   for (let i = 0; i < arrs.length; i++) {
@@ -118,7 +118,7 @@ function _dataScale(d) {
 function healAppArrays(app) {
   if (!app || typeof app !== 'object') return [];
   const fields = ['todos', 'records', 'memos', 'selfRewards', 'biographies', 'wishes',
-    'lifeGoals', 'weekFocus', 'reviews', 'habits', 'countdowns', 'habitCats',
+    'lifeGoals', 'lifePhases', 'weekFocus', 'reviews', 'habits', 'countdowns', 'habitCats',
     'unlockedAchievements', 'pendingAchRewards', 'usedTags', 'lifeGoalOrder'];
   const fixed = [];
   for (let i = 0; i < fields.length; i++) {
@@ -642,6 +642,11 @@ function createDefaultAppData() {
        所以加它们不影响任何既有功能。 */
     lifeAreas: [],       /* [{ id:'area_health', name:'健康', emoji:'💪', order:0 }] */
     lifeGoals: [],       /* 见下方注释，字段以 00b_goal_progress 的读取为准 */
+    /* 训练阶段 [{ id, uid:'ph_…', goalId, no, name, mode, totalDays, graceDays, weekdays,
+       days:[{day,title,tasks}], status, closedReason, startDate, endedAt, lastSettledDate,
+       log:{date:{day,checks,answers,doneAt,status}}, createdAt, updatedAt }]
+       派生量（doneDays/currentDayNo/exhausted）不存，由 goal_phases.js 现算。 */
+    lifePhases: [],
     lifeGoalOrder: [],   /* uid 数组，排序单独存：筛选态拖拽时只合并可见项 */
     /* 年初寄语：{ '2026': '一句话' }。手账九宫格最底下那几行手写。
        ★ 不塞进 reviews：寄语是**年初**写的期望，复盘是**年末**写的回看，
@@ -1563,11 +1568,15 @@ function migrateDataContract() {
      前缀用 lg / rv：_kindOfUid 取第一个 `_` 之前的部分，同步池的键名必须与之相同。 */
   if (!Array.isArray(appData.lifeAreas)) appData.lifeAreas = [];
   if (!Array.isArray(appData.lifeGoals)) appData.lifeGoals = [];
+  if (!Array.isArray(appData.lifePhases)) appData.lifePhases = [];
   if (!Array.isArray(appData.lifeGoalOrder)) appData.lifeGoalOrder = [];
   if (!Array.isArray(appData.reviews)) appData.reviews = [];
   if (!Array.isArray(appData.weekFocus)) appData.weekFocus = [];
   appData.lifeAreas.forEach(function (a) { if (_ensureContract(a, 'area', seen)) n++; });
   appData.lifeGoals.forEach(function (g) { if (_ensureContract(g, 'lg', seen)) n++; });
+  /* 阶段表（v4.0）：同步池/合并器按 ph 前缀认它，缺 uid 会被 mergeRemoteRecords
+     当新记录丢弃。形状兜底在 lifePhaseHealAll（__dataMig 4.0 步），这里只补契约。 */
+  appData.lifePhases.forEach(function (p) { if (_ensureContract(p, 'ph', seen)) n++; });
   /* ★ 年度目标的「开始」曾经写死成当年 1 月 1 日（不管用户哪天建）。
      于是 10 月才立的目标一上来就「时间已过 82% · 落后」，弹窗里还带
      3/6/9 三个自己根本不在场的季度检查点，永远确认不了、永远显示 0/4。
@@ -2234,10 +2243,10 @@ function _refreshDataViews(successMsg) {
  * applyRemoteBatch 逐条对齐：墓碑优先 → 记录级 LWW（updatedAt 新者胜）→ 缺 uid 丢弃，
  * 因此「同一份备份导两次」第二次必然是 新增 0 / 更新 0（幂等）。
  * 写 appData 的职责留在数据层（本文件）；backup_zip.js 只负责 ZIP/分片格式与 I/O。 */
-/* 12 个数组集合 + 各自的 uid 前缀（前缀必须与 _kindOfUid / 同步池的键一致） */
+/* 13 个数组集合 + 各自的 uid 前缀（前缀必须与 _kindOfUid / 同步池的键一致） */
 const BACKUP_MERGE_LISTS = [
   ['records', 'rec'], ['todos', 'todo'], ['habits', 'habit'], ['memos', 'memo'],
-  ['countdowns', 'cd'], ['lifeGoals', 'lg'], ['reviews', 'rv'], ['weekFocus', 'wf'],
+  ['countdowns', 'cd'], ['lifeGoals', 'lg'], ['lifePhases', 'ph'], ['reviews', 'rv'], ['weekFocus', 'wf'],
   ['lifeAreas', 'area'], ['habitCats', 'hcat'], ['selfRewards', 'reward'], ['wishes', 'wish']
 ];
 /* 不参与「其余顶层字段」整块覆盖的键：
@@ -2245,7 +2254,7 @@ const BACKUP_MERGE_LISTS = [
    · syncPeers / outbox / __migration：本机设备状态，备份里那份不代表本机现状；
    · version / export* / audit / __shard：导出元信息，不是业务数据。 */
 const BACKUP_MERGE_SKIP = {
-  records: 1, todos: 1, habits: 1, memos: 1, countdowns: 1, lifeGoals: 1, reviews: 1,
+  records: 1, todos: 1, habits: 1, memos: 1, countdowns: 1, lifeGoals: 1, lifePhases: 1, reviews: 1,
   weekFocus: 1, lifeAreas: 1, habitCats: 1, selfRewards: 1, wishes: 1,
   tombstones: 1, diaries: 1, mustDos: 1, mustDosAt: 1, habitLogs: 1, habitSkips: 1,
   syncPeers: 1, outbox: 1, __migration: 1,
