@@ -4268,6 +4268,15 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb),.12);
 }
 body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
+/* 5 项（进度口径）在 320/390 宽下：五列各 ≈ 20% 时「里程碑」会被压成「里…」。
+   改成可换行（3+2，等宽并自动铺满），文字不截断。3 项以内的分段不受影响。 */
+.lg-seg-group--wrap { flex-wrap: wrap; }
+.lg-seg-group--wrap .lg-seg-item {
+  flex: 1 1 calc(33.333% - 2px);
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: anywhere;
+  padding: var(--sp-6);
+}
 
 /* 数值指标：一行名字 + 一行「起 / 当前 / 目标」 */
 .lg-measure-top { display: flex; align-items: center; gap: var(--sp-8); }

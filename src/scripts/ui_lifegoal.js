@@ -1002,7 +1002,7 @@ function renderLifeGoalModal() {
 
   /* iOS 分段控件：一个灰底槽，选中项是白色浮起片 */
   const segGroup = function (items, cur, act) {
-    let r = '<div class="lg-seg-group">';
+    let r = '<div class="lg-seg-group' + ((items || []).length >= 4 ? ' lg-seg-group--wrap' : '') + '">';
     items.forEach(function (it) {
       const on = String(cur) === String(it.k);
       r += '<button class="lg-seg-item' + (on ? ' on' : '') + '"'
