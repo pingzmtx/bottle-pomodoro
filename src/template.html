@@ -4004,8 +4004,10 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
    居中对话框在手机上只有 68% 屏幕高，字段一多就顶出屏幕，按钮永远看不见。 */
 /* overflow: hidden —— 遮罩自己不滚。sheet 的中间段已经自己滚，遮罩再能滚就变成
    「手指一滑动的是整层」，弹层被拖着蹭出上下两条缝（用户说的「底下那个洞」）。 */
-#lifeGoalModal, #lifeEvalModal, #lifeReviewModal, #lifeBoardModal, #lifeMoreModal, #lifeGridModal, #lifeWishModal { align-items: flex-end; padding: 0; overflow: hidden; }
-#lifeGoalModalBox, #lifeEvalModalBox, #lifeReviewModalBox, #lifeBoardModalBox, #lifeMoreModalBox, #lifeGridModalBox, #lifeWishModalBox {
+#lifeGoalModal, #lifeEvalModal, #lifeReviewModal, #lifeBoardModal, #lifeMoreModal, #lifeGridModal, #lifeWishModal,
+#lifeGoalDetailModal, #lifePhaseModal, #lifePhaseEditModal, #lifePhaseIoModal { align-items: flex-end; padding: 0; overflow: hidden; }
+#lifeGoalModalBox, #lifeEvalModalBox, #lifeReviewModalBox, #lifeBoardModalBox, #lifeMoreModalBox, #lifeGridModalBox, #lifeWishModalBox,
+#lifeGoalDetailBox, #lifePhaseBox, #lifePhaseEditBox, #lifePhaseIoBox {
   width: 100%; max-width: 480px;
   /* ★ 必须 min(92vh, 100%)，不能只写 92vh。
      软键盘弹起时遮罩被钉到视觉视口（body.kb-open 把 --vv-h 设成约 470px），
@@ -4028,7 +4030,8 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
      flex + min-height:0 是这里唯一稳的组合。
    ★ 每加一个 sheet 弹窗，三处选择器（body / foot / title）都要补 id，
      漏一个就等于那层既不能滚、按钮也不固定，box 的 overflow:hidden 直接裁掉尾部。 */
-#lgModalBody, #lifeEvalBody, #lifeReviewBody, #lifeBoardBody, #lifeMoreBody, #lifeGridBody, #lifeWishBody {
+#lgModalBody, #lifeEvalBody, #lifeReviewBody, #lifeBoardBody, #lifeMoreBody, #lifeGridBody, #lifeWishBody,
+#lgDetailBody, #lifePhaseBody, #lifePhaseEditBody, #lifePhaseIoBody {
   flex: 1 1 auto; min-height: 0;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
   /* 滚到底时最后一行贴住页脚描边会像「内容被切了」，留一口气 */
@@ -4036,7 +4039,8 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
   /* 键盘弹起后聚焦的输入框滚进可视区时，别贴着页脚 */
   scroll-padding-bottom: var(--sp-16);
 }
-#lgModalFoot, #lifeEvalFoot, #lifeReviewFoot, #lifeBoardFoot, #lifeMoreFoot, #lifeGridFoot, #lifeWishFoot {
+#lgModalFoot, #lifeEvalFoot, #lifeReviewFoot, #lifeBoardFoot, #lifeMoreFoot, #lifeGridFoot, #lifeWishFoot,
+#lgDetailFoot, #lifePhaseFoot, #lifePhaseEditFoot, #lifePhaseIoFoot {
   flex: 0 0 auto;
   display: flex; gap: var(--sp-8); justify-content: flex-end;
   /* 底部安全区：安卓手势条 / iOS home 指示条会压住按钮 */
@@ -4045,7 +4049,8 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
   background: var(--card);
 }
 /* .modal h3 的特异性比类名高，标题样式必须挂在 id 上才生效 */
-#lgModalTitle, #lifeEvalTitle, #lifeReviewTitle, #lifeBoardTitle, #lifeMoreTitle, #lifeGridTitle, #lifeWishTitle { color: var(--text); font-size: var(--fs-title); font-weight: 600; margin-bottom: var(--sp-12); text-align: center; }
+#lgModalTitle, #lifeEvalTitle, #lifeReviewTitle, #lifeBoardTitle, #lifeMoreTitle, #lifeGridTitle, #lifeWishTitle,
+#lgDetailTitle, #lifePhaseTitle, #lifePhaseEditTitle, #lifePhaseIoTitle { color: var(--text); font-size: var(--fs-title); font-weight: 600; margin-bottom: var(--sp-12); text-align: center; }
 .lg-field-label { display: block; margin: var(--sp-12) 0 var(--sp-6); color: var(--text-light); font-size: var(--fs-caption); }
 .lg-input {
   width: 100%; padding: var(--sp-8) var(--sp-10);
@@ -5768,6 +5773,10 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
    只在详情区展开时生效，不动其它面板（统计/日志里也有 .tf-actions 吗？没有，全仓只有
    .todo-detail-expanded 用它，这里仍加前缀是为了"这条规则改的是详情区"能自解释）。 */
 .todo-detail-expanded .tf-actions { flex-wrap: wrap; row-gap: var(--sp-6); }
+
+/* ===== 目标详情 / 训练阶段 / 今日训练（v4 训练）=====
+   颜色只用令牌：10 个外观与深色都由 body.dark-mode 的令牌翻转自动成立。
+   间距只用 --sp-* 档位、字号只用 --fs-*、圆角只用 --radius-*（build.py lint 硬拦字面量）。 */
 /* ---------- 6. 二级 Tab 条：日志 / 计划 / 统计三页共用同一套语言 ----------
    改前这三页各写一套：日志=1.5px 边 + 硬阴影 + 胶囊圆角，统计=1px 边 + 8px 圆角 +
    条状底边。三个页面来回切，同一个控件跳两种形态。
@@ -12355,6 +12364,41 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
     <h3 class="lg-modal-head" id="lgModalTitle">目标</h3>
     <div id="lgModalBody"></div>
     <div id="lgModalFoot"></div>
+  </div>
+</div>
+
+<!-- 目标详情 / 阶段 / 阶段编辑 / 训练计划导入导出：四个同构 sheet（骨架照 #lifeGoalModal）。
+     静态里不放 <button>、不写 inline 色值：按钮一律由 JS 写进各自的 Foot，
+     样式由 13_plan.css 那五条合并选择器统一管（底部升起 + 三段式 + 键盘态收缩）。 -->
+<div class="modal-overlay" id="lifeGoalDetailModal">
+  <div class="modal" id="lifeGoalDetailBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lgDetailTitle">目标</h3>
+    <div id="lgDetailBody"></div>
+    <div id="lgDetailFoot"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lifePhaseModal">
+  <div class="modal" id="lifePhaseBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lifePhaseTitle">阶段</h3>
+    <div id="lifePhaseBody"></div>
+    <div id="lifePhaseFoot"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lifePhaseEditModal">
+  <div class="modal" id="lifePhaseEditBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lifePhaseEditTitle">阶段编辑</h3>
+    <div id="lifePhaseEditBody"></div>
+    <div id="lifePhaseEditFoot"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lifePhaseIoModal">
+  <div class="modal" id="lifePhaseIoBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lifePhaseIoTitle">训练计划</h3>
+    <div id="lifePhaseIoBody"></div>
+    <div id="lifePhaseIoFoot"></div>
   </div>
 </div>
 

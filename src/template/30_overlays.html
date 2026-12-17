@@ -216,6 +216,41 @@
   </div>
 </div>
 
+<!-- 目标详情 / 阶段 / 阶段编辑 / 训练计划导入导出：四个同构 sheet（骨架照 #lifeGoalModal）。
+     静态里不放 <button>、不写 inline 色值：按钮一律由 JS 写进各自的 Foot，
+     样式由 13_plan.css 那五条合并选择器统一管（底部升起 + 三段式 + 键盘态收缩）。 -->
+<div class="modal-overlay" id="lifeGoalDetailModal">
+  <div class="modal" id="lifeGoalDetailBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lgDetailTitle">目标</h3>
+    <div id="lgDetailBody"></div>
+    <div id="lgDetailFoot"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lifePhaseModal">
+  <div class="modal" id="lifePhaseBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lifePhaseTitle">阶段</h3>
+    <div id="lifePhaseBody"></div>
+    <div id="lifePhaseFoot"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lifePhaseEditModal">
+  <div class="modal" id="lifePhaseEditBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lifePhaseEditTitle">阶段编辑</h3>
+    <div id="lifePhaseEditBody"></div>
+    <div id="lifePhaseEditFoot"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lifePhaseIoModal">
+  <div class="modal" id="lifePhaseIoBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lifePhaseIoTitle">训练计划</h3>
+    <div id="lifePhaseIoBody"></div>
+    <div id="lifePhaseIoFoot"></div>
+  </div>
+</div>
+
 <!-- 月末 / 年末收尾：和编辑弹窗同一套 sheet 骨架（样式选择器合并写），
      内容由 ui_lifecycle.js 的 openLifeEval() 渲染。 -->
 <div class="modal-overlay" id="lifeEvalModal">
