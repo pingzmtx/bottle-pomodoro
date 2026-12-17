@@ -3279,3 +3279,17 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .lg-ca-link { flex: none; border: 0; background: transparent; padding: var(--sp-8) var(--sp-2); font: inherit; font-size: var(--fs-micro); color: var(--primary); white-space: nowrap; -webkit-tap-highlight-color: transparent; }
 .lg-ca-link:active { opacity: .55; }
 .lg-ca-done { flex: 1 1 auto; font-size: var(--fs-micro); color: var(--ok); font-weight: 600; }
+
+/* ===== 训练页：阶段切换条 / 失败横幅 / 切换提示 ===== */
+.lg-pp-phases { display: flex; gap: var(--sp-8); overflow-x: auto; padding: var(--sp-2) var(--sp-2) var(--sp-10); -webkit-overflow-scrolling: touch; }
+.lg-pp-phchip { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: var(--sp-6) var(--sp-12); border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
+.lg-pp-phchip:active { opacity: .65; }
+.lg-pp-phchip.on { border-color: var(--primary); background: var(--surface-2); }
+.lg-pp-phchip.live .lg-pp-phno::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--primary); margin-right: var(--sp-4); vertical-align: middle; }
+.lg-pp-phno { font-size: var(--fs-caption); font-weight: 600; white-space: nowrap; }
+.lg-pp-phst { font-size: var(--fs-micro); color: var(--text-light); white-space: nowrap; }
+.lg-pp-switchnote { margin: 0 var(--sp-2) var(--sp-10); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text-light); font-size: var(--fs-micro); line-height: 1.6; }
+.lg-pp-banner { margin: 0 var(--sp-2) var(--sp-12); padding: var(--sp-12); border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-2); display: flex; flex-direction: column; gap: var(--sp-6); }
+.lg-pp-banner b { font-size: var(--fs-caption); color: var(--text); line-height: 1.5; }
+.lg-pp-banner > span { font-size: var(--fs-micro); color: var(--text-light); line-height: 1.6; }
+.lg-pp-banner-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-top: var(--sp-4); }

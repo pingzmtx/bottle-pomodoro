@@ -139,19 +139,29 @@ function lifeTrainConfirmDone(goalId, phaseId, dateKey) {
   const info = lifeTrainDayOf(p, date);
   const dayNo = info ? info.dayNo : (typeof lifePhaseCurrentDayNo === 'function' ? lifePhaseCurrentDayNo(p) : 1);
   const prev = (p.log && p.log[date]) ? JSON.parse(JSON.stringify(p.log[date])) : null;
+  const phasePrev = { status: p.status, closedReason: p.closedReason, endedAt: p.endedAt };
   lifeTrainFlushAnswers(p, date);
   const e = lifeTrainEntry(p, date);
   e.day = dayNo;
   e.doneAt = Date.now();
   e.status = 'done';
+  /* 打完最后一天 → 这个阶段就算完成（不再挂在「走完但没标完成」的状态上） */
+  let phaseDone = false;
+  if (p.mode !== 'weekly' && typeof lifePhaseExhausted === 'function' && lifePhaseExhausted(p)) {
+    phaseDone = true;
+    p.status = 'completed';
+    p.closedReason = null;
+    p.endedAt = date;
+  }
   touchRecord(p);
   saveData();
   if (typeof closeLifePhaseModal === 'function') closeLifePhaseModal();
   lifeTrainRefresh();
+  const doneMsg = phaseDone ? ('阶段完成 · 共 ' + (Number(p.totalDays) || 0) + ' 天') : ('第 ' + dayNo + ' 天完成');
   if (typeof lifePhaseArmUndo === 'function') {
-    lifePhaseArmUndo({ kind: 'train', id: p.id, date: date, prev: prev }, '第 ' + dayNo + ' 天完成');
+    lifePhaseArmUndo({ kind: 'train', id: p.id, date: date, prev: prev, phasePrev: phaseDone ? phasePrev : null }, doneMsg);
   } else {
-    showToast('第 ' + dayNo + ' 天完成');
+    showToast(doneMsg);
   }
 }
 function lifeTrainGoFocus() {

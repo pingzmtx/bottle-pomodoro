@@ -1,5 +1,5 @@
 {
- "_note": "引擎→UI 门面能力的白名单。新增一项必须 --update，让「引擎能调哪个 UI 能力」这一步在 diff 里可见。patch 段是引擎直接改写 UI 全局实现的位置，棘轮只准降。",
+ "_note": "引擎→UI 门面能力的白名单。新增一项必须 --update，让「引擎能调哪个 UI 能力」这一步在 diff 里可见。patch 段是引擎直接改写 UI 全局实现的位置，棘轮只准降；patch_count 是实际处数（同文件同名两处时列表会重复出现，计数以 patch_count 为准，二者必须相等）。",
  "allow": [
   "applyCurrentTaskHighlight",
   "applyFontScale",
@@ -29,6 +29,7 @@
   "immersiveIsActive",
   "immersiveOnTomatoSettled",
   "immersivePickRandomScript",
+  "lifePhaseRefresh",
   "maybeShowCareModal",
   "openTreeNameModal",
   "playSound",
