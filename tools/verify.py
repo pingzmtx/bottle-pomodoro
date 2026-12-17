@@ -254,6 +254,8 @@ def main():
         # 这些用例每一条都对应一次真实算错（清空输入框算出 100%、
         # 跨年度目标被 366 天截断成 0.3%、null 当 0 显示"未测量 0%"）。
         ("lifeGoal", "node tools/check_life_goal_progress.js"),
+        # 训练阶段纯函数（v4 PR-1）：派生量/状态机/plan 求和/迁移归一/导入校验。
+        ("lifePhase", "node tools/check_life_phases.js"),
     ]
     if with_e2e:
         steps.append(("e2e", "python3 tools/tests/e2e_flows.py"))

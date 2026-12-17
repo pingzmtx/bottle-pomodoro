@@ -15,6 +15,7 @@
         "dom_util.js",
         "storage.js",
         "goal_progress.js",
+        "goal_phases.js",
         "engine_data.js",
         "achievements.js",
         "sync.js",
