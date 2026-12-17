@@ -236,6 +236,22 @@
       };
     }
 
+    /* ===== 训练阶段（plan）：分子/分母的算法在 goal_phases.js，这里不复制第二份 =====
+       ctx.phases 由调用方给；老调用点（周视图/复盘快照）不传也能拿到：
+       走 lifePhasesAll() 读 appData.lifePhases —— 与 todayOf()/habitStatsOf() 同一档宽容度，
+       否则「卡片 55%、复盘 0%」会立刻分叉。 */
+    if (src === 'plan') {
+      var _ph = (ctx && ctx.phases) || (typeof lifePhasesAll === 'function' ? lifePhasesAll() : []);
+      var _sums = (typeof lifePhasePlanSums === 'function') ? lifePhasePlanSums(g, _ph, ctx) : null;
+      if (!_sums || !_sums.plannedDays) return { pct: null, measured: false, source: 'plan' };
+      return {
+        pct: capPct((_sums.doneDays / _sums.plannedDays) * 100),
+        measured: true, source: 'plan',
+        doneDays: _sums.doneDays, plannedDays: _sums.plannedDays,
+        phases: _sums.detail, currentPhase: _sums.current
+      };
+    }
+
     /* ===== 手动 ===== */
     var manual = num(g.manualPct);
     if (manual === null) return { pct: null, measured: false, source: 'manual' };
@@ -725,7 +741,7 @@
 
     var HORIZON = { year: '年度', month: '月度', someday: '愿望' };
     var STATUS = { active: '进行中', achieved: '已达成', paused: '暂停', dropped: '已放弃' };
-    var SOURCE = { milestone: '里程碑', measure: '数值', habit: '习惯', manual: '手动' };
+    var SOURCE = { milestone: '里程碑', measure: '数值', habit: '习惯', plan: '训练', manual: '手动' };
 
     (goals || []).forEach(function (g) {
       if (!g) return;

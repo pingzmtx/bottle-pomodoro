@@ -1,0 +1,302 @@
+#!/usr/bin/env node
+/* ============================================================================
+ * check_life_phases.js —— 训练阶段纯函数单测（不启浏览器）
+ *
+ * 跑法：node tools/check_life_phases.js
+ * 退出码 0 = 全过；1 = 有失败（verify.py 直接看退出码）
+ * 覆盖：派生量 / 状态机 / plan 求和（seq·weekly·draft·closed）/ 结算幂等 /
+ *       改天数 / 下一阶段 / 清空 / 迁移归一（幂等·脏值·孤儿）/ 导入校验。
+ * ========================================================================== */
+'use strict';
+
+const path = require('path');
+const FM = require('./filemap');
+const SCRIPTS = path.join(__dirname, '..', 'src', 'scripts');
+const PC = require(path.join(SCRIPTS, FM.path('pure_core')));
+
+/* pure_core 在浏览器是全局（slot 9）；Node 单测里挂到 globalThis，
+   让 goal_phases.js 走「先调全局实现」那条真路径（缺的函数它自己有兜底）。 */
+['isoWeekday', 'addDaysStr', 'daysBetweenStr', 'daysInMonth', 'normTodoRepeat',
+  'todoRepeatMatchesNorm', 'todoRepeatLabel', 'getTodayStr', 'asArray', 'dateStrToDate'
+].forEach(function (k) { if (PC[k] !== undefined) global[k] = PC[k]; });
+
+const G = require(path.join(SCRIPTS, FM.path('goal_progress')));
+const P = require(path.join(SCRIPTS, FM.path('goal_phases')));
+/* goal_progress 的 plan 分支按全局名找 goal_phases（浏览器同槽可见）。
+   ★ 故意不挂 lifePhasesAll：用例 26 要验证取不到时降级不炸。 */
+global.lifePhasePlanSums = P.lifePhasePlanSums;
+
+/* ---- 极简断言（与 check_life_goal_progress.js 同款） ---- */
+let pass = 0;
+const fails = [];
+function eq(name, got, want, note) {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) { pass++; console.log('  ✓ ' + name); return; }
+  fails.push(name);
+  console.log('  ✗ ' + name + '   期望 ' + JSON.stringify(want) + '  实际 ' + JSON.stringify(got)
+    + (note ? '   （' + note + '）' : ''));
+}
+
+/* ---- 夹具 ---- */
+function mkDays(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push({ day: i + 1, title: '', tasks: [] });
+  return out;
+}
+function logWith(startDate, doneCount, restCount) {
+  const log = {};
+  let dayNo = 1;
+  for (let i = 0; i < doneCount; i++) {
+    log[PC.addDaysStr(startDate, i)] = { day: dayNo++, checks: {}, answers: {}, doneAt: 0, status: 'done' };
+  }
+  for (let j = 0; j < (restCount || 0); j++) {
+    log[PC.addDaysStr(startDate, doneCount + j)] = { day: null, checks: {}, answers: {}, doneAt: 0, status: 'rest' };
+  }
+  return log;
+}
+function mkPhase(o) {
+  const opt = o || {};
+  const base = {
+    id: 'p1', uid: 'ph_p1', goalId: 'g1', no: 1, name: '阶段 1', mode: 'sequence',
+    totalDays: 30, graceDays: 2, weekdays: [], days: mkDays(Number(opt.totalDays) || 30),
+    status: 'active', closedReason: null, startDate: '2026-01-05', endedAt: null,
+    lastSettledDate: null, log: {}, createdAt: 0, updatedAt: 0
+  };
+  return Object.assign(base, opt);
+}
+function mkGoal(o) {
+  return Object.assign({
+    id: 'g1', progressSource: 'plan', horizon: 'year',
+    startDate: '2026-01-05', targetDate: '2026-03-31', status: 'active'
+  }, o || {});
+}
+const TODAY = '2026-03-31';
+
+console.log('\n【plan 进度（goal_progress.plan）】');
+const p12 = mkPhase({ totalDays: 30, log: logWith('2026-01-05', 12) });
+const r1 = G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p12] });
+eq('1. seq 单阶段 12/30 → 40%', r1.pct, 40);
+eq('1. seq 单阶段 doneDays/plannedDays', [r1.doneDays, r1.plannedDays], [12, 30]);
+
+const p2a = mkPhase({ id: 'p1', uid: 'ph_p1', no: 1, status: 'completed', totalDays: 30, log: logWith('2026-01-05', 30) });
+const p2b = mkPhase({ id: 'p2', uid: 'ph_p2', no: 2, status: 'active', totalDays: 30, log: logWith('2026-02-05', 3) });
+const r2 = G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p2a, p2b] });
+eq('2. 30/30 + 3/30 → 55%（33/60）', r2.pct, 55);
+eq('2. currentPhase 是进行中的阶段 2', r2.currentPhase.no, 2);
+
+const p3a = mkPhase({ id: 'p1', uid: 'ph_p1', no: 1, status: 'completed', totalDays: 30, log: logWith('2026-01-05', 30) });
+const p3b = mkPhase({ id: 'p2', uid: 'ph_p2', no: 2, status: 'draft', totalDays: 30, startDate: null, log: {} });
+const r3 = G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p3a, p3b] });
+eq('3. draft 不进分母 → 30/30 = 100%', r3.pct, 100);
+eq('3. draft 阶段不计入 plannedDays', r3.plannedDays, 30);
+
+const p4 = mkPhase({ status: 'closed', closedReason: 'stopped', totalDays: 30, log: logWith('2026-01-05', 12) });
+eq('4. closed 12/30 → 40%（不粉饰）', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p4] }).pct, 40);
+
+const p5a = mkPhase({ id: 'p1', uid: 'ph_p1', no: 1, status: 'closed', closedReason: 'failed', totalDays: 30, log: logWith('2026-01-05', 5) });
+const p5b = mkPhase({ id: 'p2', uid: 'ph_p2', no: 2, status: 'active', totalDays: 30, log: {} });
+eq('5. failed 5/30 + active 0/30 → 8%（5/60）', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p5a, p5b] }).pct, 8);
+
+eq('6. 1/3 → 33%', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [mkPhase({ totalDays: 3, log: logWith('2026-01-05', 1) })] }).pct, 33);
+
+const p7 = mkPhase({ totalDays: 200, days: mkDays(200), log: logWith('2026-01-05', 199) });
+eq('7. 199/200 → 99%（先判满再压 99）', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p7] }).pct, 99);
+
+const p8 = mkPhase({ totalDays: 200, days: mkDays(200), log: logWith('2026-01-05', 200) });
+eq('8. 200/200 → 100%', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p8] }).pct, 100);
+
+eq('9. 无阶段 → 未测量（不是 0%）', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [] }), { pct: null, measured: false, source: 'plan' });
+
+const p10 = mkPhase({ status: 'draft', totalDays: 30, startDate: null, log: {} });
+eq('10. 只有 1 个 draft → 未测量', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p10] }), { pct: null, measured: false, source: 'plan' });
+
+const p11 = mkPhase({ totalDays: 30, log: logWith('2026-01-05', 8, 2) });
+eq('11. 8 done + 2 rest → 27%（rest 不进分母）', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [p11] }).pct, 27);
+eq('11. lifePhaseRestDays 计 2 天', P.lifePhaseRestDays(p11), 2);
+
+console.log('\n【跨天结算 settlePlan】');
+const p12b = mkPhase({ totalDays: 30, graceDays: 0, startDate: '2026-01-05', log: logWith('2026-01-05', 1) });
+const s12 = P.lifePhaseSettlePlan(p12b, '2026-01-07');
+eq('12. rest 用尽 → events 是 failed', s12.events[0] && s12.events[0].type, 'failed');
+eq('12. patch 转 closed/failed', [s12.patch.status, s12.patch.closedReason], ['closed', 'failed']);
+eq('12. 入参 log 未被改动', Object.keys(p12b.log).length, 1);
+const p12c = Object.assign({}, p12b, s12.patch);
+eq('12. failed 后 plannedDays 仍 30', P.lifePhasePlanSums(mkGoal(), [p12c], { today: '2026-01-07' }).plannedDays, 30);
+
+console.log('\n【weekly 与混合】');
+const wkLog20 = logWith('2026-01-05', 20);
+const pwk = mkPhase({
+  id: 'pw', uid: 'ph_pw', no: 2, mode: 'weekly', totalDays: 5, weekdays: [1, 3, 5],
+  startDate: '2026-01-05', graceDays: 0, log: wkLog20
+});
+const sums13 = P.lifePhasePlanSums(mkGoal(), [pwk], { today: TODAY });
+eq('13. weekly 2026-01-05→03-31 [1,3,5] → plannedDays 37', sums13.plannedDays, 37);
+eq('13. weekly 20/37 → 54%', G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [pwk] }).pct, 54);
+
+const pwk0 = mkPhase({
+  id: 'pw0', uid: 'ph_pw0', no: 1, mode: 'weekly', totalDays: 5, weekdays: [1, 3, 5],
+  startDate: '2026-01-05', graceDays: 0, log: {}
+});
+const r14 = G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [pwk0] });
+eq('14. weekly done 0 → measured:true', r14.measured, true);
+eq('14. weekly done 0 → pct 0（有分母就是真 0）', r14.pct, 0);
+
+const seq30 = mkPhase({ id: 'pseq', uid: 'ph_pseq', no: 1, status: 'completed', totalDays: 30, log: logWith('2026-01-05', 30) });
+const sums15 = P.lifePhasePlanSums(mkGoal(), [seq30, pwk], { today: TODAY });
+const r15 = G.lifeGoalProgress(mkGoal(), { today: TODAY, phases: [seq30, pwk] });
+eq('15. 混合 30/30 + 20/37 → 75%（50/67）', r15.pct, 75);
+eq('15. detail[1].planned 是 weekly 的 37', sums15.detail[1].planned, 37);
+
+const goal16 = mkGoal({ horizon: 'someday', targetDate: '' });
+eq('16. someday 无 targetDate → lifeGoalWindow 为 null', P.lifeGoalWindow(goal16, TODAY), null);
+const pwk16 = mkPhase({ id: 'pw16', uid: 'ph_pw16', no: 1, mode: 'weekly', totalDays: 5, weekdays: [1, 3, 5], startDate: '2026-01-05', graceDays: 0, log: {} });
+eq('16. weekly + someday 无窗口 → measured:false', G.lifeGoalProgress(goal16, { today: TODAY, phases: [pwk16] }).measured, false);
+
+console.log('\n【改天数 / 下一阶段 / 清空】');
+const rz17 = P.lifePhaseResizeDays(p12, 8);
+eq('17. 缩到 8 天（已打卡 12）→ DAYS_BELOW_DONE', [rz17.ok, rz17.code], [false, 'DAYS_BELOW_DONE']);
+eq('17. 返回里没有 status 字段（不给「缩天数即完成」留口）', Object.prototype.hasOwnProperty.call(rz17, 'status'), false);
+
+const p18 = mkPhase({ totalDays: 10, days: mkDays(10), log: { '2026-01-10': { day: 8, checks: {}, answers: {}, doneAt: 0, status: 'done' } } });
+const rz18 = P.lifePhaseResizeDays(p18, 6);
+eq('18. 缩到含打卡的天 → DAYS_HAVE_LOG', rz18.code, 'DAYS_HAVE_LOG');
+
+const p19 = mkPhase({ id: 'p1', uid: 'ph_p1', no: 1, totalDays: 30, log: logWith('2026-01-05', 12) });
+const np19 = P.lifePhaseNextPlan(mkGoal(), [p19], { source: 'blank', today: '2026-02-01' });
+eq('19. 旧 active → closed/stopped', [np19.patchOld.status, np19.patchOld.closedReason], ['closed', 'stopped']);
+eq('19. 新阶段 active 且 no=2', [np19.phase.status, np19.phase.no], ['active', 2]);
+eq('19. formula.before 40', np19.formula.before, 40);
+eq('19. formula.after 20', np19.formula.after, 20);
+eq('19. formula.text 含累计算式', np19.formula.text.indexOf('累计 12/60 天 = 20%') >= 0, true);
+
+const p20 = mkPhase({ id: 'p1', uid: 'ph_p1', no: 1, status: 'active', totalDays: 30, log: logWith('2026-01-05', 30) });
+const np20 = P.lifePhaseNextPlan(mkGoal(), [p20], { source: 'blank', today: '2026-02-01' });
+eq('20. 已走完 30/30 → completed', np20.patchOld.status, 'completed');
+eq('20. completed 不带 closedReason', np20.patchOld.closedReason, null);
+eq('20. formula.before 100', np20.formula.before, 100);
+
+const daysWithTasks = mkDays(30).map(function (d) {
+  return { day: d.day, title: '有任务', tasks: [{ id: 't1', type: 'text', title: '读', text: 'x', prompt: '', minutes: 0, url: '', required: true }] };
+});
+const p21 = mkPhase({ totalDays: 30, days: daysWithTasks, log: logWith('2026-01-05', 12) });
+const cl21 = P.lifePhaseClearPlan(p21, { resetProgress: true });
+eq('21. clear 统计 clearedDone 12', cl21.summary.clearedDone, 12);
+eq('21. reset 时 log 清空', cl21.patch.log, {});
+eq('21. days 留骨架 30 天、tasks 全空', [cl21.patch.days.length, cl21.patch.days.every(function (d) { return d.tasks.length === 0; })], [30, true]);
+eq('21. patch 不含 totalDays（天数不变）', Object.prototype.hasOwnProperty.call(cl21.patch, 'totalDays'), false);
+eq('21. 入参 days 未被改动', p21.days[0].tasks.length, 1);
+
+console.log('\n【迁移归一 lifePhaseHealAll】');
+const d22 = {
+  lifeGoals: [{ id: 'g1' }],
+  lifePhases: [
+    { id: 'pa', goalId: 'g1', no: 1, status: 'weird', mode: 'sequence', totalDays: 5, days: [{ day: 1 }, { day: 2 }], log: {} },
+    { id: 'pb', goalId: 'g1', no: 2, status: 'active', mode: 'sequence', totalDays: 3, days: mkDays(3), log: {}, startDate: '2026-01-05' },
+    { id: 'pc', goalId: 'g1', no: 3, status: 'active', mode: 'sequence', totalDays: 3, days: mkDays(3), log: {}, startDate: '2026-01-05' }
+  ]
+};
+const h22a = P.lifePhaseHealAll(d22);
+eq('22. 脏 status 纠正为 closed', d22.lifePhases[0].status, 'closed');
+eq('22. days 长度≠totalDays → 回写 totalDays=2', d22.lifePhases[0].totalDays, 2);
+eq('22. 多 active 留 no 最大的，其余 closed/stopped',
+  [d22.lifePhases[1].status, d22.lifePhases[1].closedReason, d22.lifePhases[2].status], ['closed', 'stopped', 'active']);
+eq('22. 第一遍确有修复', h22a.fixed.length > 0, true);
+const h22b = P.lifePhaseHealAll(d22);
+eq('22. 第二遍幂等（fixed 为空）', h22b.fixed, []);
+
+const d23 = {
+  lifeGoals: [],
+  lifePhases: '{"0":{"id":"p1","goalId":"g1","status":"draft"},"1":{"id":"p2","goalId":"g1","status":"draft"}}'
+};
+P.lifePhaseHealAll(d23);
+eq('23. 二次编码字符串转成数组', Array.isArray(d23.lifePhases), true);
+eq('23. 摊平对象里的条目一条不丢', d23.lifePhases.map(function (p) { return p.id; }), ['p1', 'p2']);
+
+const d24 = {
+  lifeGoals: [{ id: 'g1' }],
+  lifePhases: [{
+    id: 'p9', uid: 'ph_p9', goalId: 'g_missing', no: 1, name: '孤儿', status: 'draft',
+    mode: 'sequence', totalDays: 1, graceDays: 0, weekdays: [], days: mkDays(1), log: {},
+    closedReason: null, startDate: null, endedAt: null, lastSettledDate: null, createdAt: 0, updatedAt: 0
+  }]
+};
+P.lifePhaseHealAll(d24);
+eq('24. 孤儿阶段不删', d24.lifePhases.length, 1);
+eq('24. 孤儿阶段标 orphan:1', d24.lifePhases[0].orphan, 1);
+
+console.log('\n【适配器 / 降级 / 幂等游标】');
+const ad25 = P.lifePhaseHabitAdapter({
+  mode: 'weekly', weekdays: [1, 3, 5], startDate: '2026-01-05', endDate: '2026-03-31',
+  log: logWith('2026-01-05', 20)
+});
+eq('25. habitAdapter weekly → {done:20, planned:37}', ad25, { done: 20, planned: 37 });
+
+eq('26. 全局没有 lifePhasesAll（前提）', typeof global.lifePhasesAll, 'undefined');
+eq('26. ctx 无 phases → plan 降级未测量，不炸',
+  G.lifeGoalProgress({ progressSource: 'plan' }, { today: '2026-02-01' }), { pct: null, measured: false, source: 'plan' });
+
+const p27 = mkPhase({ id: 'p27', uid: 'ph_p27', totalDays: 10, graceDays: 5, startDate: '2026-01-05', log: logWith('2026-01-05', 2) });
+const s27a = P.lifePhaseSettlePlan(p27, '2026-01-08');
+eq('27. 第一次补记 1 天 rest', s27a.events, [{ type: 'rest', date: '2026-01-07' }]);
+const p27b = Object.assign({}, p27, s27a.patch);
+const s27b = P.lifePhaseSettlePlan(p27b, '2026-01-08');
+eq('27. 同一 dateKey 重跑 events 空（游标幂等）', s27b.events, []);
+
+console.log('\n【导入校验 lifePhaseDocValidate】');
+const v1 = P.lifePhaseDocValidate({
+  format: 'bottle-training', version: 1, title: '每天读 10 页', totalDays: 2, graceDays: 1,
+  days: [
+    { day: 1, title: '开始', tasks: [{ type: 'text', title: '读前言', text: '正文…' }] },
+    { day: 2, title: '继续', tasks: [{ type: 'focus', title: '专注读', minutes: 25 }] }
+  ]
+});
+eq('28. v1 文档通过', v1.ok, true);
+eq('28. v1 视为单阶段、计数正确', [v1.summary.phaseCount, v1.summary.dayCount, v1.summary.taskCount], [1, 2, 2]);
+eq('28. v1 目标标题回填', v1.normalized.goal.title, '每天读 10 页');
+
+const docV2 = {
+  format: 'bottle-training', version: 2,
+  goal: { title: '练习', why: '想写得好', targetDate: '2026-06-30' },
+  phases: [
+    { name: '阶段 1', mode: 'sequence', graceDays: 2, days: [{ day: 1, title: '', tasks: [{ type: 'write', title: '写一段', prompt: '今天卡在哪？' }] }] },
+    { name: '阶段 2', mode: 'weekly', weekdays: [1, 1, 3], days: [{ day: 1, title: '', tasks: [] }] }
+  ]
+};
+const v2 = P.lifePhaseDocValidate('```json\n' + JSON.stringify(docV2) + '\n```');
+eq('29. 剥 ```json 围栏 + v2 通过', [v2.ok, v2.summary.phaseCount, v2.summary.mode], [true, 2, 'mixed']);
+eq('29. 重复星期去重升序为 [1,3]', v2.normalized.phases[1].weekdays, [1, 3]);
+eq('29. 重复星期给 WEEKDAYS_FIXED 警告', v2.warnings.some(function (w) { return w.code === 'WEEKDAYS_FIXED'; }), true);
+
+const badMin = P.lifePhaseDocValidate({
+  format: 'bottle-training', version: 2, goal: { title: 'g' },
+  phases: [{ name: 'p', days: [{ day: 1, title: '', tasks: [{ type: 'focus', title: '专注', minutes: 999 }] }] }]
+});
+eq('30. minutes 越界报错（带完整路径）', [badMin.ok, badMin.errors[0].path, badMin.errors[0].code],
+  [false, 'phases[0].days[0].tasks[0].minutes', 'BAD_MINUTES']);
+
+const badUrl = P.lifePhaseDocValidate({
+  format: 'bottle-training', version: 2, goal: { title: 'g' },
+  phases: [{ name: 'p', days: [{ day: 1, title: '', tasks: [{ type: 'link', title: '链接', url: 'ftp://x' }] }] }]
+});
+eq('31. url 非 http 报错', [badUrl.ok, badUrl.errors[0].path, badUrl.errors[0].code],
+  [false, 'phases[0].days[0].tasks[0].url', 'BAD_URL']);
+
+const many = { format: 'bottle-training', version: 2, goal: { title: 'g' }, phases: [] };
+for (let i = 0; i < 21; i++) many.phases.push({ name: '阶段 ' + (i + 1), days: [{ day: 1, title: '', tasks: [] }] });
+const vMany = P.lifePhaseDocValidate(many);
+eq('32. 超 20 阶段报 TOO_MANY_PHASES', [vMany.ok, vMany.errors[0].code], [false, 'TOO_MANY_PHASES']);
+
+const badFmt = P.lifePhaseDocValidate({ format: 'x', version: 2, phases: [] });
+eq('33. format 不对报 BAD_FORMAT', [badFmt.ok, badFmt.errors[0].code], [false, 'BAD_FORMAT']);
+
+const badTasks = [];
+for (let i = 0; i < 12; i++) badTasks.push({ type: 'nope', title: '' });
+const manyErr = P.lifePhaseDocValidate({
+  format: 'bottle-training', version: 2, goal: { title: 'g' },
+  phases: [{ name: 'p', days: [{ day: 1, tasks: badTasks }] }]
+});
+eq('34. 超过 10 条错误只展示 10 条 + 总数 36', [manyErr.errors.length, manyErr.errorTotal, manyErr.truncated], [10, 36, true]);
+
+/* ---- 汇总 ---- */
+console.log('\n' + (fails.length ? '✗ 失败 ' + fails.length + ' 条：' + fails.join(' / ') : '✓ 全部 ' + pass + ' 条通过'));
+process.exit(fails.length ? 1 : 0);
