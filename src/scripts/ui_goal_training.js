@@ -97,6 +97,7 @@ function lifeTrainTaskRow(g, p, dateKey, entry, t, idx) {
 function renderPlanTrainingToday() {}
 function lifeTrainRefresh() {
   try { if (typeof renderLifeGoals === 'function') renderLifeGoals(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_training:list'); }
+  try { if (typeof renderLifePhasePage === 'function' && typeof _phPage !== 'undefined' && _phPage) renderLifePhasePage(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_training:page'); }
   try { if (typeof renderLifeGoalDetail === 'function') renderLifeGoalDetail(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_training:detail'); }
 }
 function lifeTrainBuffer(phaseId, taskId, val) {

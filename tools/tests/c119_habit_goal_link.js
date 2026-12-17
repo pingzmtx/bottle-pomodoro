@@ -91,8 +91,9 @@
     var pr = TF && TF.lifeGoalProgress ? TF.lifeGoalProgress(lifeGoalById('lg9902'), {
       habits: appData.habits, habitLogs: appData.habitLogs
     }) : null;
-    ok('C5 目标进度能算出实测值（改前 habitId 为空时永远是「未测量」）',
-      !!pr && pr.measured === true && pr.pct !== null, pr ? (pr.measured + '/' + pr.pct) : 'null');
+    ok('C5 目标按习惯只记累计打卡次数（不再折算百分比）',
+      !!pr && pr.source === 'habit' && pr.countOnly === true && typeof pr.doneAll === 'number' && pr.pct === null,
+      pr ? (pr.countOnly + '/' + pr.doneAll + '/' + pr.pct) : 'null');
 
     /* —— D 删习惯：目标不能还指着一个不存在的习惯 —— */
     window.rsConfirm = function () { return { then: function (cb) { cb(true); } }; };

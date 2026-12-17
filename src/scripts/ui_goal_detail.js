@@ -2,7 +2,7 @@
 /* ===== 模块: ui_goal_detail.js | 职责: 目标详情 sheet（进度摘要 / 阶段区 / 口径折叠 / 里程碑 / 检查点 / 投入 / 父子 / 危险区）| 分组: ui =====
  * 为什么单独一个文件：卡片只有 3 行，装上 v4 的阶段区之后放不下；详情是「读同一批字段、
  * 调同一批 action」的第二个视图，不新造数据、不复制进度公式（一律 TFGoal.lifeGoalProgress）。
- * 函数索引（TOC）：openLifeGoalDetail/closeLifeGoalDetail/_lgDetailCtx/_lgDetailPhaseLabel/_lgDetailPhaseOutline/lifeGoalDetailPhaseSection/lifeGoalDetailSourceExtra/renderLifeGoalDetail/lifeGoalDetailToggleSrc/lifeGoalDetailIo/lifeGoalDetailSource/lifeGoalDetailToggleMs（+7 更多）
+ * 函数索引（TOC）：openLifeGoalDetail/closeLifeGoalDetail/_lgDetailCtx/_lgDetailPhaseLabel/lifeGoalDetailPhaseSection/lifeGoalDetailSourceExtra/renderLifeGoalDetail/lifeGoalDetailToggleSrc/lifeGoalDetailSource/lifeGoalDetailToggleMs/lifeGoalDetailAddMs/lifeGoalDetailDelMs（+5 更多）
  * ============================================================ */
 let _lgDetailId = null;
 let _lgDetailUndo = null;
@@ -42,97 +42,51 @@ function _lgDetailPhaseLabel(p) {
   return lifePhaseTitle(p);
 }
 
-/* 阶段内容只读预览：不改数据、不弹编辑，普通用户也能看到每天有什么 */
-function _lgDetailPhaseOutline(p) {
-  if (!p || typeof p !== 'object') return '';
-  const days = Array.isArray(p.days) ? p.days : [];
-  let items = 0;
-  days.forEach(function (d) { items += (d && Array.isArray(d.tasks)) ? d.tasks.length : 0; });
-  let h = '<details class="lg-ph-view"><summary>查看训练内容（' + days.length + ' 天 · ' + items + ' 项）</summary><div class="lg-ph-vlist">';
-  if (!days.length) h += '<div class="lg-ph-vt">还没排内容，进「编辑」补几天</div>';
-  days.forEach(function (d, i) {
-    const tks = (d && Array.isArray(d.tasks)) ? d.tasks : [];
-    h += '<div class="lg-ph-vday"><div class="lg-ph-vh">第 ' + (i + 1) + ' 天'
-      + ((d && d.title) ? (' · ' + escapeHtml(d.title)) : '') + '</div>';
-    if (!tks.length) h += '<div class="lg-ph-vt">（还没有任务）</div>';
-    else tks.forEach(function (t) {
-      const ty = String((t && t.type) || 'text');
-      const tl = (t && t.title) ? String(t.title) : ((typeof lifeTrainTypeLabel === 'function') ? lifeTrainTypeLabel(ty) : '任务');
-      h += '<div class="lg-ph-vt">'
-        + escapeHtml((typeof lifeTrainTypeLabel === 'function') ? lifeTrainTypeLabel(ty) : '') + ' · ' + escapeHtml(tl)
-        + (((t && t.required === false)) ? '（可选）' : '') + '</div>';
-    });
-    h += '</div>';
-  });
-  h += '</div></details>';
-  return h;
-}
-
 function lifeGoalDetailPhaseSection(g, sums) {
   const list = (typeof lifePhasesOf === 'function') ? lifePhasesOf(g.id)
     : ((typeof lifePhaseOfGoal === 'function') ? lifePhaseOfGoal(g.id) : []);
   const av = list.filter(function (p) { return p && p.status === 'active'; })[0] || null;
   const draft = list.filter(function (p) { return p && p.status === 'draft'; })[0] || null;
   const today = getTodayStr();
+  const goArg = JSON.stringify([g.id]);
   let h = '<div class="lg-dt-sec">';
-  h += '<div class="lg-dt-sech">训练阶段</div>';
+  h += '<div class="lg-dt-sech">训练</div>';
 
-  /* 0 阶段：只给一个空状态卡（不再叠「还没可算的进度 / 草稿不进分母 / 没有阶段」三段空话） */
   if (!list.length) {
     h += '<div class="lg-empty-card">'
       + '<div class="lg-empty-t">还没有训练阶段</div>'
-      + '<div class="lg-empty-d">按天或按周排一套内容，开始后按打卡算进度</div>'
+      + '<div class="lg-empty-d">建一套 30 天内容，开始后按打卡算进度</div>'
       + '<div class="lg-dt-acts"><button class="lg-btn primary" data-act="openLifePhaseModal" data-args=\''
       + JSON.stringify(['next', g.id, null]) + '\'>＋ 开始第一阶段</button></div>'
       + '</div></div>';
     return h;
   }
 
+  const cur = av || draft || list[list.length - 1];
+  let meta = '';
   if (av) {
     const total = Math.max(1, Number(av.totalDays) || 1);
-    const cur = (typeof lifePhaseCurrentDayNo === 'function') ? Math.min(total, lifePhaseCurrentDayNo(av)) : 1;
+    const c = (typeof lifePhaseCurrentDayNo === 'function') ? Math.min(total, lifePhaseCurrentDayNo(av)) : 1;
     const done = (typeof lifePhaseDoneDays === 'function') ? lifePhaseDoneDays(av) : 0;
-    let meta = '';
-    if (av.mode === 'weekly') {
-      const wd = Array.isArray(av.weekdays) ? av.weekdays.length : 0;
-      const wk = (typeof lifeTrainWeekDone === 'function') ? lifeTrainWeekDone(av, today) : 0;
-      meta = '每周 ' + wd + ' 次 · 本周 ' + wk + ' 次 · 已打卡 ' + done + ' 次';
-    } else {
-      meta = '第 ' + cur + '/' + total + ' 天 · 已打卡 ' + done + ' 天';
-    }
-    h += '<div class="lg-ph-card">';
-    h += '<div class="lg-ph-cardh"><span class="lg-ph-name">' + escapeHtml(_lgDetailPhaseLabel(av)) + '</span>'
-      + '<span class="lg-ph-badge">进行中</span></div>';
-    h += '<div class="lg-ph-meta">' + escapeHtml(meta) + '</div>';
-    h += _lgDetailPhaseOutline(av);
-    h += '<div class="lg-dt-acts">';
-    h += '<button class="lg-btn" data-act="openLifePhaseEdit" data-args=\'' + JSON.stringify([av.id]) + '\'>编辑</button>';
-    h += '<button class="lg-btn" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['clear', g.id, av.id]) + '\'>清空</button>';
-    h += '<button class="lg-btn" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['end', g.id, av.id]) + '\'>结束</button>';
-    if (!draft) h += '<button class="lg-btn primary" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['next', g.id, null]) + '\'>＋ 下一阶段</button>';
-    h += '</div></div>';
-  } else {
-    const last = draft || list[list.length - 1];
-    const isDraft = !!(last && last.status === 'draft');
-    let badge = '草稿';
-    if (!isDraft) badge = last && last.status === 'completed' ? '完成' : '停在这里';
-    h += '<div class="lg-ph-card off">';
-    h += '<div class="lg-ph-cardh"><span class="lg-ph-name">' + escapeHtml(_lgDetailPhaseLabel(last)) + '</span>'
-      + '<span class="lg-ph-badge">' + escapeHtml(badge) + '</span></div>';
-    if (isDraft) h += '<div class="lg-ph-meta">草稿不计入进度：开始之后才会算进百分比</div>';
-    h += _lgDetailPhaseOutline(last);
-    h += '<div class="lg-dt-acts">';
-    if (isDraft) {
-      h += '<button class="lg-btn primary" data-act="lifePhaseActivate" data-args=\'' + JSON.stringify([last.id]) + '\'>开始这一阶段</button>';
-    } else if (last && last.status === 'closed') {
-      h += '<button class="lg-btn" data-act="lifePhaseReopen" data-args=\'' + JSON.stringify([last.id]) + '\'>继续这个阶段</button>';
-    }
-    h += '<button class="lg-btn" data-act="openLifePhaseEdit" data-args=\'' + JSON.stringify([last.id]) + '\'>编辑</button>';
-    if (!draft) h += '<button class="lg-btn primary" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['next', g.id, null]) + '\'>＋ 下一阶段</button>';
-    h += '</div></div>';
+    meta = av.mode === 'weekly'
+      ? ('每周 ' + (Array.isArray(av.weekdays) ? av.weekdays.length : 0) + ' 次 · 已打卡 ' + done + ' 次')
+      : ('第 ' + c + '/' + total + ' 天 · 已打卡 ' + done + ' 天');
+  } else if (draft) {
+    meta = '草稿还没开始：开始之后才会算进进度';
   }
+  const badge = av ? '进行中' : (draft ? '草稿' : (cur.status === 'completed' ? '完成' : '停在这里'));
+  h += '<div class="lg-ph-card">';
+  h += '<div class="lg-ph-cardh"><span class="lg-ph-name">' + escapeHtml(_lgDetailPhaseLabel(cur)) + '</span>'
+    + '<span class="lg-ph-badge">' + escapeHtml(badge) + '</span></div>';
+  if (meta) h += '<div class="lg-ph-meta">' + escapeHtml(meta) + '</div>';
+  h += '<div class="lg-dt-acts">';
+  h += '<button class="lg-btn primary" data-act="openLifePhasePage" data-args=\'' + goArg + '\'>进入训练页 ›</button>';
+  if (draft) h += '<button class="lg-btn" data-act="lifePhaseActivate" data-args=\'' + JSON.stringify([draft.id]) + '\'>开始这一阶段</button>';
+  else if (av && !draft) h += '<button class="lg-btn" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['next', g.id, null]) + '\'>＋ 下一阶段</button>';
+  else if (cur && cur.status === 'closed') h += '<button class="lg-btn" data-act="lifePhaseReopen" data-args=\'' + JSON.stringify([cur.id]) + '\'>继续这个阶段</button>';
+  else if (cur && cur.status === 'completed') h += '<button class="lg-btn" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['next', g.id, null]) + '\'>＋ 下一阶段</button>';
+  h += '</div></div>';
 
-  /* 每个阶段对进度的贡献（总和已写进进度摘要，这里只列分段，不再重复一句「累计 …」） */
   if (sums && sums.plannedDays) {
     (sums.detail || []).forEach(function (row) {
       const ph = list.filter(function (p) { return p && idEq(p.id, row.id); })[0];
@@ -210,7 +164,11 @@ function renderLifeGoalDetail() {
   /* ② 进度摘要：百分比 / 进度条 / 时间进度 / 一行辅助量 / 起止日期 */
   if (!isSomeday) {
     h += '<div class="lg-dt-prog">';
-    if (hasPct) {
+    if (g.progressSource === 'habit') {
+      h += '<div class="lg-dt-sum"><div class="lg-habitcard-b"><span class="lg-habitcard-n">'
+        + ((prog.doneAll === null || prog.doneAll === undefined) ? 0 : prog.doneAll) + '<small>次</small></span>'
+        + '<span class="lg-habitcard-s">累计打卡 · 本周 ' + ((prog.weekCount === undefined || prog.weekCount === null) ? 0 : prog.weekCount) + ' 次</span></div></div>';
+    } else if (hasPct) {
       h += '<div class="lg-dt-sum">';
       h += '<div class="lg-nums"><span class="lg-pct">' + prog.pct + '%</span>';
       if (timePct !== null && timePct !== undefined) {
@@ -224,9 +182,6 @@ function renderLifeGoalDetail() {
       h += '</div>';
       if (isPlan && prog.doneDays !== undefined) {
         h += '<div class="lg-dt-line">累计 ' + prog.doneDays + '/' + prog.plannedDays + ' 天</div>';
-      } else if (prog.source === 'habit' && prog.needTotal) {
-        h += '<div class="lg-dt-line">已打 ' + (prog.doneAll === null || prog.doneAll === undefined ? '—' : prog.doneAll)
-          + ' / ' + prog.needTotal + ' 次</div>';
       } else if (prog.filled !== undefined && prog.total !== undefined) {
         h += '<div class="lg-dt-line">基于 ' + prog.filled + '/' + prog.total + ' 项</div>';
       } else if (g.progressSource === 'manual') {
@@ -322,11 +277,6 @@ function renderLifeGoalDetail() {
     h += '<div class="lg-help">子目标不计入上级进度。</div></div>';
   }
 
-  /* ⑩ 导入 / 导出训练计划（面板入口：点开前先关掉详情，两个 sheet 叠着会抢焦点） */
-  h += '<div class="lg-dt-sec"><div class="lg-dt-acts">'
-    + '<button class="lg-btn" data-act="lifeGoalDetailIo" data-args=\'' + JSON.stringify([g.id]) + '\'>导入 / 导出训练计划</button>'
-    + '</div></div>';
-
   /* ⑪ 危险区：放下 / 转期 / 再来一次 / 删除（只有删除用危险色） */
   h += '<div class="lg-dt-danger">';
   if (g.status !== 'dropped') {
@@ -356,12 +306,6 @@ function renderLifeGoalDetail() {
 function lifeGoalDetailToggleSrc() {
   _lgDetailSrcOpen = !_lgDetailSrcOpen;
   renderLifeGoalDetail();
-}
-
-/* 详情 → 训练计划导入导出：先关详情再开面板 */
-function lifeGoalDetailIo(goalId) {
-  closeLifeGoalDetail();
-  if (typeof openLifePhaseIo === 'function') openLifePhaseIo(goalId);
 }
 
 /* 分段控件切口径（写 progressSource；不自动改别的字段） */

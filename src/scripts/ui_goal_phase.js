@@ -4,7 +4,7 @@
  * 已打几天 / 是否走完 / 影响算式）全部走 goal_phases.js 的纯函数，这里只做「收输入 + 出撤销」。
  * 撤销一律 12 秒：showToast 是队列，前面可能排着「已保存」的 3.4s。
  * 不写 confirm/alert：删除、清空、结束都是「立即生效 + toast 可点回」。
- * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+24 更多）
+ * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+21 更多）
  * ============================================================ */
 const LIFE_UNDO_MS = 12000;
 const LIFE_PHASE_WEEK_CN = ['', '一', '二', '三', '四', '五', '六', '日'];
@@ -46,6 +46,7 @@ function lifePhaseUnitOf(list) {
 /* 阶段改动后要重画的两处宿主：详情 sheet / 目标卡（训练内容外显在目标卡里） */
 function lifePhaseRefresh() {
   try { if (typeof renderLifeGoalDetail === 'function') renderLifeGoalDetail(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_phase:detail'); }
+  try { if (typeof renderLifePhasePage === 'function' && _phPage) renderLifePhasePage(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_phase:page'); }
   try { if (typeof renderLifeGoals === 'function') renderLifeGoals(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_phase:list'); }
 }
 
@@ -126,7 +127,7 @@ function openLifePhaseModal(kind, goalId, phaseId) {
   _phUi = {
     kind: String(kind || 'next'), goalId: g.id, phaseId: ph ? ph.id : null,
     src: ph ? 'copy' : 'blank', name: '',
-    totalDays: 30, graceDays: 2, restWeekdays: [6, 7], importText: '',
+    totalDays: 30, graceDays: 2, restWeekdays: [6, 7],
     clearReset: false, endKind: 'closed', dayNo: 1
   };
   if (_phUi.kind === 'next') {
@@ -186,8 +187,7 @@ function renderLifePhaseModal() {
     const spanDays = Math.min(365, Math.max(1, Math.round(Number(u.totalDays) || 30)));
     const srcCards = [
       { k: 'blank', t: '空白', d: '建 ' + spanDays + ' 天骨架' },
-      { k: 'copy', t: '复制上一阶段', d: hasPrev ? '照抄结构，清空打卡' : '还没有上一阶段' },
-      { k: 'import', t: '导入 JSON', d: '粘贴 AI 给的阶段 JSON' }
+      { k: 'copy', t: '复制上一阶段', d: hasPrev ? '照抄结构，清空打卡' : '还没有上一阶段' }
     ];
     h += '<div class="lg-pm-sec"><div class="lg-pm-h">内容从哪来</div><div class="lg-pm-src">';
     srcCards.forEach(function (c) {
@@ -210,14 +210,6 @@ function renderLifePhaseModal() {
       h += '<div class="lg-pm-hint">' + (srcPhase
         ? ('照抄「' + escapeHtml(lifePhaseTitle(srcPhase)) + '」的每天标题与任务；打卡与答案留在历史里')
         : '还没有可复制的阶段，会按空白处理') + '</div>';
-    } else if (u.src === 'import') {
-      h += '<label class="lg-pm-lab lg-pm-lab--mt" for="lgPhStartImport">阶段 JSON</label>'
-        + '<textarea class="lg-pm-in lg-pm-area" id="lgPhStartImport" rows="6" placeholder="点「填入示例」看完整格式，或粘贴 AI 给的 JSON"'
-        + ' data-input="lifePhaseStartImport" data-input-args=\'["@value"]\'>' + escapeHtml(u.importText || '') + '</textarea>';
-      h += '<div class="lg-pm-hint">格式 bottle-training v2：goal + phases + 每天 tasks。'
-        + '<button class="lg-linkbtn" data-act="lifePhaseStartSample">填入示例</button></div>';
-      h += '<div class="lg-pm-hint">要让 AI 帮你写：先复制提示词，它会先问清条件再输出 JSON。'
-        + '<button class="lg-linkbtn" data-act="lifePhaseStartPrompt">复制提示词</button></div>';
     } else {
       const rest = (u.restWeekdays || []).slice().sort(function (a, b) { return a - b; });
       const trainDays = (typeof lifePhaseTrainDaysInSpan === 'function')
@@ -258,21 +250,12 @@ function renderLifePhaseModal() {
     if (typeof lifePhaseNextPlan === 'function') {
       let res = null;
       try {
-        let probe = null;
-        if (u.src === 'import') {
-          const rv = (typeof lifePhaseDocValidate === 'function') ? lifePhaseDocValidate(String(u.importText || '')) : null;
-          const np = (rv && rv.ok && rv.normalized && rv.normalized.phases) ? rv.normalized.phases[0] : null;
-          if (np) probe = { source: 'import', name: u.name, mode: np.mode, totalDays: np.totalDays,
-            graceDays: np.graceDays || 0, weekdays: np.weekdays || [], restWeekdays: np.restWeekdays || [],
-            days: np.days, today: today };
-        } else {
-          probe = { source: (u.src === 'copy') ? 'copy' : 'blank', name: u.name, mode: 'sequence',
-            totalDays: spanDays, graceDays: Number(u.graceDays) || 0,
-            restWeekdays: (u.src === 'blank') ? (u.restWeekdays || []).slice() : [],
-            weekdays: [], today: today };
-          if (probe.source === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) probe.fromPhaseId = av.id; }
-        }
-        res = probe ? lifePhaseNextPlan(g, list, probe) : null;
+        const probe = { source: (u.src === 'copy') ? 'copy' : 'blank', name: u.name, mode: 'sequence',
+          totalDays: spanDays, graceDays: Number(u.graceDays) || 0,
+          restWeekdays: (u.src === 'blank') ? (u.restWeekdays || []).slice() : [],
+          weekdays: [], today: today };
+        if (probe.source === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) probe.fromPhaseId = av.id; }
+        res = lifePhaseNextPlan(g, list, probe);
       } catch (e) { res = null; if (window.__silent) window.__silent(e, 'ui_goal_phase:formula'); }
       if (res && res.formula && res.formula.text) {
         h += '<div class="lg-pm-preview"><span class="lg-pm-h">影响预告</span>'
@@ -362,20 +345,6 @@ function lifePhaseStartRestDay(dayNo) {
   _phUi.restWeekdays = arr;
   renderLifePhaseModal();
 }
-function lifePhaseStartSample() {
-  if (!_phUi) return;
-  _phUi.importText = (typeof lifePhaseDocSampleText === 'function') ? lifePhaseDocSampleText() : '';
-  renderLifePhaseModal();
-}
-function lifePhaseStartPrompt() {
-  if (!_phUi) return;
-  const g = lifeGoalById(_phUi.goalId);
-  const txt = (typeof lifePhaseIoPromptText === 'function')
-    ? lifePhaseIoPromptText(g ? String(g.title || '') : '') : '';
-  if (typeof lifePhaseIoCopy === 'function') lifePhaseIoCopy(txt, '提示词已选中，长按复制');
-}
-function lifePhaseStartImport(v) { if (!_phUi) return; _phUi.importText = String(v == null ? '' : v); }
-
 function lifePhaseStartNext() {
   if (!_phUi) return;
   const u = _phUi;
@@ -395,20 +364,6 @@ function lifePhaseStartNext() {
     restWeekdays: (u.src === 'blank') ? rest : [], weekdays: [], today: today
   };
   if (u.src === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) input.fromPhaseId = av.id; }
-  if (u.src === 'import') {
-    const r = (typeof lifePhaseDocValidate === 'function') ? lifePhaseDocValidate(String(u.importText || '')) : null;
-    if (!r || !r.ok || !r.normalized || !(r.normalized.phases || []).length) {
-      const e0 = (r && r.errors && r.errors[0]) ? r.errors[0] : null;
-      showToast(e0 ? ((e0.path ? e0.path + '：' : '') + e0.message) : '这段 JSON 还不是可用的训练计划');
-      return;
-    }
-    const np = r.normalized.phases[0];
-    input.source = 'import';
-    input.days = np.days; input.mode = np.mode; input.totalDays = np.totalDays;
-    input.weekdays = np.weekdays || []; input.restWeekdays = np.restWeekdays || [];
-    input.graceDays = np.graceDays || 0;
-    if (!input.name || /^阶段 \d+$/.test(input.name)) input.name = np.name || input.name;
-  }
   const res = (typeof lifePhaseNextPlan === 'function') ? lifePhaseNextPlan(g, phases, input) : null;
   if (!res || !res.phase) return;
   const ph = res.phase;
@@ -550,7 +505,11 @@ function openLifePhaseEdit(phaseId) {
     weekdays: (Array.isArray(p.weekdays) ? p.weekdays : []).slice(),
     restWeekdays: (typeof lifePhaseRestWeekdays === 'function') ? lifePhaseRestWeekdays(p) : [],
     days: days, openDay: days.length ? 0 : -1,
-    setOpen: false, page: 0, showAll: false
+    setOpen: false, page: 0, showAll: false,
+    selectMode: false, sel: {},
+    batchOpen: false,
+    batch: { mode: 'new', type: 'focus', title: '', text: '', prompt: '', minutes: 25, url: '', required: true,
+      from: 1, to: Math.min(days.length, 5), startNo: 1, step: 1, srcDay: 1 }
   };
   renderLifePhaseEditModal();
   showModal('lifePhaseEditModal');
@@ -594,6 +553,7 @@ function lifePhaseSaveEdit() {
   p.graceDays = p.mode === 'weekly' ? 0 : Math.min(30, Math.max(0, Number(d.graceDays) || 0));
   p.totalDays = days.length;
   p.days = days;
+  if (d.logPatch) p.log = d.logPatch;
   touchRecord(p);
   saveData();
   closeLifePhaseEditModal();

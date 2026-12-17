@@ -7,7 +7,7 @@
  *   Node 可直测（tools/check_life_phases.js）。
  * 日期与重复规则一律调 00_pure_core（isoWeekday/addDaysStr/daysBetweenStr/
  *   isDateStrOk/normTodoRepeat/todoRepeatMatchesNorm），不写第二份。
- * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phNormRestWeekdays/lifePhaseRestWeekdays/lifePhaseTrainDaysInSpan/_phCapPct/_phLog/_phCountStatus/_phWeekdaysOf（+25 更多）
+ * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phNormRestWeekdays/lifePhaseRestWeekdays/lifePhaseTrainDaysInSpan/_phCapPct/_phLog/_phCountStatus/_phWeekdaysOf（+27 更多）
  * ========================================================================== */
 var PHASE_STATUS = ['draft', 'active', 'completed', 'closed'];
 var PHASE_NAME_MAX = 40;
@@ -437,6 +437,46 @@ function lifePhaseClearPlan(p, opts) {
   }
   return { patch: patch, summary: { days: days.length, clearedDone: lifePhaseDoneDays(p) } };
 }
+/* 批量添加任务：标题模板里的 # 按天替换成编号（start 起、每天 step、共 count 条） */
+function lifePhaseBatchTitles(tpl, start, step, count) {
+  var raw = String(tpl == null ? '' : tpl);
+  var s = Math.round(Number(start) || 0);
+  var st = Math.round(Number(step) || 0);
+  var n = Math.max(0, Math.round(Number(count) || 0));
+  var out = [];
+  for (var i = 0; i < n; i++) out.push(raw.replace(/#/g, String(s + st * i)));
+  return out;
+}
+/* 一次删掉若干天（0 基下标）：留下的天重新编号，log 里落在被删天的记录一起清掉、
+   其余记录的 day 跟着前移 —— 不跟着移会出现「第 5 天打完了，可第 5 天已经是另一课」。 */
+function lifePhaseRemoveDays(p, indexes) {
+  var days = Array.isArray(p && p.days) ? p.days : [];
+  var kill = {};
+  (Array.isArray(indexes) ? indexes : []).forEach(function (i) {
+    var n = Math.round(Number(i));
+    if (n >= 0 && n < days.length) kill[n] = true;
+  });
+  var kept = [];
+  var map = {};
+  days.forEach(function (d, i) {
+    if (kill[i]) return;
+    map[i + 1] = kept.length + 1;
+    kept.push(d);
+  });
+  var oldLog = (p && p.log && typeof p.log === 'object') ? p.log : {};
+  var log = {};
+  Object.keys(oldLog).forEach(function (k) {
+    var e = oldLog[k];
+    if (!e || typeof e !== 'object') return;
+    var dn = Number(e.day) || 0;
+    if (dn > 0 && kill[dn - 1]) return;
+    var ne = JSON.parse(JSON.stringify(e));
+    if (dn > 0 && map[dn]) ne.day = map[dn];
+    log[k] = ne;
+  });
+  kept.forEach(function (d, i) { if (d && typeof d === 'object') d.day = i + 1; });
+  return { days: kept, log: log, totalDays: kept.length, removed: days.length - kept.length };
+}
 /* 卡面与表单共用的那句算式（plan 段，禁止两处各拼一份） */
 function lifePhaseProgressText(goal, phases, ctx) {
   if (!goal || typeof goal !== 'object') return '';
@@ -593,6 +633,7 @@ function lifePhaseHealAll(d) {
     lifePhaseProgressText: lifePhaseProgressText, lifePhaseHabitAdapter: lifePhaseHabitAdapter,
     lifePhaseTitle: lifePhaseTitle,
     lifePhaseRestWeekdays: lifePhaseRestWeekdays, lifePhaseTrainDaysInSpan: lifePhaseTrainDaysInSpan,
+    lifePhaseBatchTitles: lifePhaseBatchTitles, lifePhaseRemoveDays: lifePhaseRemoveDays,
     _docInternals: { taskTypes: PHASE_DOC_TASK_TYPES, nameMax: PHASE_NAME_MAX, normWeekly: _phNormWeekly }
   };
   if (typeof lifePhaseDocValidate === 'function') api.lifePhaseDocValidate = lifePhaseDocValidate;
