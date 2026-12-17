@@ -344,43 +344,38 @@ eq('58. 阶段名：名字自带「阶段 」前缀不再拼', T.lifeTrainPhaseL
 eq('59. 阶段名：没有对象给「阶段」', T.lifeTrainPhaseLabel(null), '阶段');
 
 
-/* ---- 每周休息日（sequence 阶段：30 天月历里扣掉周休，只算训练日） ---- */
-eq('60. 30 天含每周六日休息 → 22 天训练', P.lifePhaseTrainDaysInSpan(30, [6, 7], '2026-12-17'), 22);
-eq('61. 不设休息日 → 原样 30 天', P.lifePhaseTrainDaysInSpan(30, [], '2026-12-17'), 30);
+/* ---- 休息额度：不按星期固定，漏练自动抵扣（30 天里设 7 天休息 = 练 23 天） ---- */
 const gRest = { id: 'g_rest', title: '跑步', progressSource: 'plan', horizon: 'year', startDate: '2026-12-17', targetDate: '2027-12-31' };
-const resRest = P.lifePhaseNextPlan(gRest, [], { source: 'blank', name: '阶段 1', mode: 'sequence', totalDays: 30, restWeekdays: [6, 7], graceDays: 1, today: '2026-12-17' });
-eq('62. 空白骨架：totalDays 是日历天数，days 只建训练日', [resRest.phase.totalDays, resRest.phase.days.length, resRest.phase.restWeekdays], [22, 22, [6, 7]]);
-eq('63. 影响预告给真实算式 0/22 天', resRest.formula.text.indexOf('0/22 天 = 0%') >= 0, true);
+const resRest = P.lifePhaseNextPlan(gRest, [], { source: 'blank', name: '阶段 1', mode: 'sequence', totalDays: 23, graceDays: 7, today: '2026-12-17' });
+eq('60. 空白骨架：totalDays 是训练天数，休息额度存 graceDays', [resRest.phase.totalDays, resRest.phase.days.length, resRest.phase.graceDays, resRest.phase.restWeekdays], [23, 23, 7, []]);
+eq('61. 影响预告给真实算式 0/23 天', resRest.formula.text.indexOf('0/23 天 = 0%') >= 0, true);
 const pRest = resRest.phase;
-eq('64. 周四起算：12-17 第 1 天，12-18 第 2 天', [P.lifePhaseSlotOn(pRest, '2026-12-17'), P.lifePhaseSlotOn(pRest, '2026-12-18')], [{ kind: 'day', dayNo: 1 }, { kind: 'day', dayNo: 2 }]);
-eq('65. 周六是休息日', P.lifePhaseSlotOn(pRest, '2026-12-19'), { kind: 'off', rest: true });
-eq('66. 跳过周末：周一 12-21 是第 3 天', P.lifePhaseSlotOn(pRest, '2026-12-21'), { kind: 'day', dayNo: 3 });
-const pShort = Object.assign({}, pRest, { totalDays: 2, days: pRest.days.slice(0, 2) });
-eq('67. 训练日走完后再到训练日 → off', P.lifePhaseSlotOn(pShort, '2026-12-21'), { kind: 'off' });
+eq('62. 没打卡时每天都是第 1 天（不按日历跳）', [P.lifePhaseSlotOn(pRest, '2026-12-17'), P.lifePhaseSlotOn(pRest, '2026-12-21')], [{ kind: 'day', dayNo: 1 }, { kind: 'day', dayNo: 1 }]);
+const pDone1 = Object.assign({}, pRest, { log: { '2026-12-17': { day: 1, status: 'done', checks: {}, answers: {} } } });
+eq('63. 打完第 1 天，周六 12-19 照样是第 2 天（周六也能练）', P.lifePhaseSlotOn(pDone1, '2026-12-19'), { kind: 'day', dayNo: 2 });
+eq('64. 旧 restWeekdays 字段一律忽略', P.lifePhaseRestWeekdays({ mode: 'sequence', restWeekdays: [6, 7] }), []);
 const pSettle = Object.assign({}, pRest, { graceDays: 1, log: {}, lastSettledDate: '2026-12-17' });
-const stA = P.lifePhaseSettlePlan(pSettle, '2026-12-21');
-eq('68. 结算跨周末不扣宽限：只记 18 号 1 天 rest', [stA.events, stA.patch.status], [[{ type: 'rest', date: '2026-12-18' }], undefined]);
-const pSettle0 = Object.assign({}, pRest, { graceDays: 0, log: {}, lastSettledDate: '2026-12-17' });
-const stB = P.lifePhaseSettlePlan(pSettle0, '2026-12-22');
-eq('69. 宽限 0：18 号失败，不是周末 19/20 号', [stB.events[0], stB.patch.status], [{ type: 'failed', date: '2026-12-18' }, 'closed']);
+const stA = P.lifePhaseSettlePlan(pSettle, '2026-12-20');
+eq('65. 漏练自动算休息：先用 1 天额度，再漏一天判停', [stA.events, stA.patch.status], [[{ type: 'rest', date: '2026-12-18' }, { type: 'failed', date: '2026-12-19' }], 'closed']);
+const pSettleOk = Object.assign({}, pRest, { graceDays: 3, log: {}, lastSettledDate: '2026-12-17' });
+const stB = P.lifePhaseSettlePlan(pSettleOk, '2026-12-20');
+eq('66. 3 天额度：两天漏练都记 rest、不关闭', [stB.events.length, stB.patch.status], [2, undefined]);
+eq('67. 记 rest 后仍停在第 1 天（休息不占内容天数）', P.lifePhaseSlotOn(Object.assign({}, pSettleOk, { log: stB.patch.log }), '2026-12-20'), { kind: 'day', dayNo: 1 });
+const pShort = Object.assign({}, pRest, { totalDays: 2, days: pRest.days.slice(0, 2), log: { '2026-12-17': { day: 1, status: 'done' }, '2026-12-18': { day: 2, status: 'done' } } });
+eq('68. 训练天数走完 → off', P.lifePhaseSlotOn(pShort, '2026-12-19'), { kind: 'off' });
 const dRest = { lifePhases: [
-  { id: 'a', goalId: 'g1', no: 1, mode: 'sequence', status: 'active', name: 'x', restWeekdays: [7, 7, 9] },
+  { id: 'a', goalId: 'g1', no: 1, mode: 'sequence', status: 'active', name: 'x', restWeekdays: [6, 7] },
   { id: 'b', goalId: 'g1', no: 2, mode: 'weekly', status: 'closed', name: 'y', weekdays: [1], restWeekdays: [6] }
 ], lifeGoals: [{ id: 'g1' }] };
 P.lifePhaseHealAll(dRest);
-eq('70. 归一：脏 restWeekdays 去重排序、weekly 清空', [dRest.lifePhases[0].restWeekdays, dRest.lifePhases[1].restWeekdays], [[7], []]);
+eq('69. 旧数据迁移：周休字段统一清空', [dRest.lifePhases[0].restWeekdays, dRest.lifePhases[1].restWeekdays], [[], []]);
 const fixed2 = P.lifePhaseHealAll(dRest).fixed;
-eq('71. 归一幂等：第二遍不动 restWeekdays', fixed2.filter(function (x) { return x.indexOf('restWeekdays') >= 0; }).length, 0);
+eq('70. 归一幂等：第二遍不再动 restWeekdays', fixed2.filter(function (x) { return x.indexOf('restWeekdays') >= 0; }).length, 0);
 const vRest = P.lifePhaseDocValidate({
   format: 'bottle-training', version: 2, goal: { title: 'g' },
-  phases: [{ name: 'p', restWeekdays: [6, 7], days: [{ day: 1, tasks: [{ type: 'focus', title: '跑', minutes: 10 }] }] }]
+  phases: [{ name: 'p', graceDays: 7, restWeekdays: [6, 7], days: [{ day: 1, tasks: [{ type: 'focus', title: '跑', minutes: 10 }] }] }]
 });
-eq('72. 导入文档带 restWeekdays 原样收下', [vRest.ok, vRest.normalized.phases[0].restWeekdays], [true, [6, 7]]);
-const vRestAll = P.lifePhaseDocValidate({
-  format: 'bottle-training', version: 2, goal: { title: 'g' },
-  phases: [{ name: 'p', restWeekdays: [1, 2, 3, 4, 5, 6, 7], days: [{ day: 1, tasks: [] }] }]
-});
-eq('73. 导入文档 7 天全休 → 报 REST_ALL', [vRestAll.ok, vRestAll.errors[0].code], [false, 'REST_ALL']);
+eq('71. 导入文档：restWeekdays 被忽略并给警告，graceDays 收下', [vRest.ok, vRest.normalized.phases[0].restWeekdays, vRest.normalized.phases[0].graceDays, vRest.warnings.some(function (w) { return w.code === 'REST_IGNORED'; })], [true, [], 7, true]);
 
 
 /* ---- 批量任务标题与删除天数 ---- */

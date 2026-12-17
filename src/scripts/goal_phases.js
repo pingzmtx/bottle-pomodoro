@@ -7,7 +7,7 @@
  *   Node 可直测（tools/check_life_phases.js）。
  * 日期与重复规则一律调 00_pure_core（isoWeekday/addDaysStr/daysBetweenStr/
  *   isDateStrOk/normTodoRepeat/todoRepeatMatchesNorm），不写第二份。
- * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phNormRestWeekdays/lifePhaseRestWeekdays/lifePhaseTrainDaysInSpan/_phCapPct/_phLog/_phCountStatus/_phWeekdaysOf（+27 更多）
+ * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phRestQuota/_phRestLeft/lifePhaseRestWeekdays/_phCapPct/_phLog/_phCountStatus/_phWeekdaysOf（+27 更多）
  * ========================================================================== */
 var PHASE_STATUS = ['draft', 'active', 'completed', 'closed'];
 var PHASE_NAME_MAX = 40;
@@ -50,34 +50,18 @@ function _phNormWeekly(list) {
   });
   return out.sort(function (a, b) { return a - b; });
 }
-/* 每周休息日（sequence 阶段的按周循环休息）：ISO 1..7，升序去重；空数组 = 每天都练 */
-function _phNormRestWeekdays(list) {
-  var out = [];
-  (Array.isArray(list) ? list : []).forEach(function (v) {
-    var n = parseInt(v, 10);
-    if (n >= 1 && n <= 7 && out.indexOf(n) < 0) out.push(n);
-  });
-  return out.sort(function (a, b) { return a - b; });
+/* 休息模型（2026-12 改）：不再按星期几固定休息。阶段有 totalDays 天内容 + graceDays 天休息额度；
+   每天都可以练，哪天没完成，结算时自动把那天记成 rest 并扣 1 天额度。
+   旧数据里的 restWeekdays 一律忽略并清空（lifePhaseHealAll 负责迁移）。 */
+function _phRestQuota(p) {
+  if (!p || typeof p !== 'object' || p.mode === 'weekly') return 0;
+  return Math.min(365, Math.max(0, Math.round(Number(p.graceDays) || 0)));
 }
-function lifePhaseRestWeekdays(p) {
-  if (!p || typeof p !== 'object' || p.mode === 'weekly') return [];
-  return _phNormRestWeekdays(p.restWeekdays);
+function _phRestLeft(p) {
+  return Math.max(0, _phRestQuota(p) - lifePhaseRestDays(p));
 }
-/* 从 startDate 起连续 spanDays 个日历天里，星期不在 restWeekdays 的天数 */
-function lifePhaseTrainDaysInSpan(spanDays, restWeekdays, startDate) {
-  var span = Math.min(365, Math.max(0, Math.round(Number(spanDays) || 0)));
-  var rest = _phNormRestWeekdays(restWeekdays);
-  if (!span) return 0;
-  if (!rest.length) return span;
-  if (!_phDateOk(startDate)) return Math.max(0, span - Math.floor(span * rest.length / 7));
-  var n = 0, d = startDate, guard = 0;
-  while (d && guard < span && guard < 800) {
-    if (rest.indexOf(_phIsoW(d)) < 0) n += 1;
-    d = _phAdd(d, 1);
-    guard += 1;
-  }
-  return n;
-}
+/* 兼容旧调用点：周休已废弃，恒为空数组 */
+function lifePhaseRestWeekdays(p) { return []; }
 /* 百分比收敛：先判是否真的满，再压到 99（顺序反了会把 99.5 舍成 100） */
 function _phCapPct(raw) {
   if (!isFinite(raw)) return null;
@@ -164,21 +148,7 @@ function lifePhaseSlotOn(p, dateKey) {
     return { kind: 'day', dayNo: (idx % sets) + 1 };
   }
   if (p.status && p.status !== 'active') return { kind: 'off' };
-  var rest = lifePhaseRestWeekdays(p);
-  var start = String(p.startDate || '').slice(0, 10);
-  if (rest.length && _phDateOk(start)) {
-    if (dateKey < start) return { kind: 'off' };
-    if (rest.indexOf(_phIsoW(dateKey)) >= 0) return { kind: 'off', rest: true };
-    var totalR = Math.max(1, Number(p.totalDays) || 1);
-    var noR = 0, dR = start, guardR = 0;
-    while (dR && dR <= dateKey && guardR < 800) {
-      if (rest.indexOf(_phIsoW(dR)) < 0) noR += 1;
-      if (dR === dateKey) break;
-      dR = _phAdd(dR, 1); guardR += 1;
-    }
-    if (dR !== dateKey || noR > totalR) return { kind: 'off' };
-    return { kind: 'day', dayNo: noR };
-  }
+  /* 每天都可以练：第几天 = 已完成天数 + 1（漏掉的日子会在结算里记 rest，不占天数） */
   var total = Math.max(1, Number(p.totalDays) || 1);
   var done = lifePhaseDoneDays(p);
   return done >= total ? { kind: 'off' } : { kind: 'day', dayNo: Math.min(total, done + 1) };
@@ -326,14 +296,11 @@ function lifePhaseSettlePlan(p, todayKeyStr) {
   var log = Object.assign({}, _phLog(p));
   var events = [];
   var restLeft = Math.max(0, Number(p.graceDays) || 0) - lifePhaseRestDays(p);
-  var restWd = lifePhaseRestWeekdays(p);
   var patch = {};
   var guard = 0;
   while (d && d < todayKeyStr && guard < 800) {
     var e = log[d];
     if (e && e.status === 'done') { cursor = d; d = _phAdd(d, 1); guard += 1; continue; }
-    /* 周休日不打卡也不扣宽限、不判失败：直接跨过去 */
-    if (restWd.length && restWd.indexOf(_phIsoW(d)) >= 0) { cursor = d; d = _phAdd(d, 1); guard += 1; continue; }
     if (restLeft > 0) {
       restLeft -= 1;
       log[d] = { day: null, checks: {}, answers: {}, doneAt: 0, status: 'rest' };
@@ -383,31 +350,25 @@ function lifePhaseNextPlan(goal, phases, input) {
   var source = opt.source || 'blank';
   var mode = opt.mode === 'weekly' ? 'weekly' : 'sequence';
   var weekdays = [];
-  var restWeekdays = [];
   var days = [];
   if (source === 'copy' && sourcePhase) {
     mode = sourcePhase.mode === 'weekly' ? 'weekly' : 'sequence';
     weekdays = _phWeekdaysOf(sourcePhase);
-    restWeekdays = lifePhaseRestWeekdays(sourcePhase);
     days = _phCloneDays(sourcePhase.days);
   } else if (source === 'import' && Array.isArray(opt.days)) {
     weekdays = _phNormWeekly(opt.weekdays);
-    if (mode !== 'weekly') restWeekdays = _phNormRestWeekdays(opt.restWeekdays);
     days = _phCloneDays(opt.days);
-  } else if (mode !== 'weekly') {
-    restWeekdays = _phNormRestWeekdays(opt.restWeekdays);
   }
   if (!days.length) {
+    /* totalDays 就是内容/训练天数（休息额度走 graceDays，漏练自动抵扣，不预扣天数） */
     var total = Math.min(365, Math.max(1, Math.round(Number(opt.totalDays) || 30)));
-    /* 空白骨架的 totalDays 是日历天数（含周休）；restWeekdays 为空时就是训练天数 */
-    if (mode !== 'weekly' && restWeekdays.length) total = Math.max(1, lifePhaseTrainDaysInSpan(total, restWeekdays, today));
     for (var k = 1; k <= total; k++) days.push({ day: k, title: '', tasks: [] });
   }
   var phase = {
     id: opt.id || '', uid: opt.uid || '', goalId: goal && goal.id, no: maxNo + 1,
     name: opt.name || ('阶段 ' + (maxNo + 1)), mode: mode, totalDays: days.length,
-    graceDays: mode === 'weekly' ? 0 : Math.min(30, Math.max(0, Math.round(Number(opt.graceDays) || 0))),
-    weekdays: mode === 'weekly' ? weekdays : [], restWeekdays: mode === 'weekly' ? [] : restWeekdays,
+    graceDays: mode === 'weekly' ? 0 : Math.min(365, Math.max(0, Math.round(Number(opt.graceDays) || 0))),
+    weekdays: mode === 'weekly' ? weekdays : [], restWeekdays: [],
     days: days, status: 'active', closedReason: null,
     startDate: today || null, endedAt: null, lastSettledDate: today ? _phAdd(today, -1) : null,
     log: {}, createdAt: 0, updatedAt: 0
@@ -543,11 +504,14 @@ function lifePhaseHealAll(d) {
         : (p.schedule && Array.isArray(p.schedule.weekdays) ? p.schedule.weekdays : []);
       var wantWd = mode === 'weekly' ? _phNormWeekly(wdRaw) : [];
       if (JSON.stringify(p.weekdays) !== JSON.stringify(wantWd)) { p.weekdays = wantWd; fixed.push(tag + '.weekdays'); }
-      var wantRest = mode === 'weekly' ? [] : _phNormRestWeekdays(p.restWeekdays);
-      if (JSON.stringify(p.restWeekdays) !== JSON.stringify(wantRest)) { p.restWeekdays = wantRest; fixed.push(tag + '.restWeekdays'); }
+      /* 周休（restWeekdays）已废弃：统一清空，休息额度只认 graceDays */
+      if (!Array.isArray(p.restWeekdays) || p.restWeekdays.length) {
+        p.restWeekdays = [];
+        fixed.push(tag + '.restWeekdays');
+      }
       var gd = Number(p.graceDays);
       if (!isFinite(gd)) gd = 0;
-      gd = Math.min(30, Math.max(0, Math.round(gd)));
+      gd = Math.min(365, Math.max(0, Math.round(gd)));
       if (mode === 'weekly') gd = 0;
       if (p.graceDays !== gd) { p.graceDays = gd; fixed.push(tag + '.graceDays'); }
       var totalIn = Number(p.totalDays);
@@ -632,7 +596,7 @@ function lifePhaseHealAll(d) {
     lifePhaseNextPlan: lifePhaseNextPlan, lifePhaseClearPlan: lifePhaseClearPlan,
     lifePhaseProgressText: lifePhaseProgressText, lifePhaseHabitAdapter: lifePhaseHabitAdapter,
     lifePhaseTitle: lifePhaseTitle,
-    lifePhaseRestWeekdays: lifePhaseRestWeekdays, lifePhaseTrainDaysInSpan: lifePhaseTrainDaysInSpan,
+    lifePhaseRestWeekdays: lifePhaseRestWeekdays,
     lifePhaseBatchTitles: lifePhaseBatchTitles, lifePhaseRemoveDays: lifePhaseRemoveDays,
     _docInternals: { taskTypes: PHASE_DOC_TASK_TYPES, nameMax: PHASE_NAME_MAX, normWeekly: _phNormWeekly }
   };

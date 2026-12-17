@@ -121,11 +121,11 @@ function renderLifePhasePage() {
   const cumDone = (sums && sums.doneDays !== undefined) ? sums.doneDays : doneAll;
   const cumPlan = (sums && sums.plannedDays !== undefined) ? sums.plannedDays : total;
   const pct = cumPlan > 0 ? Math.round((cumDone / cumPlan) * 100) : 0;
-  const restDays = (typeof lifePhaseRestWeekdays === 'function') ? lifePhaseRestWeekdays(p) : [];
-  const cn = ['', '一', '二', '三', '四', '五', '六', '日'];
+  const restQuota = Math.max(0, Math.round(Number(p.graceDays) || 0));
+  const restUsed = (typeof lifePhaseRestDays === 'function') ? lifePhaseRestDays(p) : 0;
   const restNote = isWeekly
     ? ('每周 ' + (Array.isArray(p.weekdays) ? p.weekdays.length : 0) + ' 次')
-    : (restDays.length ? ('周' + restDays.map(function (k) { return cn[k] || ''; }).join('、') + ' 休息') : '每天都练');
+    : (restQuota ? ('已休 ' + restUsed + '/' + restQuota + ' 天') : '每天都练');
   const slot = (p.status === 'active') ? ((typeof lifeTrainDayOf === 'function') ? lifeTrainDayOf(p, today) : null) : null;
   const curNo = slot ? slot.dayNo : (typeof lifePhaseCurrentDayNo === 'function' ? lifePhaseCurrentDayNo(p) : 1);
   const phaseName = (typeof lifeTrainPhaseLabel === 'function') ? lifeTrainPhaseLabel(p) : lifePhaseTitle(p);

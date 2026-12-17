@@ -67,22 +67,22 @@
   /* —— A 0 阶段卡片 —— */
   var c0 = cardOf(g0.id);
   var t0 = c0 ? String(c0.textContent || '') : '';
-  ok('A1 0 阶段卡片显示「待开始训练」', t0.indexOf('待开始训练') >= 0, t0.slice(0, 80));
+  ok('A1 0 阶段卡片是方案 A 整卡（白卡 lg-card--a）', !!c0 && c0.className.indexOf('lg-card--a') >= 0, c0 ? c0.className : '');
   ok('A2 0 阶段不再显示「待衡量」', t0.indexOf('待衡量') < 0, t0.slice(0, 80));
-  ok('A3 0 阶段有训练区「还没开始训练」+「＋ 开始第一阶段」', t0.indexOf('还没开始训练') >= 0 && t0.indexOf('开始第一阶段') >= 0, t0.slice(0, 120));
-  ok('A5 0 阶段训练区可直接开始第一阶段（不先进详情）', !!c0 && !!c0.querySelector('.lg-cplan [data-act="openLifePhaseModal"]'), c0 ? String(c0.innerHTML).slice(-200) : '');
-  ok('A6 训练区外层截断冒泡（不能点任务就开详情）', !!c0 && !!c0.querySelector('.lg-cplan[data-stop="1"]'), '');
-  ok('A4 0 阶段 meta 有「训练进度」', t0.indexOf('训练进度') >= 0, t0.slice(0, 80));
+  ok('A3 0 阶段有「还没开始训练」+「＋ 开始第一阶段」', t0.indexOf('还没开始训练') >= 0 && t0.indexOf('开始第一阶段') >= 0, t0.slice(0, 120));
+  ok('A5 0 阶段可直接开始第一阶段', !!c0 && !!c0.querySelector('.lg-card--a [data-act="openLifePhaseModal"]'), c0 ? String(c0.innerHTML).slice(-200) : '');
+  ok('A6 卡内按钮截断冒泡（点按钮不弹详情）', !!c0 && !!c0.querySelector('[data-act="openLifePhaseModal"][data-stop="1"]') && c0.getAttribute('data-act') === 'openLifeGoalDetail', '');
+  ok('A4 卡片标题用 h4.lg-ca-title 显示目标名', !!c0 && !!c0.querySelector('.lg-ca-title') && t0.indexOf('C145 零阶段目标') >= 0, t0.slice(0, 80));
 
   /* —— B 有阶段卡片：阶段框 + 不重复阶段名 —— */
   var c1 = cardOf(g1.id);
   var t1 = c1 ? String(c1.textContent || '') : '';
-  ok('B1 卡片有阶段框（阶段名 + 第 1/1 天）', t1.indexOf('阶段 1') >= 0 && /第 1\/1 天/.test(t1), t1.slice(0, 120));
+  ok('B1 卡片顶部写「训练中 · 阶段 1」', t1.indexOf('训练中 · 阶段 1') >= 0, t1.slice(0, 120));
   ok('B2 卡片有累计行（累计 0/1 天）', t1.indexOf('累计 0/1 天') >= 0, t1.slice(0, 160));
   ok('B3 不会出现「阶段 1 · 阶段 1」重复', t1.indexOf('阶段 1 · 阶段 1') < 0, t1.slice(0, 120));
-  ok('B4 卡片有训练区（进度一行 + 全程入口）', !!c1 && !!c1.querySelector('.lg-cplan')
-    && t1.indexOf('已打 0 天') >= 0 && t1.indexOf('全程 1 天') >= 0, t1.slice(0, 200));
-  ok('B5 卡片有「全程」进入训练页（不再套编辑弹层）', !!c1 && !!c1.querySelector('.lg-cplan [data-act="openLifePhasePage"]'), '');
+  ok('B4 卡片有进度条 + 百分比 + 全程入口', !!c1 && !!c1.querySelector('.lg-ca-bar')
+    && t1.indexOf('已打 0 天') >= 0 && t1.indexOf('0%') >= 0 && t1.indexOf('全程 1 天') >= 0, t1.slice(0, 200));
+  ok('B5 卡片有「全程」进入训练页（不再套编辑弹层）', !!c1 && !!c1.querySelector('.lg-card--a [data-act="openLifePhasePage"]'), '');
 
   /* —— C 详情 0 阶段：一个空状态卡，不堆三重空话 —— */
   if (typeof openLifeGoalDetail === 'function') openLifeGoalDetail(g0.id);
@@ -116,17 +116,25 @@
   ok('E2 计划页文本里不出现训练目标', !planView || String(planView.textContent || '').indexOf('C145 有阶段目标') < 0, '');
   var cNow = cardOf(g1.id);
   var html = cNow ? String(cNow.innerHTML || '') : '';
-  ok('E3 目标卡的训练区渲染出今天', html.indexOf('lg-cplan') >= 0 && html.indexOf('第 1/1 天') >= 0, html.slice(0, 160));
-  ok('E4 四种任务都有类型标签', ['阅读', '书写', '专注', '链接'].every(function (s) { return html.indexOf('lg-tr-ty">' + s) >= 0; }), html.slice(0, 200));
-  ok('E5 必做标记只在必做项上', html.split('lg-tr-req').length - 1 === 3, html.split('lg-tr-req').length - 1);
-  ok('E6 勾选框直接写 log（data-act=lifeTrainToggle）', html.indexOf('data-act="lifeTrainToggle"') >= 0, '');
-  ok('E7 阅读任务有「开始阅读」入口', html.indexOf('data-act="openLifeTrainRead"') >= 0, '');
-  ok('E8 专注任务显示「开始 30 分钟」', html.indexOf('开始 30 分钟') >= 0, '');
+  ok('E3 目标卡渲染出今天的紧凑任务行', html.indexOf('lg-ca-task') >= 0 && html.indexOf('第 1 天') >= 0, html.slice(0, 160));
+  ok('E4 四种任务都有类型小字（阅读/书写/专注/链接）', ['阅读', '书写', '专注', '链接'].every(function (s) { return html.indexOf(s) >= 0; })
+    && html.indexOf('lg-ca-tmeta') >= 0, html.slice(0, 200));
+  ok('E5 任务行不再出现「必做」噪音', html.indexOf('必做') < 0, '');
+  ok('E6 圆形勾选框直接写 log（data-act=lifeTrainToggle）', html.indexOf('data-act="lifeTrainToggle"') >= 0 && html.indexOf('lg-ca-check') >= 0, '');
+  ok('E7 阅读任务点标题打开正文页', html.indexOf('data-act="openLifeTrainRead"') >= 0, '');
+  ok('E8 专注任务小字显示「专注 · 30 分钟」', html.indexOf('专注 · 30 分钟') >= 0, '');
   ok('E9 链接任务自动补 https 且带 target/rel', html.indexOf('href="https://example.com/post"') >= 0
     && html.indexOf('target="_blank"') >= 0 && html.indexOf('rel="noopener noreferrer"') >= 0, '');
-  ok('E10 书写框带 data-input/data-change（自动存）', html.indexOf('data-input="lifeTrainBuffer"') >= 0 && html.indexOf('data-change="lifeTrainAnswer"') >= 0, '');
-  ok('E11 必做没全勾时「完成今天」是禁用的', html.indexOf('disabled') >= 0, '');
-  ok('E12 卡片不再重复写「累计」（由训练区承担）', String(cNow ? cNow.textContent : '').split('累计 0/1 天').length - 1 === 1,
+  if (typeof lifeTrainCardToggle === 'function') lifeTrainCardToggle(p1.id, today, 'tk_write');
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  var cWr = cardOf(g1.id);
+  var htmlWr = cWr ? String(cWr.innerHTML || '') : '';
+  ok('E10 书写任务点标题原地展开输入框（带 data-input/data-change 自动存）', htmlWr.indexOf('data-input="lifeTrainBuffer"') >= 0 && htmlWr.indexOf('data-change="lifeTrainAnswer"') >= 0, htmlWr.slice(0, 200));
+  if (typeof lifeTrainCardToggle === 'function') lifeTrainCardToggle(p1.id, today, 'tk_write');
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  cNow = cardOf(g1.id);
+  ok('E11 「完成今天」不再因必做未勾而禁用（对齐设计稿）', !!cNow && !cNow.querySelector('.lg-ca-btn[disabled]') && html.indexOf('还差') < 0, '');
+  ok('E12 卡片不再重复写「累计」（只出现一次）', String(cNow ? cNow.textContent : '').split('累计 0/1 天').length - 1 === 1,
     String(cNow ? cNow.textContent : '').slice(0, 160));
 
   var bridge = document.createElement('div');
@@ -174,34 +182,37 @@
   var cRest = cardOf(g1.id);
   var restTxt = cRest ? String(cRest.textContent || '') : '';
   ok('F3 weekly 非训练日显示「今天休息」且不出任务', restTxt.indexOf('今天休息') >= 0
-    && restTxt.indexOf('lg-tr-task') < 0 && !cRest.querySelector('.lg-tr-task'), restTxt.slice(0, 200));
+    && restTxt.indexOf('lg-ca-task') < 0 && !cRest.querySelector('.lg-ca-task'), restTxt.slice(0, 200));
 
-  /* —— G 按周休息日（sequence restWeekdays）：休息日卡片文案 + 开始弹层去掉「内容套数」 —— */
+  /* —— G 休息额度（不按星期固定）：漏练自动抵扣 + 开始弹层只填天数/休息天数 —— */
   pw.status = 'closed'; pw.closedReason = 'stopped'; pw.endedAt = today;
   var restDaysList = [];
   for (var dI = 1; dI <= 22; dI++) restDaysList.push({ day: dI, title: '第 ' + dI + ' 天', tasks: [{ id: 'rs' + dI, type: 'write', title: '写', required: true }] });
+  var yday = addDaysStr(today, -1);
+  var prLog = {};
+  prLog[yday] = { day: null, checks: {}, answers: {}, doneAt: 0, status: 'rest' };
   var pr = {
-    id: 'p_c145_r', uid: 'ph_c145_r', goalId: g1.id, no: 3, name: '阶段 3 · 按周休息',
-    mode: 'sequence', totalDays: 22, graceDays: 2, weekdays: [], restWeekdays: [jsDay],
+    id: 'p_c145_r', uid: 'ph_c145_r', goalId: g1.id, no: 3, name: '阶段 3 · 休息额度',
+    mode: 'sequence', totalDays: 22, graceDays: 7, weekdays: [], restWeekdays: [],
     days: restDaysList, status: 'active', closedReason: null, startDate: today, endedAt: null,
-    lastSettledDate: today, log: {}, createdAt: 1, updatedAt: 1
+    lastSettledDate: today, log: prLog, createdAt: 1, updatedAt: 1
   };
   appData.lifePhases.push(pr);
   if (typeof renderLifeGoals === 'function') renderLifeGoals();
   var cR = cardOf(g1.id);
   var rTxt = cR ? String(cR.textContent || '') : '';
-  ok('G1 今天落在每周休息日：卡片写「今天休息 · 每周X休息」且不出任务', rTxt.indexOf('今天休息') >= 0
-    && rTxt.indexOf('休息') >= 0 && !cR.querySelector('.lg-tr-task'), rTxt.slice(0, 200));
-  ok('G2 全天 22 天训练进度显示第 1/22 天', rTxt.indexOf('1/22') >= 0 || rTxt.indexOf('/22 天') >= 0, rTxt.slice(0, 200));
+  ok('G1 漏练记休息后今天照常出任务，底部写「休息 1/7 天」', rTxt.indexOf('休息 1/7 天') >= 0
+    && !!cR.querySelector('.lg-ca-task'), rTxt.slice(0, 200));
+  ok('G2 阶段 22 天：卡片有累计行与全程 22 天入口', /累计 0\/\d+ 天/.test(rTxt) && rTxt.indexOf('全程 22 天') >= 0, rTxt.slice(0, 200));
 
   if (typeof openLifePhaseModal === 'function') {
     openLifePhaseModal('next', g1.id, null);
     var mb = document.getElementById('lifePhaseBody');
     var mTxt = mb ? String(mb.textContent || '') : '';
-    ok('G3 开始阶段弹层有「每周休息日」和实时训练/休息天数', mTxt.indexOf('每周休息日') >= 0
-      && /天里训练 \d+ 天 · 休息 \d+ 天/.test(mTxt), mTxt.slice(0, 200));
-    ok('G4 开始阶段弹层不再出现「内容套数」和「按周循环」切换', mTxt.indexOf('内容套数') < 0
-      && mTxt.indexOf('推进方式') < 0, mTxt.slice(0, 200));
+    ok('G3 开始阶段弹层有「休息天数」和实时训练/休息天数（30 天练 23 天、休 7 天）', mTxt.indexOf('休息天数') >= 0
+      && mTxt.indexOf('30 天里练 23 天 · 休息 7 天') >= 0, mTxt.slice(0, 240));
+    ok('G4 开始阶段弹层不再出现「内容套数」「推进方式」「每周休息日」', mTxt.indexOf('内容套数') < 0
+      && mTxt.indexOf('推进方式') < 0 && mTxt.indexOf('每周休息日') < 0, mTxt.slice(0, 200));
     ok('G5 开始阶段只保留 空白 / 复制上一阶段，不再有导入 JSON', !mb.querySelector('[data-args*="import"]')
       && mTxt.indexOf('导入 JSON') < 0 && mTxt.indexOf('填入示例') < 0, mTxt.slice(0, 200));
     if (typeof closeLifePhaseModal === 'function') closeLifePhaseModal();

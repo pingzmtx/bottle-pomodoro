@@ -130,27 +130,17 @@ function _phDocPhase(raw, index, prefix, api, counts) {
       if (!weekdays.length) api.err(wpath, 'NO_WEEKDAYS', 'weekdays 里没有 1~7 的值', '比如 [1, 3, 5]');
     }
   }
+  /* 休息日不再按星期固定，改由 graceDays 作为休息额度（漏练一天自动抵扣一天） */
   var restWeekdays = [];
-  if (mode !== 'weekly' && raw.restWeekdays !== undefined && raw.restWeekdays !== null) {
-    var rpath = prefix + '.restWeekdays';
-    if (!Array.isArray(raw.restWeekdays)) {
-      api.warn(rpath, 'REST_FIXED', 'restWeekdays 要是 1~7 的数组，已忽略');
-    } else {
-      restWeekdays = _docNormRestWeekdays(raw.restWeekdays);
-      var badR = raw.restWeekdays.filter(function (v) { var n = Number(v); return !(Number.isInteger(n) && n >= 1 && n <= 7); });
-      if (badR.length) api.warn(rpath, 'REST_FIXED', '休息日只收 1~7（1=周一 … 7=周日），已去掉：' + badR.join('、'));
-      else if (restWeekdays.length !== raw.restWeekdays.length) api.warn(rpath, 'REST_FIXED', '休息日有重复，已经去重并排好序');
-      if (restWeekdays.length >= 7) {
-        api.err(rpath, 'REST_ALL', '一周不能 7 天都休息', '最多选 6 天休息，至少留 1 天训练');
-        restWeekdays = [];
-      }
-    }
+  if (mode !== 'weekly' && raw.restWeekdays !== undefined && raw.restWeekdays !== null
+      && !(Array.isArray(raw.restWeekdays) && !raw.restWeekdays.length)) {
+    api.warn(prefix + '.restWeekdays', 'REST_IGNORED', '休息日不再按星期固定，restWeekdays 已忽略；要留休息额度请填 graceDays');
   }
   var graceDays = (raw.graceDays === null || raw.graceDays === undefined || raw.graceDays === '') ? 0 : Number(raw.graceDays);
   if (!isFinite(graceDays)) graceDays = 0;
-  if (!Number.isInteger(graceDays) || graceDays < 0 || graceDays > 30) {
-    var gf = Math.min(30, Math.max(0, Math.round(graceDays)));
-    api.warn(prefix + '.graceDays', 'GRACE_FIXED', '宽限天数只收 0~30，已经改成 ' + gf);
+  if (!Number.isInteger(graceDays) || graceDays < 0 || graceDays > 365) {
+    var gf = Math.min(365, Math.max(0, Math.round(graceDays)));
+    api.warn(prefix + '.graceDays', 'GRACE_FIXED', '休息天数只收 0~365，已经改成 ' + gf);
     graceDays = gf;
   }
   var name = String(raw.name || ('阶段 ' + (index + 1))).trim() || ('阶段 ' + (index + 1));
