@@ -547,6 +547,10 @@ function switchPlanTab(tab) {
     t.classList.toggle('active', key === tab);
   });
   if (tab === 'habit') renderHabits();
+  /* 两个 tab 都有「今日训练」块：切换后立刻补一次，不能只靠初始渲染 */
+  if (tab === 'plan' || tab === 'goal') {
+    try { if (typeof lifeTrainRefresh === 'function') lifeTrainRefresh(); } catch (e) { if (window.__silent) window.__silent(e, '01e-switchPlanTab'); }
+  }
   if (tab === 'goal') {
     try {
       window.renderGoalPage && window.renderGoalPage();

@@ -22,6 +22,7 @@ const PC = require(path.join(SCRIPTS, FM.path('pure_core')));
 
 const G = require(path.join(SCRIPTS, FM.path('goal_progress')));
 const P = require(path.join(SCRIPTS, FM.path('goal_phases')));
+const T = require(path.join(SCRIPTS, FM.path('training_tasks')));
 /* goal_progress 的 plan 分支按全局名找 goal_phases（浏览器同槽可见）。
    ★ 故意不挂 lifePhasesAll：用例 26 要验证取不到时降级不炸。 */
 global.lifePhasePlanSums = P.lifePhasePlanSums;
@@ -296,6 +297,48 @@ const manyErr = P.lifePhaseDocValidate({
   phases: [{ name: 'p', days: [{ day: 1, tasks: badTasks }] }]
 });
 eq('34. 超过 10 条错误只展示 10 条 + 总数 36', [manyErr.errors.length, manyErr.errorTotal, manyErr.truncated], [10, 36, true]);
+
+/* ---- 训练任务纯函数（training_tasks.js）：类型名 / 链接归一 / 阅读分块 / 上次答案 / 本周次数 / 阶段名 ---- */
+eq('35. 类型名：text=阅读 write=书写 focus=专注 link=链接', [T.lifeTrainTypeLabel('text'), T.lifeTrainTypeLabel('write'), T.lifeTrainTypeLabel('focus'), T.lifeTrainTypeLabel('link')], ['阅读', '书写', '专注', '链接']);
+eq('36. 未知类型兜底成阅读', T.lifeTrainTypeLabel('nope'), '阅读');
+eq('37. 链接：带协议原样，裸域名补 https', [T.lifeTrainUrlHref('https://a.com/x'), T.lifeTrainUrlHref('example.com/p')], ['https://a.com/x', 'https://example.com/p']);
+eq('38. 链接：javascript/data/ftp 一律不放行', [T.lifeTrainUrlHref('javascript:alert(1)'), T.lifeTrainUrlHref('data:text/html,x'), T.lifeTrainUrlHref('ftp://x')], ['', '', '']);
+eq('39. 链接：空值给空串', [T.lifeTrainUrlHref(''), T.lifeTrainUrlHref(null)], ['', '']);
+eq('40. 链接域名', [T.lifeTrainUrlHost('https://Example.com/a?b=1'), T.lifeTrainUrlHost('x')], ['example.com', 'x']);
+
+const rb = T.lifeTrainReadBlocks('# 标题\n\n- 一\n- 二\n\n> 引用一行\n\n普通段落\n第二行');
+eq('41. 阅读分块顺序 h/ul/quote/p', rb.map(function (b) { return b.type; }), ['h', 'ul', 'quote', 'p']);
+eq('42. 标题去掉井号', rb[0].lines, ['标题']);
+eq('43. 列表去掉 - 前缀', rb[1].lines, ['一', '二']);
+eq('44. 引用去掉 > 前缀', rb[2].lines, ['引用一行']);
+eq('45. 段落保留换行', rb[3].lines, ['普通段落', '第二行']);
+eq('46. 空正文不给块', T.lifeTrainReadBlocks('   '), []);
+eq('47. 正文里的尖括号原样保留（转义由视图层做）', T.lifeTrainReadBlocks('<script>alert(1)</script>')[0].lines, ['<script>alert(1)</script>']);
+
+const ph = { log: {
+  '2026-03-01': { status: 'done', answers: { t1: '第一次' } },
+  '2026-03-03': { status: 'done', answers: { t1: '   ' } },
+  '2026-03-05': { status: 'open', answers: { t1: '最近一次' } }
+} };
+eq('48. 上次答案：跳过空白，取早于今天的最近一条', T.lifeTrainLastAnswer(ph, 't1', '2026-03-06'), { date: '2026-03-05', text: '最近一次' });
+eq('49. 上次答案：只看早于给定日期的', T.lifeTrainLastAnswer(ph, 't1', '2026-03-04'), { date: '2026-03-01', text: '第一次' });
+eq('50. 上次答案：没有就 null', T.lifeTrainLastAnswer(ph, 't2', '2026-03-06'), null);
+
+const wph = { log: {
+  '2026-03-01': { status: 'done' }, '2026-03-02': { status: 'done' }, '2026-03-04': { status: 'done' },
+  '2026-03-05': { status: 'open' }, '2026-03-09': { status: 'done' }
+} };
+/* 2026-03-04 是周三：本周 = 03-02(一) → 03-04 */
+eq('51. 本周已打卡只数本周一到现在且 status=done', T.lifeTrainWeekDone(wph, '2026-03-04'), 2);
+eq('52. 周日仍按本周一起算（03-02→03-08）', T.lifeTrainWeekDone(wph, '2026-03-08'), 2);
+eq('53. 下周一不把上周算进来', T.lifeTrainWeekDone(wph, '2026-03-09'), 1);
+eq('54. 非法日期给 0', T.lifeTrainWeekDone(wph, ''), 0);
+
+eq('55. 阶段名：没名字给「阶段 N」', T.lifeTrainPhaseLabel({ no: 2, name: '' }), '阶段 2');
+eq('56. 阶段名：名字就是「阶段 N」不重复', T.lifeTrainPhaseLabel({ no: 2, name: '阶段 2' }), '阶段 2');
+eq('57. 阶段名：自定名字拼成「阶段 2 · 每天 25 分钟」', T.lifeTrainPhaseLabel({ no: 2, name: '每天 25 分钟' }), '阶段 2 · 每天 25 分钟');
+eq('58. 阶段名：名字自带「阶段 」前缀不再拼', T.lifeTrainPhaseLabel({ no: 2, name: '阶段 2 · 每天 25 分钟' }), '阶段 2 · 每天 25 分钟');
+eq('59. 阶段名：没有对象给「阶段」', T.lifeTrainPhaseLabel(null), '阶段');
 
 /* ---- 汇总 ---- */
 console.log('\n' + (fails.length ? '✗ 失败 ' + fails.length + ' 条：' + fails.join(' / ') : '✓ 全部 ' + pass + ' 条通过'));
