@@ -118,11 +118,9 @@ function renderLifePhaseEditModal() {
   days.forEach(function (day) { taskCount += (day && Array.isArray(day.tasks)) ? day.tasks.length : 0; });
   const isWeekly = d.mode === 'weekly';
   const wdOn = (d.weekdays || []).length;
-  const restWd = (!isWeekly && Array.isArray(d.restWeekdays)) ? d.restWeekdays : [];
-  const restCn = ['', '一', '二', '三', '四', '五', '六', '日'];
-  const restLabel = restWd.length
-    ? (' · 每周' + restWd.map(function (k) { return restCn[k] || ''; }).join('、') + '休息') : '';
-  const sumLine = (isWeekly ? ('按周循环 · 每周 ' + wdOn + ' 天 · ' + days.length + ' 套') : ('按天 · ' + days.length + ' 天训练' + restLabel))
+  const restQuota = Math.max(0, Math.round(Number(d.graceDays) || 0));
+  const sumLine = (isWeekly ? ('按周循环 · 每周 ' + wdOn + ' 天 · ' + days.length + ' 套')
+    : ('按天 · 练 ' + days.length + ' 天' + (restQuota ? (' · 可休 ' + restQuota + ' 天') : '')))
     + ' · 共 ' + taskCount + ' 项任务';
   const selN = Object.keys(d.sel || {}).filter(function (k) { return d.sel[k]; }).length;
 
@@ -163,14 +161,14 @@ function renderLifePhaseEditModal() {
         + ' data-change="lifePhaseEditDays" data-change-args=\'["@value"]\'>'
         + '<button class="lg-pm-stepbtn" data-act="lifePhaseEditDaysStep" data-args=\'[5]\' aria-label="多 5 天">＋</button></div>'
         + '<span class="lg-pm-hint">1–365 天</span></div>'
-        + '<div class="lg-pm-box"><span class="lg-pm-lab">宽限天数</span>'
+        + '<div class="lg-pm-box"><span class="lg-pm-lab">休息天数</span>'
         + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseEditGraceStep" data-args=\'[-1]\' aria-label="少 1 天">−</button>'
-        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="0" max="30" value="' + (Number(d.graceDays) || 0) + '"'
+        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="0" max="365" value="' + restQuota + '"'
         + ' data-change="lifePhaseEditGrace" data-change-args=\'["@value"]\'>'
         + '<button class="lg-pm-stepbtn" data-act="lifePhaseEditGraceStep" data-args=\'[1]\' aria-label="多 1 天">＋</button></div>'
-        + '<span class="lg-pm-hint">漏一天先用宽限顶</span></div>'
+        + '<span class="lg-pm-hint">哪天没练自动抵扣</span></div>'
         + '</div>';
-      h += '<div class="lg-pm-hint">改小天数不会把进行中的阶段直接判完成；小于已打卡天数会被拒绝。</div>';
+      h += '<div class="lg-pm-hint">休息不用预先挑星期几：哪天没练就自动算休息，周六也能照常练。改小天数不会把进行中的阶段直接判完成；小于已打卡天数会被拒绝。</div>';
     }
     h += '</div>';
   }
@@ -263,7 +261,7 @@ function lifePhaseEditDaysStep(delta) {
 }
 function lifePhaseEditGraceStep(delta) {
   if (!_phEdit) return;
-  _phEdit.graceDays = Math.min(30, Math.max(0, Math.round((Number(_phEdit.graceDays) || 0) + (Number(delta) || 0))));
+  _phEdit.graceDays = Math.min(365, Math.max(0, Math.round((Number(_phEdit.graceDays) || 0) + (Number(delta) || 0))));
   renderLifePhaseEditModal();
 }
 function lifePhaseEditPage(dir) {

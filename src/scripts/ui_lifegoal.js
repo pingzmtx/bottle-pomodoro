@@ -383,7 +383,8 @@ function renderLifeGoals() {
   const secHtml = function (label, items) {
     let h = '<div class="lg-sec">';
     h += '<div class="lg-sec-head"><span>' + label + '</span><span class="lg-sec-n">' + items.length + '</span></div>';
-    h += '<div class="lg-group">';
+    const allA = items.length && items.every(function (x) { return x && x.progressSource === 'plan'; });
+    h += '<div class="lg-group' + (allA ? ' lg-group--a' : '') + '">';
     items.forEach(function (g) { h += lifeGoalCardHtml(g, ctx, TF); });
     h += '</div></div>';
     return h;
@@ -668,6 +669,10 @@ function toggleLifeDone() {
 
 function lifeGoalCardHtml(g, ctx, TF) {
   const prog = TF ? TF.lifeGoalProgress(g, ctx) : { pct: null, measured: false };
+  /* 训练目标整卡走方案 A（白卡 + 进度条 + 内嵌今日任务），不再套普通目标卡壳子 */
+  if (g.progressSource === 'plan' && typeof lifeGoalPlanCardHtml === 'function') {
+    return lifeGoalPlanCardHtml(g, ctx, TF, prog);
+  }
   const timePct = TF ? TF.lifeGoalTimePct(g, ctx) : null;
   const pace = TF ? TF.lifeGoalPace(prog, timePct) : null;
   const area = (appData.lifeAreas || []).filter(function (a) { return a.id === g.areaId; })[0];
@@ -827,8 +832,6 @@ function lifeGoalCardHtml(g, ctx, TF) {
       JSON.stringify([g.id]) + '\' data-stop="1">↻ 再来一次</button>';
   }
 
-  /* 训练阶段框（阶段名 / 第几天 / 草稿 / 0 阶段都在 ui_goal_card.js，不另算百分比） */
-  if (g.progressSource === 'plan' && typeof lifeGoalCardPlanHtml === 'function') h += lifeGoalCardPlanHtml(g, ctx, TF, prog);
 
   /* 100% 了还叫「在做」，是这套系统里最伤人的一处 ———
      用户明明做完了，页面还在问「你要不要继续」，而弹窗里又没有「达成」这个选项。

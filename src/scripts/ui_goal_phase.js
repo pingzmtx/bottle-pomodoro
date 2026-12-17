@@ -4,7 +4,7 @@
  * 已打几天 / 是否走完 / 影响算式）全部走 goal_phases.js 的纯函数，这里只做「收输入 + 出撤销」。
  * 撤销一律 12 秒：showToast 是队列，前面可能排着「已保存」的 3.4s。
  * 不写 confirm/alert：删除、清空、结束都是「立即生效 + toast 可点回」。
- * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+21 更多）
+ * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+20 更多）
  * ============================================================ */
 const LIFE_UNDO_MS = 12000;
 const LIFE_PHASE_WEEK_CN = ['', '一', '二', '三', '四', '五', '六', '日'];
@@ -127,12 +127,13 @@ function openLifePhaseModal(kind, goalId, phaseId) {
   _phUi = {
     kind: String(kind || 'next'), goalId: g.id, phaseId: ph ? ph.id : null,
     src: ph ? 'copy' : 'blank', name: '',
-    totalDays: 30, graceDays: 2, restWeekdays: [6, 7],
+    totalDays: 30, graceDays: 7,
     clearReset: false, endKind: 'closed', dayNo: 1
   };
   if (_phUi.kind === 'next') {
     _phUi.name = '阶段 ' + lifePhaseNoOf(list);
-    _phUi.graceDays = ph ? Math.max(0, Number(ph.graceDays) || 0) : 2;
+    _phUi.totalDays = ph ? Math.max(1, Number(ph.totalDays) || 30) : 30;
+    _phUi.graceDays = ph ? Math.max(0, Number(ph.graceDays) || 0) : 7;
   }
   if (_phUi.kind === 'end' && ph) {
     _phUi.endKind = (typeof lifePhaseExhausted === 'function' && lifePhaseExhausted(ph)) ? 'completed' : 'closed';
@@ -211,11 +212,8 @@ function renderLifePhaseModal() {
         ? ('照抄「' + escapeHtml(lifePhaseTitle(srcPhase)) + '」的每天标题与任务；打卡与答案留在历史里')
         : '还没有可复制的阶段，会按空白处理') + '</div>';
     } else {
-      const rest = (u.restWeekdays || []).slice().sort(function (a, b) { return a - b; });
-      const trainDays = (typeof lifePhaseTrainDaysInSpan === 'function')
-        ? lifePhaseTrainDaysInSpan(spanDays, rest, today) : spanDays;
-      const restDays = Math.max(0, spanDays - trainDays);
-      const restNames = rest.map(function (k) { return LIFE_PHASE_WEEK_CN[k]; }).join('、');
+      const restDays = Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0)));
+      const trainDays = Math.max(1, spanDays - restDays);
       h += '<div class="lg-pm-grid2">'
         + '<div class="lg-pm-box"><span class="lg-pm-lab">这个阶段多少天</span>'
         + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[-5]\' aria-label="少 5 天">−</button>'
@@ -223,26 +221,17 @@ function renderLifePhaseModal() {
         + ' data-change="lifePhaseStartDays" data-change-args=\'["@value"]\'>'
         + '<button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[5]\' aria-label="多 5 天">＋</button></div>'
         + '<span class="lg-pm-hint">含休息日，1–365 天</span></div>'
-        + '<div class="lg-pm-box"><span class="lg-pm-lab">宽限天数</span>'
+        + '<div class="lg-pm-box"><span class="lg-pm-lab">休息天数</span>'
         + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseStartGraceStep" data-args=\'[-1]\' aria-label="少 1 天">−</button>'
-        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="0" max="30" value="' + (Number(u.graceDays) || 0) + '"'
+        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="0" max="' + Math.max(0, spanDays - 1) + '" value="' + restDays + '"'
         + ' data-change="lifePhaseStartGrace" data-change-args=\'["@value"]\'>'
         + '<button class="lg-pm-stepbtn" data-act="lifePhaseStartGraceStep" data-args=\'[1]\' aria-label="多 1 天">＋</button></div>'
-        + '<span class="lg-pm-hint">漏一天先用宽限顶</span></div>'
+        + '<span class="lg-pm-hint">哪天没练自动抵扣</span></div>'
         + '</div>';
-      h += '<div class="lg-pm-lab lg-pm-lab--mt">每周休息日</div><div class="lg-pm-wds">';
-      [1, 2, 3, 4, 5, 6, 7].forEach(function (k) {
-        const on = rest.indexOf(k) >= 0;
-        h += '<button class="lg-pm-wd' + (on ? ' on' : '') + '" data-act="lifePhaseStartRestDay" data-args=\'' + JSON.stringify([k]) + '\''
-          + ' aria-pressed="' + (on ? 'true' : 'false') + '">周' + LIFE_PHASE_WEEK_CN[k] + '</button>';
-      });
-      h += '</div>';
       h += '<div class="lg-pm-hint lg-pm-restsum">' + escapeHtml(
-        trainDays < 1
-          ? '一周至少要留一天训练'
-          : (spanDays + ' 天里训练 ' + trainDays + ' 天 · 休息 ' + restDays + ' 天' + (rest.length ? ('（每周' + restNames + '休息）') : '（每天都练）'))
+        spanDays + ' 天里练 ' + trainDays + ' 天 · 休息 ' + restDays + ' 天（哪天没练就自动算休息，周六也能练）'
       ) + '</div>';
-      h += '<div class="lg-pm-hint">休息日不打卡、不扣宽限。宽限用完再漏一天，这个阶段会自动停在这里（已打的卡仍计入进度）。</div>';
+      h += '<div class="lg-pm-hint">休息额度用完后再漏一天，这个阶段会自动停在这里（已打的卡仍计入进度）。</div>';
     }
     h += '</div>';
 
@@ -250,9 +239,9 @@ function renderLifePhaseModal() {
     if (typeof lifePhaseNextPlan === 'function') {
       let res = null;
       try {
+        const restP = Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0)));
         const probe = { source: (u.src === 'copy') ? 'copy' : 'blank', name: u.name, mode: 'sequence',
-          totalDays: spanDays, graceDays: Number(u.graceDays) || 0,
-          restWeekdays: (u.src === 'blank') ? (u.restWeekdays || []).slice() : [],
+          totalDays: Math.max(1, spanDays - restP), graceDays: restP,
           weekdays: [], today: today };
         if (probe.source === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) probe.fromPhaseId = av.id; }
         res = lifePhaseNextPlan(g, list, probe);
@@ -329,20 +318,20 @@ function lifePhaseStartDaysStep(delta) {
 }
 function lifePhaseStartGraceStep(delta) {
   if (!_phUi) return;
-  _phUi.graceDays = Math.min(30, Math.max(0, Math.round((Number(_phUi.graceDays) || 0) + (Number(delta) || 0))));
+  const maxRest = Math.max(0, Math.min(365, Math.round(Number(_phUi.totalDays) || 30) - 1));
+  _phUi.graceDays = Math.min(maxRest, Math.max(0, Math.round((Number(_phUi.graceDays) || 0) + (Number(delta) || 0))));
   renderLifePhaseModal();
 }
-function lifePhaseStartDays(v) { if (!_phUi) return; _phUi.totalDays = Math.min(365, Math.max(1, Math.round(Number(v) || 30))); renderLifePhaseModal(); }
-function lifePhaseStartGrace(v) { if (!_phUi) return; _phUi.graceDays = Math.min(30, Math.max(0, Math.round(Number(v) || 0))); renderLifePhaseModal(); }
-function lifePhaseStartRestDay(dayNo) {
+function lifePhaseStartDays(v) {
   if (!_phUi) return;
-  const d = Math.round(Number(dayNo) || 0);
-  if (d < 1 || d > 7) return;
-  const arr = (_phUi.restWeekdays || []).slice();
-  const i = arr.indexOf(d);
-  if (i >= 0) arr.splice(i, 1); else arr.push(d);
-  arr.sort(function (a, b) { return a - b; });
-  _phUi.restWeekdays = arr;
+  _phUi.totalDays = Math.min(365, Math.max(1, Math.round(Number(v) || 30)));
+  _phUi.graceDays = Math.min(Math.max(0, _phUi.totalDays - 1), Math.max(0, Math.round(Number(_phUi.graceDays) || 0)));
+  renderLifePhaseModal();
+}
+function lifePhaseStartGrace(v) {
+  if (!_phUi) return;
+  const maxRest = Math.max(0, Math.min(365, Math.round(Number(_phUi.totalDays) || 30) - 1));
+  _phUi.graceDays = Math.min(maxRest, Math.max(0, Math.round(Number(v) || 0)));
   renderLifePhaseModal();
 }
 function lifePhaseStartNext() {
@@ -353,15 +342,13 @@ function lifePhaseStartNext() {
   const phases = lifePhaseOfGoal(g.id);
   const today = lifePhaseToday();
   const spanDays = Math.min(365, Math.max(1, Math.round(Number(u.totalDays) || 30)));
-  const rest = (u.restWeekdays || []).slice().sort(function (a, b) { return a - b; });
-  if (u.src === 'blank') {
-    const train = (typeof lifePhaseTrainDaysInSpan === 'function') ? lifePhaseTrainDaysInSpan(spanDays, rest, today) : spanDays;
-    if (rest.length >= 7 || train < 1) { showToast('一周至少要留一天训练'); return; }
-  }
+  const restDays = Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0)));
+  const trainDays = Math.max(1, spanDays - restDays);
+  if (u.src === 'blank' && trainDays < 1) { showToast('至少要留一天训练'); return; }
   const input = {
     source: (u.src === 'copy') ? 'copy' : 'blank', name: String(u.name || '').trim(),
-    mode: 'sequence', totalDays: spanDays, graceDays: Number(u.graceDays) || 0,
-    restWeekdays: (u.src === 'blank') ? rest : [], weekdays: [], today: today
+    mode: 'sequence', totalDays: trainDays, graceDays: restDays,
+    weekdays: [], today: today
   };
   if (u.src === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) input.fromPhaseId = av.id; }
   const res = (typeof lifePhaseNextPlan === 'function') ? lifePhaseNextPlan(g, phases, input) : null;
@@ -503,7 +490,6 @@ function openLifePhaseEdit(phaseId) {
     id: p.id, name: String(p.name || ''), mode: p.mode === 'weekly' ? 'weekly' : 'sequence',
     totalDays: total, graceDays: Math.max(0, Number(p.graceDays) || 0),
     weekdays: (Array.isArray(p.weekdays) ? p.weekdays : []).slice(),
-    restWeekdays: (typeof lifePhaseRestWeekdays === 'function') ? lifePhaseRestWeekdays(p) : [],
     days: days, openDay: days.length ? 0 : -1,
     setOpen: false, page: 0, showAll: false,
     selectMode: false, sel: {},
@@ -548,9 +534,8 @@ function lifePhaseSaveEdit() {
   p.name = String(d.name || '').trim().slice(0, maxLen) || lifePhaseTitle(p);
   p.mode = d.mode === 'weekly' ? 'weekly' : 'sequence';
   p.weekdays = p.mode === 'weekly' ? (d.weekdays || []).slice().sort(function (a, b) { return a - b; }) : [];
-  p.restWeekdays = (p.mode === 'weekly') ? []
-    : ((typeof lifePhaseRestWeekdays === 'function') ? lifePhaseRestWeekdays(p) : (Array.isArray(p.restWeekdays) ? p.restWeekdays : []));
-  p.graceDays = p.mode === 'weekly' ? 0 : Math.min(30, Math.max(0, Number(d.graceDays) || 0));
+  p.restWeekdays = [];
+  p.graceDays = p.mode === 'weekly' ? 0 : Math.min(365, Math.max(0, Math.round(Number(d.graceDays) || 0)));
   p.totalDays = days.length;
   p.days = days;
   if (d.logPatch) p.log = d.logPatch;
