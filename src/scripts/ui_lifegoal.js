@@ -1458,9 +1458,15 @@ function deleteLifeGoal(id) {
   if (Array.isArray(appData.lifePhases)) {
     for (let pi = appData.lifePhases.length - 1; pi >= 0; pi--) {
       const pp = appData.lifePhases[pi];
-      if (pp && idEq(pp.goalId, g.id)) { phaseSnaps.unshift({ idx: pi, phase: pp }); appData.lifePhases.splice(pi, 1); }
+      if (pp && idEq(pp.goalId, g.id)) {
+        if (pp.uid && typeof tombstone === 'function') tombstone(pp.uid, 'ph');
+        phaseSnaps.unshift({ idx: pi, phase: pp });
+        appData.lifePhases.splice(pi, 1);
+      }
     }
   }
+  /* 目标和阶段都要写墓碑，否则另一台设备一同步就把删掉的推回来 */
+  if (g.uid && typeof tombstone === 'function') tombstone(g.uid, 'lg');
 
   _lifeGoalUndo = { goal: g, idx: idx, orderIdx: orderIdx, todos: relinked, phases: phaseSnaps, timer: null };
   saveData();
@@ -1491,6 +1497,15 @@ function undoDeleteLifeGoal() {
     if (!it || !it.phase) return;
     appData.lifePhases.splice(Math.min(it.idx, appData.lifePhases.length), 0, it.phase);
   });
+  /* 撤销 = 恢复，墓碑要摘掉并重新打戳，不然同步会把刚恢复的当成已删 / 旧版本 */
+  if (typeof untombstone === 'function') {
+    untombstone(u.goal.uid);
+    (u.phases || []).forEach(function (it) { if (it && it.phase) untombstone(it.phase.uid); });
+  }
+  if (typeof touchRecord === 'function') {
+    touchRecord(u.goal);
+    (u.phases || []).forEach(function (it) { if (it && it.phase) touchRecord(it.phase); });
+  }
   /* 习惯镜像跟着回来：删除时被摘掉的那条，恢复后重新指回这个目标 */
   if (u.goal.habitId) syncHabitLink(u.goal, null);
   _lifeGoalUndo = null;

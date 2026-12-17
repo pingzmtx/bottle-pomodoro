@@ -18,7 +18,7 @@
  *   - 数据健康：数值防御 sanitizeNumericSettings、sanitizeTreeData、runDataHealthCheck
  *   - 沉浸式专注：immersiveFocus 冒险存档字段与老数据兼容（剧本库/随机剧本已迁移至 06-immersive.js）
  *   - 白帽优化：极简模式/难度档位（档位=时长：简单10/中等25/沉浸式50/大师90分钟）/休息仪式/人机排行榜 的数据字段、词库池与 BOT 玩家配置
- * 函数索引（TOC）：__set__saveCtx/_dataScale/healAppArrays/bioListRef/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry（+71 更多）
+ * 函数索引（TOC）：__set__saveCtx/_dataScale/healAppArrays/bioListRef/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry（+72 更多）
  * ============================================================ */
 
 const STORAGE_KEY = 'tomato_focus_v3';
@@ -1461,6 +1461,14 @@ function isTombstoned(uid) {
     if (idEq(appData.tombstones[i] && appData.tombstones[i].uid, uid)) return true;
   }
   return false;
+}
+
+/* 撤销删除时摘掉墓碑：留着的话下一次同步合并会把刚恢复的记录当成已删清掉。 */
+function untombstone(uid) {
+  if (!uid || !Array.isArray(appData.tombstones)) return false;
+  var before = appData.tombstones.length;
+  appData.tombstones = appData.tombstones.filter(function (t) { return !(t && idEq(t.uid, uid)); });
+  return appData.tombstones.length !== before;
 }
 
 /* 给一条老记录补契约字段。uid 必须是**确定性**的：同一条记录重复迁移得到同一个 uid，
