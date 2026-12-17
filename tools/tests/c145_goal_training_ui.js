@@ -69,7 +69,9 @@
   var t0 = c0 ? String(c0.textContent || '') : '';
   ok('A1 0 阶段卡片显示「待开始训练」', t0.indexOf('待开始训练') >= 0, t0.slice(0, 80));
   ok('A2 0 阶段不再显示「待衡量」', t0.indexOf('待衡量') < 0, t0.slice(0, 80));
-  ok('A3 0 阶段有阶段框「还没开始训练」', t0.indexOf('还没开始训练') >= 0 && t0.indexOf('点开开始第一阶段') >= 0, t0.slice(0, 120));
+  ok('A3 0 阶段有训练区「还没开始训练」+「＋ 开始第一阶段」', t0.indexOf('还没开始训练') >= 0 && t0.indexOf('开始第一阶段') >= 0, t0.slice(0, 120));
+  ok('A5 0 阶段训练区可直接开始第一阶段（不先进详情）', !!c0 && !!c0.querySelector('.lg-cplan [data-act="openLifePhaseModal"]'), c0 ? String(c0.innerHTML).slice(-200) : '');
+  ok('A6 训练区外层截断冒泡（不能点任务就开详情）', !!c0 && !!c0.querySelector('.lg-cplan[data-stop="1"]'), '');
   ok('A4 0 阶段 meta 有「训练进度」', t0.indexOf('训练进度') >= 0, t0.slice(0, 80));
 
   /* —— B 有阶段卡片：阶段框 + 不重复阶段名 —— */
@@ -78,6 +80,9 @@
   ok('B1 卡片有阶段框（阶段名 + 第 1/1 天）', t1.indexOf('阶段 1') >= 0 && /第 1\/1 天/.test(t1), t1.slice(0, 120));
   ok('B2 卡片有累计行（累计 0/1 天）', t1.indexOf('累计 0/1 天') >= 0, t1.slice(0, 160));
   ok('B3 不会出现「阶段 1 · 阶段 1」重复', t1.indexOf('阶段 1 · 阶段 1') < 0, t1.slice(0, 120));
+  ok('B4 卡片有训练区（阶段摘要 + 查看计划）', !!c1 && !!c1.querySelector('.lg-cplan')
+    && t1.indexOf('已打 0 天') >= 0 && t1.indexOf('查看计划') >= 0, t1.slice(0, 200));
+  ok('B5 训练区有编辑训练内容入口', !!c1 && !!c1.querySelector('.lg-cplan [data-act="openLifePhaseEdit"]'), '');
 
   /* —— C 详情 0 阶段：一个空状态卡，不堆三重空话 —— */
   if (typeof openLifeGoalDetail === 'function') openLifeGoalDetail(g0.id);
@@ -105,17 +110,24 @@
   if (typeof lifeGoalDetailToggleSrc === 'function') lifeGoalDetailToggleSrc();
   if (typeof closeLifeGoalDetail === 'function') closeLifeGoalDetail();
 
-  /* —— E 今日训练块：类型标签 / 链接放行 / 阅读页正文 —— */
-  var html = (typeof lifeTrainingHtml === 'function') ? String(lifeTrainingHtml() || '') : '';
-  ok('E1 今日训练块渲染出这一阶段', html.indexOf('C145 有阶段目标') >= 0 && html.indexOf('第 1/1 天') >= 0, html.slice(0, 120));
-  ok('E2 四种任务都有类型标签', ['阅读', '书写', '专注', '链接'].every(function (s) { return html.indexOf('lg-tr-ty">' + s) >= 0; }), html.slice(0, 200));
-  ok('E3 必做标记只在必做项上', html.split('lg-tr-req').length - 1 === 3, html.split('lg-tr-req').length - 1);
-  ok('E4 阅读任务有「开始阅读」入口', html.indexOf('data-act="openLifeTrainRead"') >= 0, '');
-  ok('E5 专注任务显示「开始 30 分钟」', html.indexOf('开始 30 分钟') >= 0, '');
-  ok('E6 链接任务自动补 https 且带 target/rel', html.indexOf('href="https://example.com/post"') >= 0
+  /* —— E 计划页不再渲染训练块；训练内容外显在目标卡里 —— */
+  ok('E1 计划页不再有训练容器', !document.getElementById('planTrainingToday') && !document.getElementById('lifeTrainingToday'), '');
+  var planView = document.getElementById('planTodoView');
+  ok('E2 计划页文本里不出现训练目标', !planView || String(planView.textContent || '').indexOf('C145 有阶段目标') < 0, '');
+  var cNow = cardOf(g1.id);
+  var html = cNow ? String(cNow.innerHTML || '') : '';
+  ok('E3 目标卡的训练区渲染出今天', html.indexOf('lg-cplan') >= 0 && html.indexOf('第 1/1 天') >= 0, html.slice(0, 160));
+  ok('E4 四种任务都有类型标签', ['阅读', '书写', '专注', '链接'].every(function (s) { return html.indexOf('lg-tr-ty">' + s) >= 0; }), html.slice(0, 200));
+  ok('E5 必做标记只在必做项上', html.split('lg-tr-req').length - 1 === 3, html.split('lg-tr-req').length - 1);
+  ok('E6 勾选框直接写 log（data-act=lifeTrainToggle）', html.indexOf('data-act="lifeTrainToggle"') >= 0, '');
+  ok('E7 阅读任务有「开始阅读」入口', html.indexOf('data-act="openLifeTrainRead"') >= 0, '');
+  ok('E8 专注任务显示「开始 30 分钟」', html.indexOf('开始 30 分钟') >= 0, '');
+  ok('E9 链接任务自动补 https 且带 target/rel', html.indexOf('href="https://example.com/post"') >= 0
     && html.indexOf('target="_blank"') >= 0 && html.indexOf('rel="noopener noreferrer"') >= 0, '');
-  ok('E7 书写框带 data-input/data-change（自动存）', html.indexOf('data-input="lifeTrainBuffer"') >= 0 && html.indexOf('data-change="lifeTrainAnswer"') >= 0, '');
-  ok('E8 必做没全勾时「完成今天」是禁用的', html.indexOf('disabled') >= 0, '');
+  ok('E10 书写框带 data-input/data-change（自动存）', html.indexOf('data-input="lifeTrainBuffer"') >= 0 && html.indexOf('data-change="lifeTrainAnswer"') >= 0, '');
+  ok('E11 必做没全勾时「完成今天」是禁用的', html.indexOf('disabled') >= 0, '');
+  ok('E12 卡片不再重复写「累计」（由训练区承担）', String(cNow ? cNow.textContent : '').split('累计 0/1 天').length - 1 === 1,
+    String(cNow ? cNow.textContent : '').slice(0, 160));
 
   var bridge = document.createElement('div');
   bridge.innerHTML = '<div id="lgReadBody"></div><div id="lgReadFoot"></div><h3 id="lgReadTitle"></h3><div id="lifeReadBox"></div>';
@@ -126,14 +138,14 @@
     var rb = document.getElementById('lgReadBody');
     readRes = rb ? String(rb.innerHTML || '') : '';
   }
-  ok('E9 阅读页按块渲染（标题/列表/引用/段落）', !!readRes && readRes.indexOf('lg-read-h') >= 0
+  ok('E13 阅读页按块渲染（标题/列表/引用/段落）', !!readRes && readRes.indexOf('lg-read-h') >= 0
     && readRes.indexOf('lg-read-ul') >= 0 && readRes.indexOf('lg-read-quote') >= 0 && readRes.indexOf('lg-read-p') >= 0,
     String(readRes || '').slice(0, 120));
-  ok('E10 阅读页正文里的尖括号被转义', !!readRes && readRes.indexOf('&lt;b&gt;') >= 0 && readRes.indexOf('<b>不该') < 0, String(readRes || '').slice(0, 160));
+  ok('E14 阅读页正文里的尖括号被转义', !!readRes && readRes.indexOf('&lt;b&gt;') >= 0 && readRes.indexOf('<b>不该') < 0, String(readRes || '').slice(0, 160));
   if (typeof closeLifeTrainRead === 'function') closeLifeTrainRead();
   bridge.parentNode.removeChild(bridge);
 
-  /* —— F 按周循环：本周 x 次 · 累计 y 次 —— */
+  /* —— F 按周循环：卡片训练区显示「每周 N 次 · 本周已打卡 k 次」+ 非训练日休息 —— */
   var pw = {
     id: 'p_c145_w', uid: 'ph_c145_w', goalId: g1.id, no: 2, name: '每周一三五',
     mode: 'weekly', totalDays: 3, graceDays: 0, weekdays: [1, 2, 3, 4, 5, 6, 7],
@@ -146,11 +158,23 @@
   pw.log = log;
   p1.status = 'closed'; p1.closedReason = 'stopped'; p1.endedAt = today;
   appData.lifePhases.push(pw);
-  var htmlW = (typeof lifeTrainingHtml === 'function') ? String(lifeTrainingHtml() || '') : '';
-  /* 组头改成「每周 N 次 · 本周已打卡 k 次」+ 下方阶段统计（与 Demo 的信息顺序一致） */
-  ok('F1 按周组头显示「每周 7 次 · 本周已打卡 1 次」与累计', htmlW.indexOf('每周 7 次 · 本周已打卡 1 次') >= 0
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  var cW = cardOf(g1.id);
+  var htmlW = cW ? String(cW.textContent || '') : '';
+  ok('F1 按周训练区显示「每周 7 次 · 本周已打卡 1 次」与累计', htmlW.indexOf('每周 7 次 · 本周已打卡 1 次') >= 0
     && htmlW.indexOf('已打卡 1 次 · 累计 1/') >= 0, htmlW.slice(0, 220));
   ok('F2 按周阶段标题用的是「阶段 2 · 每周一三五」', htmlW.indexOf('阶段 2 · 每周一三五') >= 0, htmlW.slice(0, 160));
+
+  /* 非训练日（今天不在 weekdays 里）→ 卡片只给一条「今天休息」 */
+  var jsDay = ((new Date(today + 'T00:00:00').getDay() + 6) % 7) + 1;
+  var otherDay = jsDay === 7 ? 1 : jsDay + 1;
+  pw.weekdays = [otherDay];
+  pw.log = {};
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  var cRest = cardOf(g1.id);
+  var restTxt = cRest ? String(cRest.textContent || '') : '';
+  ok('F3 weekly 非训练日显示「今天休息」且不出任务', restTxt.indexOf('今天休息') >= 0
+    && restTxt.indexOf('lg-tr-task') < 0 && !cRest.querySelector('.lg-tr-task'), restTxt.slice(0, 200));
 
   /* —— 收尾：恢复 appData —— */
   appData.lifePhases = bakPhases;

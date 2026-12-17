@@ -1,10 +1,10 @@
 // @layer: L1
-/* ===== 模块: ui_goal_training.js | 职责: 今日训练块（计划 tab + 目标 tab 两个宿主）+ 任务类型（阅读页 / 链接 / 专注 / 书写）+ 完成今天 | 分组: ui =====
- * 为什么两个宿主一份渲染：计划 tab 的「今日计划」与目标 tab 是同一批阶段数据，
- * 各写一份必然分叉（谁先改谁生效）。任务行不写 todos —— 它是目标下的阶段内容，
- * 塞进 todos 会污染日历 / 时间块 / 统计口径；「专注」只做跳转，不代用户开计时器。
- * 没有 active 阶段时 innerHTML 留空（CSS :empty 隐藏），页面高度逐像素不变。
- * 函数索引（TOC）：lifeTrainDayOf/lifeTrainEntry/lifeTrainFlushAnswers/lifeTrainTaskBody/lifeTrainTaskRow/lifeTrainGuideHtml/lifeTrainingHtml/renderLifeTrainingBlock/renderPlanTrainingToday/lifeTrainRefresh/lifeTrainBuffer/lifeTrainAnswer（+10 更多）
+/* ===== 模块: ui_goal_training.js | 职责: 目标卡训练区的任务行 + 任务类型（阅读页 / 链接 / 专注 / 书写）+ 完成今天 | 分组: ui =====
+ * 为什么不再有独立训练块：训练内容只在目标卡里外显（见 ui_goal_card.js 的 lifeGoalCardPlanHtml），
+ * 计划页首屏不插任何训练区，这里只保留宿主无关的任务行渲染与打卡动作。
+ * 任务行不写 todos —— 它是目标下的阶段内容，塞进 todos 会污染日历 / 时间块 / 统计口径；
+ * 「专注」只做跳转，不代用户开计时器。renderPlanTrainingToday 是空实现，只为旧调用点不报错。
+ * 函数索引（TOC）：lifeTrainDayOf/lifeTrainEntry/lifeTrainFlushAnswers/lifeTrainTaskBody/lifeTrainTaskRow/renderPlanTrainingToday/lifeTrainRefresh/lifeTrainBuffer/lifeTrainAnswer/lifeTrainToggle/lifeTrainCompleteDay/lifeTrainConfirmDone（+7 更多）
  * ============================================================ */
 let _lifeTrainAns = Object.create(null);   /* phaseId|taskId → 未落盘的书写文本（输入中不写 appData） */
 let _lifeRead = null;                      /* 阅读页状态：{ phaseId, dateKey, taskId, dayNo } */
@@ -82,7 +82,7 @@ function lifeTrainTaskRow(g, p, dateKey, entry, t, idx) {
   let h = '<div class="lg-tr-task' + (checked ? ' done' : '') + '">';
   h += '<button class="lg-tr-check" data-act="lifeTrainToggle" data-args=\''
     + JSON.stringify([p.id, dateKey, tid, checked ? '' : '1']) + '\''
-    + ' aria-label="' + escapeHtml((checked ? '取消 ' : '勾上 ') + title) + '">'
+    + ' data-stop="1" aria-label="' + escapeHtml((checked ? '取消 ' : '勾上 ') + title) + '">'
     + '<span class="lg-tick' + (checked ? ' on' : '') + '"></span></button>';
   h += '<div class="lg-tr-main">';
   h += '<div class="lg-tr-hd"><span class="lg-tr-ty">' + escapeHtml((typeof lifeTrainTypeLabel === 'function') ? lifeTrainTypeLabel(ty) : ty)
@@ -92,128 +92,11 @@ function lifeTrainTaskRow(g, p, dateKey, entry, t, idx) {
   h += '</div></div>';
   return h;
 }
-/* 无 active 阶段的训练目标：轻量引导卡，不能因为「还没开始」就彻底消失让人找不到 */
-function lifeTrainGuideHtml(g, draft) {
-  let h = '<div class="lg-tr-group lg-tr-group--guide">';
-  h += '<div class="lg-tr-head">'
-    + '<button class="lg-tr-headbtn" data-act="openLifeGoalDetail" data-args=\'' + JSON.stringify([g.id]) + '\'>'
-    + '<span class="lg-tr-gt">' + escapeHtml(g.title || '目标') + '</span>'
-    + '<span class="lg-tr-ph">' + escapeHtml(draft
-      ? ((typeof lifeTrainPhaseLabel === 'function' ? lifeTrainPhaseLabel(draft) : '阶段 1') + ' · 草稿还没开始')
-      : '还没开始训练') + '</span>'
-    + '</button><span class="lg-tr-x" aria-hidden="true">›</span></div>';
-  h += '<div class="lg-tr-foot">';
-  if (draft) {
-    h += '<button class="lg-btn primary" data-act="lifePhaseActivate" data-args=\'' + JSON.stringify([draft.id]) + '\'>开始这一阶段</button>';
-  } else {
-    h += '<button class="lg-btn primary" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['next', g.id, null]) + '\'>开始第一阶段</button>';
-  }
-  h += '</div></div>';
-  return h;
-}
-function lifeTrainingHtml() {
-  if (typeof lifePhaseSlotOn !== 'function' || typeof lifePhasesAll !== 'function') return '';
-  const today = getTodayStr();
-  const goals = (typeof lifeGoalsOf === 'function') ? lifeGoalsOf() : (appData.lifeGoals || []);
-  let h = '';
-  goals.forEach(function (g) {
-    if (!g || (g.status || 'active') !== 'active') return;
-    const list = (typeof lifePhasesOf === 'function') ? lifePhasesOf(g.id) : [];
-    const p = list.filter(function (x) { return x && x.status === 'active'; })[0];
-    /* 训练口径但还没开始任何阶段：给一张引导卡（草稿直接「开始这一阶段」） */
-    if (!p) {
-      if (g.progressSource === 'plan') {
-        const draft = list.filter(function (x) { return x && x.status === 'draft'; })[0] || null;
-        h += lifeTrainGuideHtml(g, draft);
-      }
-      return;
-    }
-    const info = lifeTrainDayOf(p, today);
-    const isWeekly = p.mode === 'weekly';
-    if (!info) {
-      /* 按周循环的非训练日：只留安静一行，不出现任务也不扣值 */
-      if (isWeekly) {
-        h += '<div class="lg-tr-rest"><span class="lg-tr-gt">' + escapeHtml(g.title || '目标') + '</span>'
-          + '<span class="lg-tr-ph">今天休息</span></div>';
-      } else if (typeof lifePhaseExhausted === 'function' && lifePhaseExhausted(p)) {
-        /* 按天阶段已走完但还没结束：给一条明路，别让今日块突然消失 */
-        h += '<div class="lg-tr-group"><div class="lg-tr-head">'
-          + '<button class="lg-tr-headbtn" data-act="openLifeGoalDetail" data-args=\'' + JSON.stringify([g.id]) + '\'>'
-          + '<span class="lg-tr-gt">' + escapeHtml(g.title || '目标') + '</span>'
-          + '<span class="lg-tr-ph">' + escapeHtml((typeof lifeTrainPhaseLabel === 'function') ? lifeTrainPhaseLabel(p) : lifePhaseTitle(p))
-          + ' · 已走完</span></button><span class="lg-tr-x" aria-hidden="true">›</span></div>'
-          + '<div class="lg-tr-foot"><button class="lg-btn primary" data-act="openLifePhaseModal" data-args=\''
-          + JSON.stringify(['next', g.id, null]) + '\'>开下一阶段</button>'
-          + '<button class="lg-btn" data-act="openLifeGoalDetail" data-args=\'' + JSON.stringify([g.id]) + '\'>查看全部计划</button></div></div>';
-      }
-      return;
-    }
-    const dateKey = today;
-    const entry = (p.log && p.log[dateKey]) ? p.log[dateKey] : { day: info.dayNo, checks: {}, answers: {}, doneAt: 0, status: 'open' };
-    const checks = (entry.checks && typeof entry.checks === 'object') ? entry.checks : {};
-    const doneToday = entry.status === 'done';
-    const tasks = (info.day && Array.isArray(info.day.tasks)) ? info.day.tasks : [];
-    const total = Math.max(1, Number(p.totalDays) || 1);
-    const label = (typeof lifeTrainPhaseLabel === 'function') ? lifeTrainPhaseLabel(p) : lifePhaseTitle(p);
-    const doneAll = (typeof lifePhaseDoneDays === 'function') ? lifePhaseDoneDays(p) : 0;
-    const wkDone = (typeof lifeTrainWeekDone === 'function') ? lifeTrainWeekDone(p, today) : 0;
-    const sums = (typeof lifePhasePlanSums === 'function')
-      ? lifePhasePlanSums(g, lifePhasesAll(), { today: today }) : null;
-    const cumDone = (sums && sums.doneDays !== undefined) ? sums.doneDays : doneAll;
-    const cumPlan = (sums && sums.plannedDays !== undefined) ? sums.plannedDays : total;
-    const wdN = Array.isArray(p.weekdays) ? p.weekdays.length : 0;
-    const dayLine = isWeekly
-      ? ('每周 ' + wdN + ' 次 · 本周已打卡 ' + wkDone + ' 次')
-      : ('第 ' + Math.min(info.dayNo, total) + '/' + total + ' 天');
-    const statLine = isWeekly
-      ? ('已打卡 ' + doneAll + ' 次 · 累计 ' + cumDone + '/' + cumPlan + ' 次')
-      : ('已打 ' + doneAll + ' 天 · 累计 ' + cumDone + '/' + cumPlan + ' 天');
-    const detailBtn = '<button class="lg-btn" data-act="openLifeGoalDetail" data-args=\''
-      + JSON.stringify([g.id]) + '\'>查看全部计划</button>';
-    h += '<div class="lg-tr-group">';
-    h += '<div class="lg-tr-head">'
-      + '<button class="lg-tr-headbtn" data-act="openLifeGoalDetail" data-args=\'' + JSON.stringify([g.id]) + '\'>'
-      + '<span class="lg-tr-gt">' + escapeHtml(g.title || '目标') + '</span>'
-      + '<span class="lg-tr-ph">' + escapeHtml(label) + ' · ' + escapeHtml(dayLine) + '</span>'
-      + '</button><span class="lg-tr-x" aria-hidden="true">›</span></div>';
-    h += '<div class="lg-tr-sub">' + escapeHtml(statLine) + '</div>';
-    if (info.day && info.day.title) h += '<div class="lg-tr-dayt">' + escapeHtml(info.day.title) + '</div>';
-    if (!tasks.length) {
-      h += '<div class="lg-help lg-help--pad">这一天还没有任务。到目标详情里「编辑阶段」加几条，或直接点「完成今天」。</div>';
-    } else {
-      tasks.forEach(function (t, i) { h += lifeTrainTaskRow(g, p, dateKey, { checks: checks, answers: entry.answers || {} }, t, i); });
-    }
-    if (doneToday) {
-      h += '<div class="lg-tr-foot"><span class="lg-tr-done">今天已完成 · 第 ' + (Number(entry.day) || info.dayNo) + ' 天</span>'
-        + detailBtn + '</div>';
-    } else {
-      const need = tasks.filter(function (t) { return t && t.required !== false; });
-      const left = need.filter(function (t) { return !checks[String(t.id || '')]; }).length;
-      h += '<div class="lg-tr-foot"><button class="lg-btn primary" data-act="lifeTrainCompleteDay" data-args=\''
-        + JSON.stringify([g.id, p.id]) + '\'' + (left ? ' disabled' : '') + '>完成今天</button>'
-        + (left ? '<span class="lg-tr-left">还差 ' + left + ' 项必做</span>' : '')
-        + detailBtn + '</div>';
-    }
-    h += '</div>';
-  });
-  return h;
-}
-function renderLifeTrainingBlock(host) {
-  let el = null;
-  try { el = (typeof host === 'string') ? document.getElementById(host) : host; } catch (e) { el = null; }
-  if (!el) return;
-  const html = lifeTrainingHtml();
-  if (!html) { if (el.innerHTML !== '') el.innerHTML = ''; return; }
-  el.innerHTML = html;
-}
-function renderPlanTrainingToday() {
-  const host = document.getElementById('planTrainingToday');
-  if (!host) return;
-  renderLifeTrainingBlock(host);
-}
+/* 训练内容只在目标卡里外显（ui_goal_card.js 的 lifeGoalCardPlanHtml）：
+   计划页不再渲染任何训练块，这里保留空实现只为旧调用点不报错。 */
+function renderPlanTrainingToday() {}
 function lifeTrainRefresh() {
-  try { renderPlanTrainingToday(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_training:plan'); }
-  try { renderLifeTrainingBlock('lifeTrainingToday'); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_training:goal'); }
+  try { if (typeof renderLifeGoals === 'function') renderLifeGoals(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_training:list'); }
   try { if (typeof renderLifeGoalDetail === 'function') renderLifeGoalDetail(); } catch (e) { if (window.__silent) window.__silent(e, 'ui_goal_training:detail'); }
 }
 function lifeTrainBuffer(phaseId, taskId, val) {
@@ -240,7 +123,6 @@ function lifeTrainToggle(phaseId, dateKey, taskId, flag) {
   touchRecord(p);
   saveData();
   lifeTrainRefresh();
-  if (typeof renderLifeGoals === 'function') renderLifeGoals();
 }
 function lifeTrainCompleteDay(goalId, phaseId) {
   const g = lifeGoalById(goalId);
@@ -265,7 +147,6 @@ function lifeTrainConfirmDone(goalId, phaseId, dateKey) {
   saveData();
   if (typeof closeLifePhaseModal === 'function') closeLifePhaseModal();
   lifeTrainRefresh();
-  if (typeof renderLifeGoals === 'function') renderLifeGoals();
   if (typeof lifePhaseArmUndo === 'function') {
     lifePhaseArmUndo({ kind: 'train', id: p.id, date: date, prev: prev }, '第 ' + dayNo + ' 天完成');
   } else {
@@ -368,6 +249,5 @@ function lifeTrainReadDone(phaseId, dateKey, taskId) {
   saveData();
   closeLifeTrainRead();
   lifeTrainRefresh();
-  if (typeof renderLifeGoals === 'function') renderLifeGoals();
   showToast('读完了，已勾上');
 }
