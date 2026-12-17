@@ -1083,9 +1083,9 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
 /* overflow: hidden —— 遮罩自己不滚。sheet 的中间段已经自己滚，遮罩再能滚就变成
    「手指一滑动的是整层」，弹层被拖着蹭出上下两条缝（用户说的「底下那个洞」）。 */
 #lifeGoalModal, #lifeEvalModal, #lifeReviewModal, #lifeBoardModal, #lifeMoreModal, #lifeGridModal, #lifeWishModal,
-#lifeGoalDetailModal, #lifePhaseModal, #lifePhaseEditModal, #lifePhaseIoModal { align-items: flex-end; padding: 0; overflow: hidden; }
+#lifeGoalDetailModal, #lifePhaseModal, #lifePhaseEditModal, #lifePhaseIoModal, #lifeReadModal { align-items: flex-end; padding: 0; overflow: hidden; }
 #lifeGoalModalBox, #lifeEvalModalBox, #lifeReviewModalBox, #lifeBoardModalBox, #lifeMoreModalBox, #lifeGridModalBox, #lifeWishModalBox,
-#lifeGoalDetailBox, #lifePhaseBox, #lifePhaseEditBox, #lifePhaseIoBox {
+#lifeGoalDetailBox, #lifePhaseBox, #lifePhaseEditBox, #lifePhaseIoBox, #lifeReadBox {
   width: 100%; max-width: 480px;
   /* ★ 必须 min(92vh, 100%)，不能只写 92vh。
      软键盘弹起时遮罩被钉到视觉视口（body.kb-open 把 --vv-h 设成约 470px），
@@ -1109,7 +1109,7 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
    ★ 每加一个 sheet 弹窗，三处选择器（body / foot / title）都要补 id，
      漏一个就等于那层既不能滚、按钮也不固定，box 的 overflow:hidden 直接裁掉尾部。 */
 #lgModalBody, #lifeEvalBody, #lifeReviewBody, #lifeBoardBody, #lifeMoreBody, #lifeGridBody, #lifeWishBody,
-#lgDetailBody, #lifePhaseBody, #lifePhaseEditBody, #lifePhaseIoBody {
+#lgDetailBody, #lifePhaseBody, #lifePhaseEditBody, #lifePhaseIoBody, #lgReadBody {
   flex: 1 1 auto; min-height: 0;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
   /* 滚到底时最后一行贴住页脚描边会像「内容被切了」，留一口气 */
@@ -1118,7 +1118,7 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
   scroll-padding-bottom: var(--sp-16);
 }
 #lgModalFoot, #lifeEvalFoot, #lifeReviewFoot, #lifeBoardFoot, #lifeMoreFoot, #lifeGridFoot, #lifeWishFoot,
-#lgDetailFoot, #lifePhaseFoot, #lifePhaseEditFoot, #lifePhaseIoFoot {
+#lgDetailFoot, #lifePhaseFoot, #lifePhaseEditFoot, #lifePhaseIoFoot, #lgReadFoot {
   flex: 0 0 auto;
   display: flex; gap: var(--sp-8); justify-content: flex-end;
   /* 底部安全区：安卓手势条 / iOS home 指示条会压住按钮 */
@@ -1128,7 +1128,7 @@ body.dark-mode .tf-actions, body.dark-mode .tf-subs { border-color: var(--border
 }
 /* .modal h3 的特异性比类名高，标题样式必须挂在 id 上才生效 */
 #lgModalTitle, #lifeEvalTitle, #lifeReviewTitle, #lifeBoardTitle, #lifeMoreTitle, #lifeGridTitle, #lifeWishTitle,
-#lgDetailTitle, #lifePhaseTitle, #lifePhaseEditTitle, #lifePhaseIoTitle { color: var(--text); font-size: var(--fs-title); font-weight: 600; margin-bottom: var(--sp-12); text-align: center; }
+#lgDetailTitle, #lifePhaseTitle, #lifePhaseEditTitle, #lifePhaseIoTitle, #lgReadTitle { color: var(--text); font-size: var(--fs-title); font-weight: 600; margin-bottom: var(--sp-12); text-align: center; }
 .lg-field-label { display: block; margin: var(--sp-12) 0 var(--sp-6); color: var(--text-light); font-size: var(--fs-caption); }
 .lg-input {
   width: 100%; padding: var(--sp-8) var(--sp-10);
@@ -2929,3 +2929,115 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 .lg-io-err { margin-top: var(--sp-4); font-size: var(--fs-caption); color: var(--text); overflow-wrap: anywhere; }
 .lg-io-p { color: var(--text-light); font-size: var(--fs-micro); }
 .lg-io-h { color: var(--text-light); }
+
+/* ===== 目标卡片阶段框 / 详情摘要与空状态 / 今日训练任务类型 / 阅读页（v4 训练补齐）=====
+   颜色只用令牌；字号走 --fs-*、圆角走 --radius-*、间距走 --sp-*（build.py lint 硬拦字面量）。 */
+.lg-hub-io { padding: var(--sp-4) var(--sp-2) 0; }
+.lg-hub-iobtn {
+  padding: var(--sp-4) var(--sp-10);
+  border: 1px dashed var(--border-strong); border-radius: var(--radius-full);
+  background: transparent; color: var(--text-light);
+  font: inherit; font-size: var(--fs-caption); line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-hub-iobtn:active { opacity: .6; }
+
+/* 卡片阶段框（Demo 的「阶段 2 · 每天 25 分钟 / 第 4/30 天 · 累计 13/40 天 ›」） */
+.lg-phbox {
+  display: flex; align-items: center; gap: var(--sp-8);
+  margin-top: var(--sp-10); padding: var(--sp-8) var(--sp-10);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-2); min-width: 0;
+}
+.lg-phbox--off { background: transparent; border-style: dashed; }
+.lg-phbox-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.lg-phbox-t { color: var(--text); font-size: var(--fs-caption); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.lg-phbox-s { color: var(--text-light); font-size: var(--fs-micro); overflow-wrap: anywhere; }
+.lg-phbox-x { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-title); line-height: 1; }
+
+/* 详情：进度摘要卡 / 空状态卡 / 口径折叠行 */
+.lg-dt-sum { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); padding: var(--sp-12); }
+.lg-dt-sum .lg-nums { margin-top: 0; }
+.lg-dt-line { color: var(--text); font-size: var(--fs-caption); margin-top: var(--sp-4); overflow-wrap: anywhere; }
+.lg-dt-line--dim { color: var(--text-light); }
+.lg-empty-card { border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); padding: var(--sp-12); margin-top: var(--sp-8); }
+.lg-empty-t { color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-medium); }
+.lg-empty-d { color: var(--text-light); font-size: var(--fs-caption); line-height: 1.6; margin-top: var(--sp-4); }
+.lg-empty-card .lg-dt-acts { margin-top: var(--sp-10); }
+.lg-dt-srcbtn {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8);
+  width: 100%; min-height: 44px; padding: var(--sp-4) 0;
+  border: 0; background: transparent; color: var(--text-light);
+  font: inherit; font-size: var(--fs-caption); text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-dt-srcbtn:active { opacity: .6; }
+.lg-dt-care { flex: 0 0 auto; color: var(--primary); font-size: var(--fs-caption); }
+.lg-dt-sechn { margin-left: var(--sp-6); color: var(--text-light); font-weight: 400; }
+.lg-dt-sec > .lg-seg-group { margin-top: var(--sp-6); }
+.lg-dt-sec > .lg-why { margin-top: var(--sp-4); }
+
+/* 详情里程碑行：整行可点 + 尾部删除 */
+.lg-ms-row-hit {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--sp-8);
+  border: 0; background: transparent; padding: var(--sp-6) 0;
+  color: inherit; font: inherit; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-ms-row-hit:active { opacity: .55; }
+
+/* 今日训练：类型标签 / 必做 / 任务体（四种类型各自的入口） */
+.lg-tr-task { align-items: flex-start; cursor: default; }
+.lg-tr-hd { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-4); min-width: 0; }
+.lg-tr-ty { flex: 0 0 auto; padding: 0 var(--sp-6); border-radius: var(--radius-xs); background: var(--surface-chip); color: var(--text-light); font-size: var(--fs-micro); }
+.lg-tr-check { flex: 0 0 auto; min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; padding: 0; }
+.lg-tr-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
+.lg-tr-bd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); min-width: 0; }
+.lg-tr-bd .lg-tr-write { flex: 1 1 100%; margin-bottom: 0; }
+.lg-tr-hint { color: var(--text-light); font-size: var(--fs-micro); line-height: 1.5; }
+.lg-tr-host { color: var(--text-light); font-size: var(--fs-micro); overflow-wrap: anywhere; }
+.lg-tr-link { text-decoration: none; display: inline-flex; align-items: center; }
+.lg-tr-last { flex: 1 1 100%; margin-top: var(--sp-4); font-size: var(--fs-micro); color: var(--text-light); }
+.lg-tr-last summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; }
+.lg-tr-lasttx { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--sp-6) var(--sp-8); border-left: 2px solid var(--hairline); }
+
+/* 阶段编辑：批量行与总览 */
+.lg-ph-batch { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-6); }
+
+/* 阅读页（#lifeReadModal）：大字号、按块排版 */
+.lg-read-meta { color: var(--text-light); font-size: var(--fs-micro); margin-bottom: var(--sp-8); }
+.lg-read-day { color: var(--text-light); font-size: var(--fs-caption); margin-bottom: var(--sp-4); }
+.lg-read-title { color: var(--text); font-size: var(--fs-sub); font-weight: 600; line-height: 1.4; margin-bottom: var(--sp-10); overflow-wrap: anywhere; }
+.lg-read-body { color: var(--text); font-size: var(--fs-note); line-height: 1.85; }
+.lg-read-h { font-size: var(--fs-title); font-weight: 600; color: var(--ink-strong); margin: var(--sp-12) 0 var(--sp-6); overflow-wrap: anywhere; }
+.lg-read-p { margin: 0 0 var(--sp-10); overflow-wrap: anywhere; }
+.lg-read-ul { margin: 0 0 var(--sp-10); padding-left: var(--sp-20); }
+.lg-read-quote { margin: 0 0 var(--sp-10); padding-left: var(--sp-10); border-left: 2px solid var(--primary); color: var(--text-light); }
+.lg-read-ok { flex: 1 1 auto; align-self: center; color: var(--ok); font-size: var(--fs-caption); }
+
+/* 今日训练（前置版）：头部可点进详情 / 阶段统计行 / 引导卡与休息日 */
+.lg-tr-headbtn {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-4) var(--sp-6);
+  border: 0; background: transparent; padding: 0; color: inherit; font: inherit; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-tr-headbtn:active { opacity: .55; }
+.lg-tr-headbtn .lg-tr-gt, .lg-tr-headbtn .lg-tr-ph { flex: 0 1 auto; }
+.lg-tr-x { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-title); line-height: 1; }
+.lg-tr-sub { color: var(--text-light); font-size: var(--fs-micro); margin-top: var(--sp-4); overflow-wrap: anywhere; }
+.lg-tr-left { color: var(--text-light); font-size: var(--fs-caption); }
+.lg-tr-foot { flex-wrap: wrap; }
+.lg-tr-foot .lg-tr-done { margin-top: 0; }
+.lg-tr-group--guide { border-style: dashed; background: transparent; }
+.lg-tr-rest {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8);
+  padding: var(--sp-6) var(--sp-2); color: var(--text-light); font-size: var(--fs-caption);
+}
+
+/* 详情：阶段内容只读预览（普通用户不点「编辑」也能看每天有什么） */
+.lg-ph-view { margin-top: var(--sp-8); border: 1px solid var(--hairline); border-radius: var(--radius); padding: var(--sp-6) var(--sp-10); }
+.lg-ph-view summary { min-height: 36px; display: flex; align-items: center; color: var(--text-light); font-size: var(--fs-caption); cursor: pointer; }
+.lg-ph-vlist { max-height: 260px; overflow-y: auto; padding-top: var(--sp-4); }
+.lg-ph-vday { padding: var(--sp-6) 0; border-top: 1px solid var(--hairline); }
+.lg-ph-vh { color: var(--text); font-size: var(--fs-caption); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.lg-ph-vt { color: var(--text-light); font-size: var(--fs-micro); line-height: 1.6; overflow-wrap: anywhere; }

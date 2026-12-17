@@ -251,6 +251,17 @@
   </div>
 </div>
 
+<!-- 阅读页（今日训练里 type=text 的任务）：正文放大显示，底部「读完了，勾上」。
+     和上面几个 sheet 同一副骨架 —— 中间滚、标题与按钮固定。
+     内容由 ui_goal_training.js 的 renderLifeTrainRead 写进 #lgReadBody。 -->
+<div class="modal-overlay" id="lifeReadModal">
+  <div class="modal" id="lifeReadBox" style="max-width:480px; text-align:left">
+    <h3 class="lg-modal-head" id="lgReadTitle">阅读</h3>
+    <div id="lgReadBody"></div>
+    <div id="lgReadFoot"></div>
+  </div>
+</div>
+
 <!-- 月末 / 年末收尾：和编辑弹窗同一套 sheet 骨架（样式选择器合并写），
      内容由 ui_lifecycle.js 的 openLifeEval() 渲染。 -->
 <div class="modal-overlay" id="lifeEvalModal">

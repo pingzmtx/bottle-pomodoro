@@ -279,7 +279,10 @@ function renderLifeHub() {
     + '<span class="lg-hub-ic">📖</span><span class="lg-hub-t">复盘</span></button>'
     + '<button class="lg-hub-c" data-act="openLifeWish">'
     + '<span class="lg-hub-ic">✨</span><span class="lg-hub-t">人生愿望</span></button>'
-    + '</div>';
+    + '</div>'
+    /* 训练计划的导入导出面板一直没有入口（openLifePhaseIo 只定义没人调）——
+       挂在导航条下面一行，跟三格分开，不挤占导航 */
+    + '<div class="lg-hub-io"><button class="lg-hub-iobtn" data-act="openLifePhaseIo">导入训练计划</button></div>';
   if (box.dataset.y === y) return;
   box.dataset.y = y;
   box.innerHTML = h;
@@ -697,17 +700,12 @@ function lifeGoalCardHtml(g, ctx, TF) {
      同样的灰字，整屏读下来只有「事业」「健康」「成长」三个词。
      现在一张卡两行：标题、领域 + 状态。 */
   const needMeasure = !isSomeday && !isPast && !prog.measured && (!g.status || g.status === 'active');
-  if (area || needMeasure) {
+  const _mt = lifeGoalCardMetaTail(g, ctx, TF, prog, { needMeasure: needMeasure });
+  if (area || _mt) {
     h += '<div class="lg-metarow">';
-    if (area) {
-      h += '<span class="lg-meta-t">' +
-        '<span class="lg-meta-em">' + escapeHtml(area.emoji || '') + '</span>' +
-        (area.emoji ? ' ' : '') + escapeHtml(area.name || '') + '</span>';
-    }
-    if (needMeasure) {
-      h += '<span class="lg-need" title="点开目标，设一个衡量方式（里程碑 / 数值 / 习惯），才有进度可看">待衡量</span>';
-    }
-    h += '</div>';
+    if (area) h += '<span class="lg-meta-t">' + '<span class="lg-meta-em">' + escapeHtml(area.emoji || '') + '</span>' +
+      (area.emoji ? ' ' : '') + escapeHtml(area.name || '') + '</span>';
+    h += _mt + '</div>';
   }
 
   /* 进度：愿望清单不画条（没有可比的终点）；已达成的不画条 ——
@@ -834,19 +832,8 @@ function lifeGoalCardHtml(g, ctx, TF) {
       JSON.stringify([g.id]) + '\' data-stop="1">↻ 再来一次</button>';
   }
 
-  /* 训练角标：阶段 2 · 第 3/30 天（读数走 goal_phases；卡面百分比仍走 lifeGoalProgress） */
-  if (g.progressSource === 'plan' && typeof lifePhaseOfGoal === 'function') {
-    const _phs = lifePhaseOfGoal(g.id);
-    if (_phs.length) {
-      const _avp = _phs.filter(function (x) { return x && x.status === 'active'; })[0] || _phs[_phs.length - 1];
-      const _no = Number(_avp.no) || 1;
-      const _tot = Math.max(1, Number(_avp.totalDays) || 1);
-      const _day = (typeof lifePhaseCurrentDayNo === 'function') ? Math.min(_tot, lifePhaseCurrentDayNo(_avp)) : 1;
-      h += '<div class="lg-ph-line">阶段 ' + _no + ' · '
-        + (_avp.mode === 'weekly' ? ('按周循环 · 内容 ' + _tot + ' 套') : ('第 ' + _day + '/' + _tot + ' 天'))
-        + '</div>';
-    }
-  }
+  /* 训练阶段框（阶段名 / 第几天 / 草稿 / 0 阶段都在 ui_goal_card.js，不另算百分比） */
+  if (g.progressSource === 'plan' && typeof lifeGoalCardPlanHtml === 'function') h += lifeGoalCardPlanHtml(g, ctx, TF, prog);
 
   /* 100% 了还叫「在做」，是这套系统里最伤人的一处 ———
      用户明明做完了，页面还在问「你要不要继续」，而弹窗里又没有「达成」这个选项。
@@ -1167,7 +1154,7 @@ function renderLifeGoalModal() {
     } else if (d.progressSource === 'manual') {
       h += '<div class="lg-help lg-help--pad">自己估个进度</div>';
     } else if (d.progressSource === 'plan') {
-      h += '<div class="lg-help lg-help--pad">保存后到目标详情里点「＋ 开始训练」开第一个阶段；没开阶段时先显示「还没有可算的进度」。</div>';
+      h += '<div class="lg-help lg-help--pad">进度 = 已打卡天数 ÷ 计划天数。保存后可以直接开始第一阶段。</div>';
     }
 
     /* 季度检查点：只有年度目标有，放在表单最底部（它是三个月看一次的东西，

@@ -3460,6 +3460,21 @@ def c144_phase_undo():
         name, okv = _r[0], _r[1]
         check(okv, name)
 
+@case("C145 训练卡片 / 详情空状态 / 今日训练任务类型与阅读页（链接放行、按周次数）", tier="feature", owner="ui_goal_card ui_goal_detail ui_goal_training training_tasks ui_lifegoal")
+def c145_goal_training_ui():
+    """用户反馈「训练功能做的不行」的几处，用页面真实渲染守住：
+
+    A 0 阶段卡片写「待开始训练」+ 阶段框「还没开始训练」（不再是「待衡量」空壳）；
+    B 有阶段卡片有 Demo 式阶段框（阶段名 / 第 x/y 天 / 累计），且不出现「阶段 1 · 阶段 1」；
+    C 详情 0 阶段只给一个空状态卡（不再叠三重空话）；D 口径五格默认折叠、点开出五格；
+    E 今日训练块分类型（阅读/书写/专注/链接）、阅读页按块渲染并转义、链接只放行 http/https；
+    F 按周循环显示「本周 x 次 · 累计 y 次」。
+    """
+    res = json.loads(js(_case_js("c145_goal_training_ui.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
 def main():
     global ws, js, JS_ERRORS, PROFILE, PORT, CURRENT_CASE
     _guard_stale()

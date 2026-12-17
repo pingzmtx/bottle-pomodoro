@@ -4,7 +4,7 @@
  * 已打几天 / 是否走完 / 影响算式）全部走 goal_phases.js 的纯函数，这里只做「收输入 + 出撤销」。
  * 撤销一律 12 秒：showToast 是队列，前面可能排着「已保存」的 3.4s。
  * 不写 confirm/alert：删除、清空、结束都是「立即生效 + toast 可点回」。
- * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+34 更多）
+ * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+36 更多）
  * ============================================================ */
 const LIFE_UNDO_MS = 12000;
 const LIFE_PHASE_WEEK_CN = ['', '一', '二', '三', '四', '五', '六', '日'];
@@ -398,6 +398,29 @@ function lifePhaseEndDo() {
   lifePhaseArmUndo({ kind: 'end', id: p.id, prev: prev }, wantCompleted ? '阶段已完成' : '阶段先停在这里');
 }
 
+/* 草稿阶段直接开始（详情里草稿卡的「开始这一阶段」）：状态机判过才写 */
+function lifePhaseActivate(phaseId) {
+  const p = lifePhaseById(phaseId);
+  if (!p) return;
+  const g = lifeGoalById(p.goalId);
+  const av = lifePhaseActiveOf(p.goalId);
+  const can = (typeof lifePhaseCanAct === 'function')
+    ? lifePhaseCanAct(p, g, 'start', { today: lifePhaseToday(), activePhaseId: av ? av.id : null })
+    : { ok: true };
+  if (!can.ok) { showToast(can.message || '现在不能开始这个阶段'); return; }
+  const today = lifePhaseToday();
+  const prev = { status: p.status, closedReason: p.closedReason, endedAt: p.endedAt, startDate: p.startDate, lastSettledDate: p.lastSettledDate };
+  p.status = 'active';
+  p.closedReason = null;
+  p.endedAt = null;
+  p.startDate = p.startDate || today;
+  p.lastSettledDate = addDaysStr(today, -1);
+  touchRecord(p);
+  saveData();
+  lifePhaseRefresh();
+  lifePhaseArmUndo({ kind: 'reopen', id: p.id, prev: prev }, '已开始「' + lifePhaseTitle(p) + '」');
+}
+
 function lifePhaseReopen(phaseId) {
   const p = lifePhaseById(phaseId);
   if (!p) return;
@@ -445,7 +468,7 @@ function openLifePhaseEdit(phaseId) {
     id: p.id, name: String(p.name || ''), mode: p.mode === 'weekly' ? 'weekly' : 'sequence',
     totalDays: total, graceDays: Math.max(0, Number(p.graceDays) || 0),
     weekdays: (Array.isArray(p.weekdays) ? p.weekdays : []).slice(),
-    days: days, openDay: -1
+    days: days, openDay: days.length ? 0 : -1
   };
   renderLifePhaseEditModal();
   showModal('lifePhaseEditModal');
@@ -462,12 +485,17 @@ function _phEditTaskHtml(i, j, t) {
   const ty = String((t && t.type) || 'text');
   let h = '<div class="lg-ph-task">';
   h += '<div class="lg-ph-task-top">'
-    + '<span class="lg-ph-ty">' + escapeHtml(ty === 'write' ? '书写' : ty === 'focus' ? '专注' : ty === 'link' ? '链接' : '文本') + '</span>'
+    + '<span class="lg-ph-ty">' + escapeHtml((typeof lifeTrainTypeLabel === 'function') ? lifeTrainTypeLabel(ty) : '阅读') + '</span>'
     + '<input class="lg-row-in lg-ph-tin" maxlength="60" placeholder="这条做什么" value="' + escapeHtml((t && t.title) || '') + '"'
     + ' data-input="lifePhaseTaskField" data-input-args=\'' + JSON.stringify([i, j, 'title', '@value']) + '\'>'
     + '<button class="lg-x" data-act="lifePhaseDelTask" data-args=\'' + JSON.stringify([i, j]) + '\' title="删除这条">×</button></div>';
   if (ty === 'write') {
-    h += '<textarea class="lg-row-in lg-row-in--area" rows="2" placeholder="写点什么（留空 = 只做个记录）"'
+    h += '<textarea class="lg-row-in lg-row-in--area" rows="2" placeholder="书写提示（显示在输入框里，可留空）"'
+      + ' data-input="lifePhaseTaskField" data-input-args=\'' + JSON.stringify([i, j, 'prompt', '@value']) + '\'>'
+      + escapeHtml((t && t.prompt) || '') + '</textarea>';
+  } else if (ty === 'text') {
+    /* 阅读任务的正文：今日训练里「开始阅读」打开的就是它（空一行分一段，支持 # 标题 / - 列表 / > 引用） */
+    h += '<textarea class="lg-row-in lg-row-in--area" rows="3" placeholder="要读的正文（空一行分一段，支持 # 标题 / - 列表 / > 引用）"'
       + ' data-input="lifePhaseTaskField" data-input-args=\'' + JSON.stringify([i, j, 'text', '@value']) + '\'>'
       + escapeHtml((t && t.text) || '') + '</textarea>';
   } else if (ty === 'focus') {
@@ -514,8 +542,15 @@ function renderLifePhaseEditModal() {
       + '<input class="lg-row-v" type="number" inputmode="numeric" min="0" max="30" value="' + (Number(d.graceDays) || 0) + '"'
       + ' data-input="lifePhaseEditGrace" data-input-args=\'["@value"]\'></div>';
   }
-  h += '<div class="lg-row"><span class="lg-row-k">批量</span>'
-    + '<button class="lg-mini" data-act="lifePhaseAddTaskAll" data-args=\'["focus"]\'>给所有天 +专注 25 分钟</button></div>';
+  h += '<div class="lg-row"><span class="lg-row-k">批量</span><div class="lg-ph-batch">'
+    + '<button class="lg-mini" data-act="lifePhaseAddTaskAll" data-args=\'["focus"]\'>给所有天 +专注 25 分钟</button>'
+    + '<button class="lg-mini" data-act="lifePhaseAddTaskAll" data-args=\'["text"]\'>+阅读</button>'
+    + '<button class="lg-mini" data-act="lifePhaseAddTaskAll" data-args=\'["write"]\'>+书写</button>'
+    + '<button class="lg-mini" data-act="lifePhaseAddTaskAll" data-args=\'["link"]\'>+链接</button>'
+    + '</div></div>';
+  let _tkAll = 0;
+  (d.days || []).forEach(function (day) { _tkAll += ((day && Array.isArray(day.tasks)) ? day.tasks.length : 0); });
+  h += '<div class="lg-help lg-help--pad">共 ' + (d.days || []).length + ' 天 · ' + _tkAll + ' 项任务</div>';
   h += '</div>';
   h += '<div class="lg-ph-days">';
   (d.days || []).forEach(function (day, i) {
@@ -524,8 +559,8 @@ function renderLifePhaseEditModal() {
     h += '<div class="lg-ph-day' + (open ? ' open' : '') + '">';
     h += '<button class="lg-ph-dayhead" data-act="lifePhaseEditDayToggle" data-args=\'' + JSON.stringify([i]) + '\'>'
       + '<span class="lg-ph-dayno">第 ' + (i + 1) + ' 天</span>'
-      + '<span class="lg-ph-dayt">' + escapeHtml((day && day.title) || '') + '</span>'
-      + '<span class="lg-ph-dayn">' + (tks.length ? (tks.length + ' 项') : '') + '</span></button>';
+      + '<span class="lg-ph-dayt">' + ((day && day.title) ? ('· ' + escapeHtml(day.title)) : '') + '</span>'
+      + '<span class="lg-ph-dayn">' + (tks.length ? ('· ' + tks.length + ' 项') : '') + '</span></button>';
     if (open) {
       h += '<div class="lg-ph-daybody">';
       h += '<input class="lg-row-in" maxlength="60" placeholder="这一天的标题（可留空）" value="' + escapeHtml((day && day.title) || '') + '"'
@@ -590,6 +625,13 @@ function lifePhaseEditDayTitle(i, v) {
   if (!day) return;
   day.title = String(v == null ? '' : v);
 }
+/* 新增任务的默认标题：空标题会显示成「（未命名）」，先给一句能改的占位 */
+function _phDefaultTaskTitle(ty) {
+  if (ty === 'write') return '写两句';
+  if (ty === 'focus') return '专注 25 分钟';
+  if (ty === 'link') return '看一条链接';
+  return '读一段';
+}
 function lifePhaseAddTask(i, type) {
   if (!_phEdit) return;
   const day = _phEdit.days[Number(i)];
@@ -598,7 +640,7 @@ function lifePhaseAddTask(i, type) {
   const ty = ['text', 'write', 'focus', 'link'].indexOf(String(type)) >= 0 ? String(type) : 'text';
   day.tasks.push({
     id: 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    type: ty, title: '', text: '', prompt: '',
+    type: ty, title: _phDefaultTaskTitle(ty), text: '', prompt: '',
     minutes: ty === 'focus' ? 25 : 0, url: '', required: true
   });
   _phEdit.openDay = Number(i);
@@ -636,7 +678,7 @@ function lifePhaseAddTaskAll(type) {
     if (!Array.isArray(day.tasks)) day.tasks = [];
     day.tasks.push({
       id: 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      type: ty, title: ty === 'focus' ? '专注 25 分钟' : '', text: '', prompt: '',
+      type: ty, title: _phDefaultTaskTitle(ty), text: '', prompt: '',
       minutes: ty === 'focus' ? 25 : 0, url: '', required: true
     });
   });

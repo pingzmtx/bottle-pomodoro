@@ -94,8 +94,8 @@
   }
   var cardTxt = card ? String((card.querySelector('.lg-pct') || {}).textContent || '') : '';
   ok('C1 卡片上显示 55%', cardTxt.indexOf('55%') >= 0, cardTxt || (card ? '无 .lg-pct' : '找不到卡片'));
-  ok('C2 卡片有训练角标（阶段 2 · 第 …天）', !!card && /阶段 2 · 第 \d+\/\d+ 天/.test(String(card.textContent || '')),
-    card ? String(card.textContent || '').slice(0, 80) : '');
+  ok('C2 卡片有训练阶段框（阶段 2 + 第 …天）', !!card && /阶段 2[\s\S]{0,20}第 \d+\/\d+ 天/.test(String(card.textContent || '')),
+    card ? String(card.textContent || '').slice(0, 120) : '');
   if (typeof openLifeGoalDetail === 'function') openLifeGoalDetail(goal.id);
   var dBody = document.getElementById('lgDetailBody');
   var dTxt = dBody ? String((dBody.querySelector('.lg-pct') || {}).textContent || '') : '';
