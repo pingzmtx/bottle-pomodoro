@@ -38,6 +38,7 @@ function lifePhaseIoMakeDoc(goalId, onlyPhaseId) {
     return {
       name: String(p.name || ''), mode: p.mode === 'weekly' ? 'weekly' : 'sequence',
       totalDays: Number(p.totalDays) || 0, graceDays: Number(p.graceDays) || 0,
+      pace: (typeof lifePhasePace === 'function') ? lifePhasePace(p) : 'quota',
       weekdays: (p.weekdays || []).slice(), restWeekdays: (p.restWeekdays || []).slice(),
       days: (p.days || []).map(function (d, i) {
         return {

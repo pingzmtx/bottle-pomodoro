@@ -7,7 +7,7 @@
  *   Node 可直测（tools/check_life_phases.js）。
  * 日期与重复规则一律调 00_pure_core（isoWeekday/addDaysStr/daysBetweenStr/
  *   isDateStrOk/normTodoRepeat/todoRepeatMatchesNorm），不写第二份。
- * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phRestQuota/_phRestLeft/lifePhaseRestWeekdays/_phCapPct/_phLog/_phCountStatus/_phWeekdaysOf（+27 更多）
+ * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phRestQuota/_phRestLeft/lifePhasePace/lifePhaseRestWeekdays/_phCapPct/_phLog/_phCountStatus（+30 更多）
  * ========================================================================== */
 var PHASE_STATUS = ['draft', 'active', 'completed', 'closed'];
 var PHASE_NAME_MAX = 40;
@@ -59,6 +59,10 @@ function _phRestQuota(p) {
 }
 function _phRestLeft(p) {
   return Math.max(0, _phRestQuota(p) - lifePhaseRestDays(p));
+}
+/* 阶段节奏（2026-12 加）：quota = 按休息额度（漏练抵扣、额度用完会停）；free = 不限时（哪天有空就练，打完内容才算完成） */
+function lifePhasePace(p) {
+  return (p && p.pace === 'free') ? 'free' : 'quota';
 }
 /* 兼容旧调用点：周休已废弃，恒为空数组 */
 function lifePhaseRestWeekdays(p) { return []; }
@@ -226,8 +230,8 @@ function lifePhaseAllowedActions(p, goal, ctx) {
     if (lifePhaseExhausted(p)) acts.unshift('complete');
     return acts;
   }
-  if (p.status === 'closed') return ['reopen', 'edit', 'next', 'clearContent', 'delete'];
-  if (p.status === 'completed') return ['edit', 'next', 'clearContent', 'delete'];
+  if (p.status === 'closed') return ['reopen', 'switch', 'edit', 'next', 'clearContent', 'delete'];
+  if (p.status === 'completed') return ['switch', 'edit', 'next', 'clearContent', 'delete'];
   return [];
 }
 function lifePhaseCanAct(p, goal, action, ctx) {
@@ -251,6 +255,10 @@ function lifePhaseCanAct(p, goal, action, ctx) {
   if (action === 'reopen') {
     if (p.status !== 'closed') return { ok: false, code: 'NOT_CLOSED', message: '只有停下来的阶段才能继续' };
     if (hasActive) return { ok: false, code: 'HAS_ACTIVE', message: '这个目标里已经有一个进行中的阶段，先把它结束' };
+    return { ok: true };
+  }
+  if (action === 'switch') {
+    if (p.status === 'active') return { ok: false, code: 'ALREADY_ACTIVE', message: '这个阶段已经在进行了' };
     return { ok: true };
   }
   if (action === 'next') {
@@ -290,6 +298,7 @@ function lifePhaseResizeDays(p, newTotal) {
 function lifePhaseSettlePlan(p, todayKeyStr) {
   if (!p || p.status !== 'active' || p.mode === 'weekly') return { events: [], patch: {} };
   if (!p.startDate || !todayKeyStr) return { events: [], patch: {} };
+  if (lifePhasePace(p) === 'free' || lifePhaseExhausted(p)) return { events: [], patch: {} };
   var startCursor = p.lastSettledDate || _phAdd(p.startDate, -1);
   var d = _phAdd(startCursor, 1);
   var cursor = startCursor;
@@ -317,6 +326,65 @@ function lifePhaseSettlePlan(p, todayKeyStr) {
   patch.log = log;
   patch.lastSettledDate = cursor;
   return { events: events, patch: patch };
+}
+/* 每日结算入口（checkNewDay 调；Node 可直测）：只处理 active 的 sequence 阶段；
+   free（不限时）阶段不结算；返回本次真的动了数据的阶段概要，没动返回空数组。 */
+function lifePhaseSettleAll(d, today) {
+  var box = d || (typeof appData !== 'undefined' ? appData : null);
+  if (!box || !Array.isArray(box.lifePhases)) return [];
+  var todayKey = String(today || '').slice(0, 10);
+  if (!_phDateOk(todayKey)) return [];
+  var changed = [];
+  box.lifePhases.forEach(function (p) {
+    if (!p || typeof p !== 'object' || p.status !== 'active' || p.mode === 'weekly') return;
+    if (lifePhasePace(p) === 'free') return;
+    var res = lifePhaseSettlePlan(p, todayKey);
+    if (!res || !res.events || !res.events.length) return;
+    if (res.patch.log) p.log = res.patch.log;
+    if (res.patch.lastSettledDate !== undefined) p.lastSettledDate = res.patch.lastSettledDate;
+    if (res.patch.status) p.status = res.patch.status;
+    if (res.patch.closedReason !== undefined) p.closedReason = res.patch.closedReason;
+    if (res.patch.endedAt !== undefined) p.endedAt = res.patch.endedAt;
+    changed.push({ id: p.id, goalId: p.goalId, name: p.name, status: p.status, closedReason: p.closedReason, events: res.events });
+  });
+  return changed;
+}
+/* 切换训练阶段（纯函数）：让 target 成为唯一 active，原来 active 的那个暂停（closed）或走完（completed）。
+   - target 已完成 / 已走完，或 opts.restart → 复训：清空 log，从第 1 天重来
+   - target 是停下来的（closed / failed）→ 接着原进度继续，不追溯停下来的那段日期
+   返回 null = 找不到，或本来就在进行中且没要求 restart */
+function lifePhaseSwitchPlan(phases, targetId, today, opts) {
+  var list = _phArr(phases);
+  var target = null, active = null;
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
+    if (p && typeof p === 'object' && String(p.id) === String(targetId)) target = p;
+  }
+  if (!target) return null;
+  var force = !!(opts && opts.restart);
+  if (target.status === 'active' && !force) return null;
+  for (var j = 0; j < list.length; j++) {
+    var q = list[j];
+    if (q && typeof q === 'object' && q.goalId === target.goalId && q.status === 'active' && q.id !== target.id) { active = q; break; }
+  }
+  var restart = force || target.status === 'completed' || lifePhaseExhausted(target);
+  var day = String(today || '').slice(0, 10);
+  var patchTarget = { id: target.id, status: 'active', closedReason: null, endedAt: null };
+  if (restart) {
+    patchTarget.log = {};
+    patchTarget.startDate = _phDateOk(day) ? day : (target.startDate || null);
+    patchTarget.lastSettledDate = _phDateOk(day) ? _phAdd(day, -1) : (target.lastSettledDate || null);
+  } else {
+    if (!target.startDate && _phDateOk(day)) patchTarget.startDate = day;
+    patchTarget.lastSettledDate = _phDateOk(day) ? _phAdd(day, -1) : (target.lastSettledDate || null);
+  }
+  var patchOld = null;
+  if (active) {
+    var ex = lifePhaseExhausted(active);
+    patchOld = { id: active.id, status: ex ? 'completed' : 'closed',
+      closedReason: ex ? null : 'stopped', endedAt: _phDateOk(day) ? day : null };
+  }
+  return { targetId: target.id, restart: restart, patchTarget: patchTarget, patchOld: patchOld };
 }
 /* 下一阶段开始前给用户看的那句「进度怎么变」 */
 function _phNextFormula(goal, oldActive, before, after, unit, today) {
@@ -351,6 +419,8 @@ function lifePhaseNextPlan(goal, phases, input) {
   var mode = opt.mode === 'weekly' ? 'weekly' : 'sequence';
   var weekdays = [];
   var days = [];
+  var pace = (opt.pace === 'free' || opt.pace === 'quota')
+    ? opt.pace : ((source === 'copy' && sourcePhase) ? lifePhasePace(sourcePhase) : 'quota');
   if (source === 'copy' && sourcePhase) {
     mode = sourcePhase.mode === 'weekly' ? 'weekly' : 'sequence';
     weekdays = _phWeekdaysOf(sourcePhase);
@@ -368,7 +438,7 @@ function lifePhaseNextPlan(goal, phases, input) {
     id: opt.id || '', uid: opt.uid || '', goalId: goal && goal.id, no: maxNo + 1,
     name: opt.name || ('阶段 ' + (maxNo + 1)), mode: mode, totalDays: days.length,
     graceDays: mode === 'weekly' ? 0 : Math.min(365, Math.max(0, Math.round(Number(opt.graceDays) || 0))),
-    weekdays: mode === 'weekly' ? weekdays : [], restWeekdays: [],
+    weekdays: mode === 'weekly' ? weekdays : [], restWeekdays: [], pace: mode === 'weekly' ? 'quota' : pace,
     days: days, status: 'active', closedReason: null,
     startDate: today || null, endedAt: null, lastSettledDate: today ? _phAdd(today, -1) : null,
     log: {}, createdAt: 0, updatedAt: 0
@@ -509,6 +579,9 @@ function lifePhaseHealAll(d) {
         p.restWeekdays = [];
         fixed.push(tag + '.restWeekdays');
       }
+      /* 旧数据没有 pace：旧逻辑没真的按天结算失败过，默认「不限时」迁移，行为不变；
+         想要挑战周期去阶段设置里切回「按休息额度」 */
+      if (p.pace !== 'free' && p.pace !== 'quota') { p.pace = 'free'; fixed.push(tag + '.pace'); }
       var gd = Number(p.graceDays);
       if (!isFinite(gd)) gd = 0;
       gd = Math.min(365, Math.max(0, Math.round(gd)));
@@ -597,6 +670,7 @@ function lifePhaseHealAll(d) {
     lifePhaseProgressText: lifePhaseProgressText, lifePhaseHabitAdapter: lifePhaseHabitAdapter,
     lifePhaseTitle: lifePhaseTitle,
     lifePhaseRestWeekdays: lifePhaseRestWeekdays,
+    lifePhasePace: lifePhasePace, lifePhaseSettleAll: lifePhaseSettleAll, lifePhaseSwitchPlan: lifePhaseSwitchPlan,
     lifePhaseBatchTitles: lifePhaseBatchTitles, lifePhaseRemoveDays: lifePhaseRemoveDays,
     _docInternals: { taskTypes: PHASE_DOC_TASK_TYPES, nameMax: PHASE_NAME_MAX, normWeekly: _phNormWeekly }
   };

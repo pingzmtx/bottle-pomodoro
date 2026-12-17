@@ -54,6 +54,7 @@ function _lgCardRestNames(rest) {
 /* 卡片底部左侧的休息说明：按周循环写每周频次；按天阶段写休息额度（漏练自动抵扣） */
 function _lgCardRestNote(p, isWeekly) {
   if (isWeekly) return '每周 ' + (Array.isArray(p.weekdays) ? p.weekdays.length : 0) + ' 次';
+  if (typeof lifePhasePace === 'function' && lifePhasePace(p) === 'free') return '不限时';
   const quota = Math.max(0, Math.round(Number(p.graceDays) || 0));
   if (!quota) return '每天都练';
   const used = (typeof lifePhaseRestDays === 'function') ? lifePhaseRestDays(p) : 0;
@@ -155,7 +156,8 @@ function lifeGoalPlanCardHtml(g, ctx, TF, prog) {
       + '<div class="lg-ca-note">' + esc(note) + '</div>');
   }
 
-  if (!info.active && !info.draft) {
+  const hasHist = info.list.some(function (x) { return x && x.status !== 'draft'; });
+  if (!info.active && !info.draft && !hasHist) {
     return _lgPlanCardWrap(g, '<div class="lg-ca-top"><div class="lg-ca-head">'
       + '<div class="lg-ca-kick">还没开始训练</div>'
       + '<h4 class="lg-ca-title">' + title + '</h4></div></div>'
@@ -180,6 +182,49 @@ function lifeGoalPlanCardHtml(g, ctx, TF, prog) {
       + JSON.stringify([dr.id]) + '\' data-stop="1">编辑训练内容 ›</button></div>');
   }
 
+  /* 没有进行中的阶段，但有历史阶段（完成 / 停在这里 / 额度用完停下）：不能显示成「还没开始训练」 */
+  if (!info.active && !info.draft) {
+    const last = info.list.slice().reverse().filter(function (x) { return x && x.status !== 'draft'; })[0];
+    if (last) {
+      const doneN = (typeof lifePhaseDoneDays === 'function') ? lifePhaseDoneDays(last) : 0;
+      const totalN = Math.max(1, Number(last.totalDays) || 1);
+      const failed = last.status === 'closed' && last.closedReason === 'failed';
+      const exhausted = last.status === 'completed'
+        || (typeof lifePhaseExhausted === 'function' && lifePhaseExhausted(last));
+      const labelL = (typeof lifeTrainPhaseLabel === 'function')
+        ? lifeTrainPhaseLabel(last) : lifePhaseTitle(last);
+      let noteLine;
+      if (failed) {
+        noteLine = '停在 ' + (String(last.endedAt || '').slice(0, 10) || '某天') + ' · 休息额度用完了'
+          + ' · 已打 ' + doneN + '/' + totalN + ' 天';
+      } else if (exhausted) {
+        noteLine = '已完成 · 共 ' + totalN + ' 天 · 已打 ' + doneN + '/' + totalN + ' 天';
+      } else if (last.status === 'closed') {
+        noteLine = '先停在这里 · 已打 ' + doneN + '/' + totalN + ' 天';
+      } else {
+        noteLine = '草稿';
+      }
+      let acts = '';
+      if (failed || (!exhausted && last.status === 'closed')) {
+        acts += '<button class="lg-ca-btn" data-act="lifePhaseResume" data-args=\''
+          + JSON.stringify([last.id]) + '\' data-stop="1">继续这个阶段</button>'
+          + '<button class="lg-ca-link" data-act="openLifePhaseModal" data-args=\''
+          + JSON.stringify(['next', g.id, null]) + '\' data-stop="1">开下一阶段 ›</button>';
+      } else if (exhausted) {
+        acts += '<button class="lg-ca-btn" data-act="lifePhaseRetrain" data-args=\''
+          + JSON.stringify([last.id]) + '\' data-stop="1">复训这个阶段</button>'
+          + '<button class="lg-ca-link" data-act="openLifePhaseModal" data-args=\''
+          + JSON.stringify(['next', g.id, null]) + '\' data-stop="1">开下一阶段 ›</button>';
+      }
+      return _lgPlanCardWrap(g, '<div class="lg-ca-top"><div class="lg-ca-head">'
+        + '<div class="lg-ca-kick">' + esc(labelL) + '</div>'
+        + '<h4 class="lg-ca-title">' + title + '</h4></div>' + more + '</div>'
+        + '<div class="lg-ca-today lg-ca-today--rest"><div class="lg-ca-rest">' + esc(noteLine) + '</div>'
+        + '<div class="lg-ca-foot"><span class="lg-ca-meta">' + esc(last.status === 'closed' || exhausted ? '阶段记录都保留着' : '') + '</span>'
+        + acts + '</div></div>');
+    }
+  }
+
   const p = info.active;
   const isWeekly = p.mode === 'weekly';
   const total = Math.max(1, Number(p.totalDays) || 1);
@@ -199,9 +244,11 @@ function lifeGoalPlanCardHtml(g, ctx, TF, prog) {
   const unit = isWeekly ? '次' : '天';
 
   let h = '';
+  const paceTag = isWeekly ? (' · 每周 ' + wdN + ' 次')
+    : ((typeof lifePhasePace === 'function' && lifePhasePace(p) === 'free') ? ' · 不限时' : '');
   h += '<div class="lg-ca-top"><div class="lg-ca-head">'
     + '<div class="lg-ca-kick">'
-    + esc('训练中 · ' + label(p) + (isWeekly ? (' · 每周 ' + wdN + ' 次') : ''))
+    + esc('训练中 · ' + label(p) + paceTag)
     + '</div>'
     + '<h4 class="lg-ca-title">' + title + '</h4></div>'
     + more + '</div>';

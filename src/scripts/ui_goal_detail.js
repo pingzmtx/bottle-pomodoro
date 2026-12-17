@@ -84,7 +84,10 @@ function lifeGoalDetailPhaseSection(g, sums) {
   if (draft) h += '<button class="lg-btn" data-act="lifePhaseActivate" data-args=\'' + JSON.stringify([draft.id]) + '\'>开始这一阶段</button>';
   else if (av && !draft) h += '<button class="lg-btn" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['next', g.id, null]) + '\'>＋ 下一阶段</button>';
   else if (cur && cur.status === 'closed') h += '<button class="lg-btn" data-act="lifePhaseReopen" data-args=\'' + JSON.stringify([cur.id]) + '\'>继续这个阶段</button>';
-  else if (cur && cur.status === 'completed') h += '<button class="lg-btn" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['next', g.id, null]) + '\'>＋ 下一阶段</button>';
+  else if (cur && cur.status === 'completed') {
+    h += '<button class="lg-btn" data-act="lifePhaseRetrain" data-args=\'' + JSON.stringify([cur.id]) + '\'>复训这个阶段</button>';
+    h += '<button class="lg-btn" data-act="openLifePhaseModal" data-args=\'' + JSON.stringify(['next', g.id, null]) + '\'>＋ 下一阶段</button>';
+  }
   h += '</div></div>';
 
   if (sums && sums.plannedDays) {

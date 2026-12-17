@@ -4,7 +4,7 @@
  * 已打几天 / 是否走完 / 影响算式）全部走 goal_phases.js 的纯函数，这里只做「收输入 + 出撤销」。
  * 撤销一律 12 秒：showToast 是队列，前面可能排着「已保存」的 3.4s。
  * 不写 confirm/alert：删除、清空、结束都是「立即生效 + toast 可点回」。
- * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+20 更多）
+ * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+24 更多）
  * ============================================================ */
 const LIFE_UNDO_MS = 12000;
 const LIFE_PHASE_WEEK_CN = ['', '一', '二', '三', '四', '五', '六', '日'];
@@ -96,9 +96,31 @@ function lifePhaseUndoNow() {
     }
   } else if (u.kind === 'train') {
     const tp = lifePhaseById(u.id);
-    if (tp && tp.log) {
-      if (u.prev) tp.log[u.date] = u.prev; else delete tp.log[u.date];
+    if (tp) {
+      if (tp.log) {
+        if (u.prev) tp.log[u.date] = u.prev; else delete tp.log[u.date];
+      }
+      if (u.phasePrev) {
+        tp.status = u.phasePrev.status;
+        tp.closedReason = u.phasePrev.closedReason;
+        tp.endedAt = u.phasePrev.endedAt;
+      }
       touchRecord(tp);
+    }
+  } else if (u.kind === 'switch') {
+    const tp = lifePhaseById(u.target.id);
+    if (tp) {
+      tp.status = u.target.status; tp.closedReason = u.target.closedReason; tp.endedAt = u.target.endedAt;
+      tp.startDate = u.target.startDate; tp.lastSettledDate = u.target.lastSettledDate;
+      tp.log = u.target.log;
+      touchRecord(tp);
+    }
+    if (u.old) {
+      const op = lifePhaseById(u.old.id);
+      if (op) {
+        op.status = u.old.status; op.closedReason = u.old.closedReason; op.endedAt = u.old.endedAt;
+        touchRecord(op);
+      }
     }
   } else {
     const p = lifePhaseById(u.id);
@@ -127,7 +149,7 @@ function openLifePhaseModal(kind, goalId, phaseId) {
   _phUi = {
     kind: String(kind || 'next'), goalId: g.id, phaseId: ph ? ph.id : null,
     src: ph ? 'copy' : 'blank', name: '',
-    totalDays: 30, graceDays: 7,
+    totalDays: 30, graceDays: 7, pace: 'quota',
     clearReset: false, endKind: 'closed', dayNo: 1
   };
   if (_phUi.kind === 'next') {
@@ -205,12 +227,28 @@ function renderLifePhaseModal() {
       + '<span class="lg-pm-cnt" id="lgPhStartNameCnt">' + String(u.name || '').length + '/40</span></label>';
     h += '<input class="lg-pm-in" id="lgPhStartName" maxlength="40" placeholder="例如：阶段 1 · 每天 20 分钟" value="' + escapeHtml(u.name || '') + '"'
       + ' data-input="lifePhaseStartName" data-input-args=\'["@value"]\'>';
+    h += '<div class="lg-pm-lab lg-pm-lab--mt">阶段节奏</div>'
+      + _phShell([
+        { k: 'quota', label: '按休息额度' },
+        { k: 'free', label: '不限时 · 无挑战周期' }
+      ], (u.pace === 'free') ? 'free' : 'quota', 'lifePhaseStartPace');
     if (u.src === 'copy') {
       const srcPhase = lifePhaseActiveOf(g.id)
         || list.slice().sort(function (a, b) { return (Number(b.no) || 0) - (Number(a.no) || 0); })[0] || null;
       h += '<div class="lg-pm-hint">' + (srcPhase
         ? ('照抄「' + escapeHtml(lifePhaseTitle(srcPhase)) + '」的每天标题与任务；打卡与答案留在历史里')
         : '还没有可复制的阶段，会按空白处理') + '</div>';
+    } else if (u.pace === 'free') {
+      h += '<div class="lg-pm-grid2">'
+        + '<div class="lg-pm-box"><span class="lg-pm-lab">这个阶段多少天</span>'
+        + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[-5]\' aria-label="少 5 天">−</button>'
+        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="1" max="365" value="' + spanDays + '"'
+        + ' data-change="lifePhaseStartDays" data-change-args=\'["@value"]\'>'
+        + '<button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[5]\' aria-label="多 5 天">＋</button></div>'
+        + '<span class="lg-pm-hint">1–365 天内容</span></div></div>';
+      h += '<div class="lg-pm-hint lg-pm-restsum">' + escapeHtml(
+        '不限时：不设挑战周期，哪天有空就练，打完这 ' + spanDays + ' 天内容就自动算完成，漏练不会停下。'
+      ) + '</div>';
     } else {
       const restDays = Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0)));
       const trainDays = Math.max(1, spanDays - restDays);
@@ -239,9 +277,9 @@ function renderLifePhaseModal() {
     if (typeof lifePhaseNextPlan === 'function') {
       let res = null;
       try {
-        const restP = Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0)));
+        const restP = (u.pace === 'free') ? 0 : Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0)));
         const probe = { source: (u.src === 'copy') ? 'copy' : 'blank', name: u.name, mode: 'sequence',
-          totalDays: Math.max(1, spanDays - restP), graceDays: restP,
+          totalDays: Math.max(1, spanDays - restP), graceDays: restP, pace: (u.pace === 'free') ? 'free' : 'quota',
           weekdays: [], today: today };
         if (probe.source === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) probe.fromPhaseId = av.id; }
         res = lifePhaseNextPlan(g, list, probe);
@@ -305,6 +343,7 @@ function renderLifePhaseModal() {
 }
 
 function lifePhaseStartPick(v) { if (!_phUi) return; _phUi.src = String(v || 'blank'); renderLifePhaseModal(); }
+function lifePhaseStartPace(v) { if (!_phUi) return; _phUi.pace = (String(v) === 'free') ? 'free' : 'quota'; renderLifePhaseModal(); }
 function lifePhaseStartName(v) {
   if (!_phUi) return;
   _phUi.name = String(v == null ? '' : v);
@@ -342,12 +381,14 @@ function lifePhaseStartNext() {
   const phases = lifePhaseOfGoal(g.id);
   const today = lifePhaseToday();
   const spanDays = Math.min(365, Math.max(1, Math.round(Number(u.totalDays) || 30)));
-  const restDays = Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0)));
-  const trainDays = Math.max(1, spanDays - restDays);
+  const isFree = (u.pace === 'free');
+  const restDays = isFree ? 0 : Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0)));
+  const trainDays = isFree ? spanDays : Math.max(1, spanDays - restDays);
   if (u.src === 'blank' && trainDays < 1) { showToast('至少要留一天训练'); return; }
   const input = {
     source: (u.src === 'copy') ? 'copy' : 'blank', name: String(u.name || '').trim(),
     mode: 'sequence', totalDays: trainDays, graceDays: restDays,
+    pace: isFree ? 'free' : 'quota',
     weekdays: [], today: today
   };
   if (u.src === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) input.fromPhaseId = av.id; }
@@ -457,12 +498,52 @@ function lifePhaseReopen(phaseId) {
   p.closedReason = null;
   p.endedAt = null;
   if (!p.startDate) p.startDate = today;
-  if (!p.lastSettledDate) p.lastSettledDate = addDaysStr(today, -1);
+  p.lastSettledDate = addDaysStr(today, -1);
   touchRecord(p);
   saveData();
   lifePhaseRefresh();
   lifePhaseArmUndo({ kind: 'reopen', id: p.id, prev: prev }, '继续「' + lifePhaseTitle(p) + '」');
 }
+
+/* 切换 / 复训当前训练阶段：另一个阶段先暂停，target 变成唯一 active；
+   target 已完成/已走完或者 restart=true 时清空 log 从第 1 天重来。 */
+function lifePhaseSwitchTo(phaseId, opts) {
+  const p = lifePhaseById(phaseId);
+  if (!p) return;
+  const g = lifeGoalById(p.goalId);
+  if (!g) return;
+  if ((g.status || 'active') !== 'active') { showToast('这个目标已经了结了，先恢复它'); return; }
+  const o = opts || {};
+  if (p.status === 'active' && !o.restart) { showToast('这个阶段正在训练中'); return; }
+  const today = lifePhaseToday();
+  const all = lifePhaseOfGoal(p.goalId);
+  const plan = (typeof lifePhaseSwitchPlan === 'function') ? lifePhaseSwitchPlan(all, p.id, today, { restart: !!o.restart }) : null;
+  if (!plan) { showToast('现在不能切换到这个阶段'); return; }
+  const old = plan.patchOld ? lifePhaseById(plan.patchOld.id) : null;
+  const prevOld = old ? { id: old.id, status: old.status, closedReason: old.closedReason, endedAt: old.endedAt } : null;
+  const prevTarget = { id: p.id, status: p.status, closedReason: p.closedReason, endedAt: p.endedAt,
+    startDate: p.startDate, lastSettledDate: p.lastSettledDate,
+    log: JSON.parse(JSON.stringify(p.log || {})) };
+  if (old) {
+    old.status = plan.patchOld.status;
+    old.closedReason = plan.patchOld.closedReason;
+    old.endedAt = plan.patchOld.endedAt;
+    touchRecord(old);
+  }
+  p.status = plan.patchTarget.status;
+  p.closedReason = plan.patchTarget.closedReason;
+  p.endedAt = plan.patchTarget.endedAt;
+  if (plan.patchTarget.startDate !== undefined) p.startDate = plan.patchTarget.startDate;
+  if (plan.patchTarget.lastSettledDate !== undefined) p.lastSettledDate = plan.patchTarget.lastSettledDate;
+  if (plan.patchTarget.log !== undefined) p.log = plan.patchTarget.log;
+  touchRecord(p);
+  saveData();
+  lifePhaseRefresh();
+  const msg = plan.restart ? ('已重新开始「' + lifePhaseTitle(p) + '」') : ('已切换到「' + lifePhaseTitle(p) + '」');
+  lifePhaseArmUndo({ kind: 'switch', target: prevTarget, old: prevOld }, msg);
+}
+function lifePhaseResume(phaseId) { lifePhaseSwitchTo(phaseId, { restart: false }); }
+function lifePhaseRetrain(phaseId) { lifePhaseSwitchTo(phaseId, { restart: true }); }
 
 function lifePhaseDelete(phaseId) {
   const p = lifePhaseById(phaseId);
@@ -489,6 +570,7 @@ function openLifePhaseEdit(phaseId) {
   _phEdit = {
     id: p.id, name: String(p.name || ''), mode: p.mode === 'weekly' ? 'weekly' : 'sequence',
     totalDays: total, graceDays: Math.max(0, Number(p.graceDays) || 0),
+    pace: (typeof lifePhasePace === 'function') ? lifePhasePace(p) : 'quota',
     weekdays: (Array.isArray(p.weekdays) ? p.weekdays : []).slice(),
     days: days, openDay: days.length ? 0 : -1,
     setOpen: false, page: 0, showAll: false,
@@ -535,6 +617,7 @@ function lifePhaseSaveEdit() {
   p.mode = d.mode === 'weekly' ? 'weekly' : 'sequence';
   p.weekdays = p.mode === 'weekly' ? (d.weekdays || []).slice().sort(function (a, b) { return a - b; }) : [];
   p.restWeekdays = [];
+  p.pace = p.mode === 'weekly' ? 'quota' : ((d.pace === 'free') ? 'free' : 'quota');
   p.graceDays = p.mode === 'weekly' ? 0 : Math.min(365, Math.max(0, Math.round(Number(d.graceDays) || 0)));
   p.totalDays = days.length;
   p.days = days;

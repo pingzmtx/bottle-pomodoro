@@ -297,6 +297,153 @@
   ok('J2 习惯卡没有百分比和「要打几次」', !hc.querySelector('.lg-pct') && hcTxt.indexOf('%') < 0
     && hcTxt.indexOf('应打') < 0 && hcTxt.indexOf('待衡量') < 0, hcTxt.slice(0, 160));
 
+  /* —— K 阶段切换 / 复训 / 不限时开关 / 休息额度用完的处理 —— */
+  var g3 = mkGoal('g_c145_switch', 'C145 阶段切换目标（临时）');
+  function kLog(n, startOffset) {
+    var o = {};
+    for (var i = 0; i < n; i++) o[addDaysStr(today, -(startOffset || 0) - n + i)] = { day: i + 1, checks: {}, answers: {}, doneAt: 1, status: 'done' };
+    return o;
+  }
+  function kDaysN(n) {
+    var arr = [];
+    for (var i = 1; i <= n; i++) arr.push({ day: i, title: '训练第 ' + i + ' 天', tasks: [{ id: 'kt' + i, type: 'text', title: '读第 ' + i + ' 节', text: '正文', required: true }] });
+    return arr;
+  }
+  var kp1 = {
+    id: 'p_c145_k1', uid: 'ph_k1', goalId: g3.id, no: 1, name: '阶段 1', mode: 'sequence',
+    totalDays: 3, graceDays: 0, pace: 'quota', weekdays: [], restWeekdays: [], days: kDaysN(3),
+    status: 'completed', closedReason: null, startDate: '2026-11-01', endedAt: '2026-11-03',
+    lastSettledDate: '2026-11-03', log: kLog(3, 40), createdAt: 1, updatedAt: 1
+  };
+  appData.lifePhases.push(kp1);
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  var c3 = cardOf(g3.id);
+  var t3 = c3 ? String(c3.textContent || '') : '';
+  ok('K1 阶段完成后卡片显示「已完成」+「复训这个阶段」，不再退回「还没开始训练」',
+    t3.indexOf('已完成') >= 0 && t3.indexOf('复训这个阶段') >= 0 && t3.indexOf('还没开始训练') < 0
+    && !!c3.querySelector('[data-act="lifePhaseRetrain"]'), t3.slice(0, 200));
+
+  /* 训练页：有阶段切换条；查看旧阶段；复训 */
+  if (typeof openLifePhasePage === 'function') openLifePhasePage(g3.id, false);
+  var kp1Body = document.getElementById('lifePhasePageBody');
+  var kp1Txt = kp1Body ? String(kp1Body.textContent || '') : '';
+  ok('K2 训练页底部有「复训这个阶段」', !!document.getElementById('lifePhasePageFoot')
+    && String(document.getElementById('lifePhasePageFoot').textContent || '').indexOf('复训这个阶段') >= 0
+    && kp1Txt.indexOf('这个阶段已完成') >= 0, kp1Txt.slice(0, 200));
+  if (typeof closeLifePhasePage === 'function') closeLifePhasePage();
+
+  /* 休息额度用完停下的阶段：卡片 + 训练页横幅 */
+  var kp2 = {
+    id: 'p_c145_k2', uid: 'ph_k2', goalId: g3.id, no: 2, name: '阶段 2', mode: 'sequence',
+    totalDays: 5, graceDays: 1, pace: 'quota', weekdays: [], restWeekdays: [], days: kDaysN(5),
+    status: 'closed', closedReason: 'failed', startDate: '2026-12-01', endedAt: addDaysStr(today, -1),
+    lastSettledDate: addDaysStr(today, -1), log: kLog(1, 2), createdAt: 1, updatedAt: 1
+  };
+  appData.lifePhases.push(kp2);
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  var c3b = cardOf(g3.id);
+  var t3b = c3b ? String(c3b.textContent || '') : '';
+  ok('K3 额度用完的阶段卡片写「休息额度用完了」+「继续这个阶段」',
+    t3b.indexOf('休息额度用完了') >= 0 && t3b.indexOf('继续这个阶段') >= 0 && !!c3b.querySelector('[data-act="lifePhaseResume"]'), t3b.slice(0, 200));
+  if (typeof openLifePhasePage === 'function') openLifePhasePage(g3.id, false);
+  var kp2Body = document.getElementById('lifePhasePageBody');
+  var kp2Txt = kp2Body ? String(kp2Body.textContent || '') : '';
+  ok('K4 训练页对停下的阶段给横幅：接着练（保留打卡）/ 从头重来（清空打卡）',
+    !!kp2Body && kp2Txt.indexOf('休息额度用完了') >= 0 && kp2Txt.indexOf('接着练') >= 0
+    && kp2Txt.indexOf('从头重来') >= 0 && !!kp2Body.querySelector('.lg-pp-banner'), kp2Txt.slice(0, 240));
+  if (typeof closeLifePhasePage === 'function') closeLifePhasePage();
+
+  /* 再来一个进行中的阶段：切换条 + 查看旧阶段 + 切回去 */
+  var kp3 = {
+    id: 'p_c145_k3', uid: 'ph_k3', goalId: g3.id, no: 3, name: '阶段 3', mode: 'sequence',
+    totalDays: 3, graceDays: 0, pace: 'quota', weekdays: [], restWeekdays: [], days: kDaysN(3),
+    status: 'active', closedReason: null, startDate: today, endedAt: null,
+    lastSettledDate: today, log: {}, createdAt: 1, updatedAt: 1
+  };
+  appData.lifePhases.push(kp3);
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  if (typeof openLifePhasePage === 'function') openLifePhasePage(g3.id, false);
+  var kp3Body = document.getElementById('lifePhasePageBody');
+  var chips = kp3Body ? kp3Body.querySelectorAll('.lg-pp-phchip') : [];
+  ok('K5 训练页有阶段切换条（3 个阶段都在，进行中的带 live 标）', chips.length === 3
+    && !!kp3Body.querySelector('.lg-pp-phchip.live'), chips.length);
+  if (typeof lifePhasePageSelect === 'function') lifePhasePageSelect(kp1.id);
+  var kp4Body = document.getElementById('lifePhasePageBody');
+  var kp4Txt = kp4Body ? String(kp4Body.textContent || '') : '';
+  ok('K6 点旧阶段 chip 就能回看那个阶段（不封存），并提示切过来会先暂停当前阶段',
+    kp4Txt.indexOf('阶段 1 · 完成') >= 0 && kp4Txt.indexOf('现在在练的是') >= 0
+    && !!kp4Body.querySelector('.lg-pp-switchnote'), kp4Txt.slice(0, 220));
+  if (typeof lifePhasePageSwitch === 'function') lifePhasePageSwitch(kp1.id, 1);
+  var kp1Now = appData.lifePhases.filter(function (x) { return x.id === kp1.id; })[0] || {};
+  var kp3Now = appData.lifePhases.filter(function (x) { return x.id === kp3.id; })[0] || {};
+  ok('K7 复训已完成阶段：清空打卡重新 active，原来的进行中阶段被暂停',
+    kp1Now.status === 'active' && Object.keys(kp1Now.log || {}).length === 0 && kp1Now.startDate === today
+    && kp3Now.status === 'closed' && kp3Now.closedReason === 'stopped', JSON.stringify([kp1Now.status, kp1Now.startDate, kp3Now.status]));
+
+  /* 继续停下的阶段：保留已有打卡 */
+  if (typeof lifePhasePageSelect === 'function') lifePhasePageSelect(kp2.id);
+  if (typeof lifePhasePageSwitch === 'function') lifePhasePageSwitch(kp2.id, 0);
+  var kp2Now = appData.lifePhases.filter(function (x) { return x.id === kp2.id; })[0] || {};
+  var kp1Now2 = appData.lifePhases.filter(function (x) { return x.id === kp1.id; })[0] || {};
+  ok('K8 接着练停下的阶段：打卡保留（1 天）、状态回 active，刚才的阶段暂停',
+    kp2Now.status === 'active' && kp2Now.closedReason === null && Object.keys(kp2Now.log || {}).length === 1
+    && kp2Now.lastSettledDate === addDaysStr(today, -1) && kp1Now2.status === 'closed',
+    JSON.stringify([kp2Now.status, Object.keys(kp2Now.log || {}).length, kp1Now2.status]));
+  if (typeof closeLifePhasePage === 'function') closeLifePhasePage();
+
+  /* 编辑页：阶段节奏开关（不限时）+ 保存 */
+  if (typeof openLifePhaseEdit === 'function') openLifePhaseEdit(kp2.id);
+  if (typeof lifePhaseEditToggleSet === 'function') lifePhaseEditToggleSet();
+  var edBody = document.getElementById('lifePhaseEditBody');
+  var edTxt = edBody ? String(edBody.textContent || '') : '';
+  ok('K9 编辑设置里有「阶段节奏」开关（按休息额度 / 不限时 · 无挑战周期）',
+    edTxt.indexOf('阶段节奏') >= 0 && edTxt.indexOf('不限时 · 无挑战周期') >= 0, edTxt.slice(0, 200));
+  if (typeof lifePhaseEditPace === 'function') lifePhaseEditPace('free');
+  var edTxt2 = String((document.getElementById('lifePhaseEditBody') || {}).textContent || '');
+  ok('K10 切到不限时后隐藏「休息天数」，显示不设挑战周期说明',
+    edTxt2.indexOf('休息天数') < 0 && edTxt2.indexOf('不设挑战周期') >= 0, edTxt2.slice(0, 200));
+  if (typeof lifePhaseSaveEdit === 'function') lifePhaseSaveEdit();
+  var kp2Saved = appData.lifePhases.filter(function (x) { return x.id === kp2.id; })[0] || {};
+  ok('K11 保存后阶段 pace=free（不限时）', kp2Saved.pace === 'free', kp2Saved.pace);
+  if (typeof closeLifePhaseEditModal === 'function') closeLifePhaseEditModal();
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  var c3c = cardOf(g3.id);
+  ok('K12 不限时阶段卡片标「不限时」', !!c3c && String(c3c.textContent || '').indexOf('不限时') >= 0,
+    c3c ? String(c3c.textContent || '').slice(0, 120) : '');
+
+  /* 开始阶段弹层：不限时开关 → 创建 30 天 free 阶段（不扣休息额度） */
+  if (typeof openLifePhaseModal === 'function') openLifePhaseModal('next', g3.id, null);
+  var smBody = document.getElementById('lifePhaseBody');
+  var smTxt = smBody ? String(smBody.textContent || '') : '';
+  ok('K15 开始阶段弹层有「不限时 · 无挑战周期」开关', !!smBody && smTxt.indexOf('阶段节奏') >= 0
+    && smTxt.indexOf('不限时 · 无挑战周期') >= 0 && smTxt.indexOf('休息天数') >= 0, smTxt.slice(0, 220));
+  if (typeof lifePhaseStartPace === 'function') lifePhaseStartPace('free');
+  var smTxt2 = String((document.getElementById('lifePhaseBody') || {}).textContent || '');
+  ok('K16 选不限时：隐藏休息天数、只按 30 天内容算', smTxt2.indexOf('休息天数') < 0
+    && smTxt2.indexOf('不设挑战周期') >= 0 && smTxt2.indexOf('30 天') >= 0, smTxt2.slice(0, 220));
+  if (typeof lifePhaseStartNext === 'function') lifePhaseStartNext();
+  var kNew = appData.lifePhases.filter(function (x) { return x && x.goalId === g3.id && x.no === 4; })[0] || {};
+  ok('K17 开始后生成 30 天不限时阶段：pace=free、graceDays=0、status=active',
+    kNew.pace === 'free' && kNew.totalDays === 30 && (kNew.days || []).length === 30 && kNew.graceDays === 0 && kNew.status === 'active',
+    JSON.stringify([kNew.pace, kNew.totalDays, kNew.graceDays, kNew.status]));
+
+  /* 打完最后一天 → 自动标阶段完成；撤销能退回 active */
+  var kpDone = {
+    id: 'p_c145_kdone', uid: 'ph_kdone', goalId: g3.id, no: 5, name: '阶段 5', mode: 'sequence',
+    totalDays: 1, graceDays: 0, pace: 'quota', weekdays: [], restWeekdays: [], days: kDaysN(1),
+    status: 'active', closedReason: null, startDate: today, endedAt: null,
+    lastSettledDate: today, log: {}, createdAt: 1, updatedAt: 1
+  };
+  appData.lifePhases.forEach(function (x) { if (x && x.goalId === g3.id && x.status === 'active') { x.status = 'closed'; x.closedReason = 'stopped'; } });
+  appData.lifePhases.push(kpDone);
+  if (typeof lifeTrainConfirmDone === 'function') lifeTrainConfirmDone(g3.id, kpDone.id, today);
+  var kdNow = appData.lifePhases.filter(function (x) { return x.id === kpDone.id; })[0] || {};
+  ok('K13 打完最后一天：阶段自动标 completed，endAt=今天', kdNow.status === 'completed' && kdNow.endedAt === today, kdNow.status);
+  if (typeof lifePhaseUndoNow === 'function') lifePhaseUndoNow();
+  var kdBack = appData.lifePhases.filter(function (x) { return x.id === kpDone.id; })[0] || {};
+  ok('K14 撤销完成今天：阶段状态退回 active', kdBack.status === 'active' && kdBack.endedAt === null, kdBack.status);
+  if (typeof closeLifePhaseModal === 'function') closeLifePhaseModal();
+
   /* —— 收尾：恢复 appData —— */
   appData.lifePhases = bakPhases;
   appData.lifeGoals = bakGoals;

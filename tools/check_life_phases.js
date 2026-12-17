@@ -387,6 +387,58 @@ const rmP = { days: [{ day: 1, title: 'a', tasks: [] }, { day: 2, title: 'b', ta
 const rmR = P.lifePhaseRemoveDays(rmP, [1, 2]);
 eq('77. 删除第 2、3 天：留下天数重排为 2 天', [rmR.totalDays, rmR.days.map(function (d) { return d.title; }), rmR.days.map(function (d) { return d.day; })], [2, ['a', 'd'], [1, 2]]);
 eq('78. 删除天对应的打卡一起清掉，其余 day 前移', [Object.keys(rmR.log).sort(), rmR.log['2026-01-01'].day, rmR.log['2026-01-04'].day], [['2026-01-01', '2026-01-04'], 1, 2]);
+/* ---- 阶段节奏（不限时）/ 每日结算入口 / 切换与复训 ---- */
+const npFree = P.lifePhaseNextPlan(gRest, [], { source: 'blank', name: '阶段 1', mode: 'sequence', totalDays: 30, graceDays: 0, pace: 'free', today: '2026-12-17' });
+eq('79. 新阶段可设「不限时」pace=free，默认仍是 quota', [npFree.phase.pace, resRest.phase.pace], ['free', 'quota']);
+const pFree = Object.assign({}, npFree.phase, { graceDays: 0, lastSettledDate: '2026-12-17' });
+const stFree = P.lifePhaseSettlePlan(pFree, '2026-12-25');
+eq('80. 不限时阶段漏练不记休息、不判停', [stFree.events.length, stFree.patch.status], [0, undefined]);
+const pExh = Object.assign({}, pShort, { lastSettledDate: '2026-12-18' });
+const stExh = P.lifePhaseSettlePlan(pExh, '2026-12-25');
+eq('81. 内容已打完的阶段不再判停', [stExh.events.length, stExh.patch.status], [0, undefined]);
+
+const dData = { lifePhases: [
+  Object.assign({}, pRest, { id: 'pa', graceDays: 1, log: {}, lastSettledDate: '2026-12-17' }),
+  Object.assign({}, pFree, { id: 'pb', lastSettledDate: '2026-12-17' })
+] };
+const chAll = P.lifePhaseSettleAll(dData, '2026-12-20');
+eq('82. 每日结算只动 quota 阶段：2 天漏练 → 1 天休息 + 判停 closed/failed',
+  [chAll.length, dData.lifePhases[0].status, dData.lifePhases[0].closedReason, chAll[0].events.length, dData.lifePhases[1].log],
+  [1, 'closed', 'failed', 2, {}]);
+
+const listSw = [
+  { id: 'a', goalId: 'g', no: 1, status: 'active', startDate: '2026-12-01', log: { '2026-12-01': { day: 1, status: 'done' } }, days: [{ day: 1, tasks: [] }], totalDays: 1, mode: 'sequence' },
+  { id: 'b', goalId: 'g', no: 2, status: 'closed', closedReason: 'stopped', endedAt: '2026-12-10', startDate: '2026-12-05', lastSettledDate: '2026-12-09', log: { '2026-12-05': { day: 1, status: 'done' } }, days: [{ day: 1, tasks: [] }], totalDays: 3, mode: 'sequence' }
+];
+const sw1 = P.lifePhaseSwitchPlan(listSw, 'b', '2026-12-20');
+eq('83. 切到停下的阶段：目标恢复 active、旧 active 暂停、结算从昨天起算',
+  [sw1.restart, sw1.patchTarget.status, sw1.patchTarget.log, sw1.patchTarget.lastSettledDate, sw1.patchOld.status, sw1.patchOld.closedReason, sw1.patchOld.endedAt],
+  [false, 'active', undefined, '2026-12-19', 'completed', null, '2026-12-20']);
+const swSelf = P.lifePhaseSwitchPlan(listSw, 'a', '2026-12-20');
+eq('84. 已经在进行的阶段再切一次 → null', swSelf, null);
+eq('85. 旧 active 已走完（1/1 天）被切换 → 标 completed 而不是 stopped', [sw1.patchOld.status, sw1.patchOld.closedReason], ['completed', null]);
+
+const listRe = [
+  { id: 'a', goalId: 'g', no: 1, status: 'active', startDate: '2026-12-01', log: {}, days: [{ day: 1, tasks: [] }], totalDays: 5, mode: 'sequence' },
+  { id: 'c', goalId: 'g', no: 2, status: 'completed', endedAt: '2026-11-30', startDate: '2026-11-01', log: { '2026-11-01': { day: 1, status: 'done' }, '2026-11-02': { day: 2, status: 'done' } }, days: [{ day: 1, tasks: [] }, { day: 2, tasks: [] }], totalDays: 2, mode: 'sequence' }
+];
+const sw2 = P.lifePhaseSwitchPlan(listRe, 'c', '2026-12-20');
+eq('86. 复训已完成阶段：清空打卡、从第 1 天重来、旧 active 暂停',
+  [sw2.restart, sw2.patchTarget.status, sw2.patchTarget.log, sw2.patchTarget.startDate, sw2.patchTarget.lastSettledDate, sw2.patchOld.status],
+  [true, 'active', {}, '2026-12-20', '2026-12-19', 'closed']);
+const sw3 = P.lifePhaseSwitchPlan(listRe, 'a', '2026-12-20', { restart: true });
+eq('87. 进行中的阶段强制重新开始：同一条清空 log，不影响别的阶段',
+  [sw3.restart, sw3.patchTarget.id, sw3.patchTarget.log, sw3.patchTarget.startDate, sw3.patchOld], [true, 'a', {}, '2026-12-20', null]);
+
+const dHealPace = { lifePhases: [
+  { id: 'old', goalId: 'g1', no: 1, status: 'active', mode: 'sequence', name: '旧', days: [{ day: 1, tasks: [] }], log: {} },
+  { id: 'new', goalId: 'g1', no: 2, status: 'active', mode: 'sequence', name: '新', pace: 'quota', days: [{ day: 1, tasks: [] }], log: {} }
+], lifeGoals: [{ id: 'g1' }] };
+P.lifePhaseHealAll(dHealPace);
+eq('88. 旧数据没有 pace → 迁移为 free（行为不变）；显式 quota 保留',
+  [dHealPace.lifePhases[0].pace, dHealPace.lifePhases[1].pace], ['free', 'quota']);
+eq('89. completed 阶段允许 switch（复训）', P.lifePhaseAllowedActions({ status: 'completed' }, { status: 'active' }).indexOf('switch') >= 0, true);
+
 /* ---- 汇总 ---- */
 console.log('\n' + (fails.length ? '✗ 失败 ' + fails.length + ' 条：' + fails.join(' / ') : '✓ 全部 ' + pass + ' 条通过'));
 process.exit(fails.length ? 1 : 0);

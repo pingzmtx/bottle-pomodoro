@@ -130,6 +130,17 @@ function checkNewDay() {
   }
   generateDailyTask();
   settleTeamTask();
+  /* 训练阶段每日结算：按休息额度的阶段，漏练自动抵扣，额度用完后再漏一天就停在这里；
+     不限时（free）阶段不结算。改完立刻落盘 + 刷新目标卡，并提示哪一阶段停下了。 */
+  if (typeof lifePhaseSettleAll === 'function') {
+    var _phCh = lifePhaseSettleAll(appData, today);
+    if (_phCh && _phCh.length) {
+      saveData();
+      if (typeof lifePhaseRefresh === 'function') UIFX.lifePhaseRefresh();
+      var _phFail = _phCh.filter(function (x) { return x && x.closedReason === 'failed'; });
+      if (_phFail.length) UIFX.toast('阶段「' + (_phFail[0].name || '训练') + '」休息额度用完，先停在这里了');
+    }
+  }
   UIFX.renderTeamSystem();
   snapshotStreakHistory();
   /* 跨日时第一时间追加一条今日足迹，让用户每天打开都能看到新东西，不焦虑"今天系统有没有忘加" */
