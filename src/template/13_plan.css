@@ -2901,7 +2901,7 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 .lg-ph-ty { flex: 0 0 auto; font-size: var(--fs-micro); color: var(--text-light); background: var(--surface-chip); border-radius: var(--radius-xs); padding: var(--sp-2) var(--sp-6); }
 .lg-ph-tin { flex: 1 1 auto; min-width: 0; }
 .lg-ph-task-focus { display: flex; align-items: center; gap: var(--sp-6); font-size: var(--fs-caption); color: var(--text-light); }
-.lg-ph-tmin { width: var(--sp-24); flex: 0 0 auto; }
+.lg-ph-tmin { width: 56px; flex: 0 0 auto; text-align: center; }
 .lg-ph-req { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-micro); color: var(--text-light); }
 .lg-ph-addrow { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-top: var(--sp-4); }
 .lg-ph-hist { margin-top: var(--sp-8); }
@@ -3041,3 +3041,120 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 .lg-ph-vday { padding: var(--sp-6) 0; border-top: 1px solid var(--hairline); }
 .lg-ph-vh { color: var(--text); font-size: var(--fs-caption); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .lg-ph-vt { color: var(--text-light); font-size: var(--fs-micro); line-height: 1.6; overflow-wrap: anywhere; }
+
+/* 目标卡片内的训练区（卡中卡）：阶段摘要 + 今日任务 + 完成今天 / 编辑训练内容 */
+.lg-cplan { margin-top: var(--sp-10); padding: var(--sp-10); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); min-width: 0; }
+.lg-cplan--off { border-style: dashed; background: transparent; }
+.lg-cplan-hd { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-width: 0; }
+.lg-cplan-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); }
+.lg-cplan-phase { color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.lg-cplan-day { color: var(--text-light); font-size: var(--fs-caption); }
+.lg-cplan-link { flex: 0 0 auto; border: 0; background: transparent; padding: var(--sp-4) 0; color: var(--primary); font: inherit; font-size: var(--fs-caption); white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.lg-cplan-link:active { opacity: .55; }
+.lg-cplan-sub { color: var(--text-light); font-size: var(--fs-micro); margin-top: var(--sp-2); overflow-wrap: anywhere; }
+.lg-cplan-dayt { color: var(--text); font-size: var(--fs-caption); margin-top: var(--sp-6); overflow-wrap: anywhere; }
+.lg-cplan-note { color: var(--text-light); font-size: var(--fs-caption); line-height: 1.6; margin-top: var(--sp-6); overflow-wrap: anywhere; }
+.lg-cplan-rest { color: var(--text-light); font-size: var(--fs-caption); margin-top: var(--sp-6); }
+.lg-cplan-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-6); margin-top: var(--sp-8); }
+.lg-cplan-foot .lg-btn { padding: var(--sp-6) var(--sp-10); font-size: var(--fs-caption); white-space: nowrap; }
+.lg-cplan-left { color: var(--text-light); font-size: var(--fs-micro); }
+.lg-cplan-done { color: var(--ok); font-size: var(--fs-caption); }
+
+/* ===== 阶段弹窗重做（开始第一阶段 / 阶段编辑）=====
+   只做视觉与信息架构：内容来源卡片、步进输入、按天分页折叠、任务卡；令牌一律走 --sp/--fs/--radius。 */
+.lg-pm-sec { margin-bottom: var(--sp-10); }
+.lg-pm-h { color: var(--text-light); font-size: var(--fs-caption); font-weight: var(--fw-medium); margin-bottom: var(--sp-6); }
+.lg-pm-src { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); }
+.lg-pm-srcbtn {
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); min-width: 0;
+  padding: var(--sp-8) var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-1); color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.lg-pm-srcbtn.on { border-color: var(--primary); background: var(--primary-soft); }
+.lg-pm-srct { font-size: var(--fs-caption); font-weight: var(--fw-medium); white-space: nowrap; }
+.lg-pm-srcd { color: var(--text-light); font-size: var(--fs-micro); line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+.lg-pm-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); padding: var(--sp-12); }
+.lg-pm-lab { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-6); color: var(--text-light); font-size: var(--fs-caption); }
+.lg-pm-lab--mt { margin-top: var(--sp-12); margin-bottom: var(--sp-6); }
+.lg-pm-cnt { color: var(--text-light); font-size: var(--fs-micro); }
+.lg-pm-in {
+  width: 100%; box-sizing: border-box; margin-top: var(--sp-6); padding: var(--sp-10);
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1);
+  color: var(--text); font: inherit; font-size: var(--fs-note);
+}
+.lg-pm-in:focus { outline: none; border-color: var(--primary); }
+.lg-pm-area { resize: none; min-height: 88px; line-height: 1.6; font-size: var(--fs-caption); }
+.lg-pm-hint { color: var(--text-light); font-size: var(--fs-caption); line-height: 1.6; margin-top: var(--sp-6); }
+.lg-pm-wds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-4); margin-top: var(--sp-6); }
+.lg-pm-wd {
+  min-width: 0; min-height: 40px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-1); color: var(--text-light); font: inherit; font-size: var(--fs-caption);
+  white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.lg-pm-wd.on { border-color: var(--primary); background: var(--primary); color: var(--on-primary); font-weight: var(--fw-medium); }
+.lg-pm-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-8); margin-top: var(--sp-10); }
+.lg-pm-box { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.lg-pm-step { display: flex; align-items: stretch; gap: var(--sp-4); min-width: 0; }
+.lg-pm-stepbtn {
+  flex: 0 0 auto; width: var(--sp-24); min-height: 40px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-1); color: var(--text); font: inherit; font-size: var(--fs-title); line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-pm-stepbtn:active { opacity: .6; }
+.lg-pm-num {
+  flex: 1 1 auto; width: 100%; min-width: 0; box-sizing: border-box; min-height: 40px; text-align: center;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1);
+  color: var(--text); font: inherit; font-size: var(--fs-note);
+}
+.lg-pm-preview { margin-top: var(--sp-12); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius); background: var(--primary-soft); }
+.lg-pm-preview .lg-pm-h { margin-bottom: var(--sp-2); }
+.lg-pm-prevt { color: var(--text); font-size: var(--fs-caption); line-height: 1.6; overflow-wrap: anywhere; }
+
+/* 阶段编辑：摘要行 / 设置折叠 / 批量工具行 / 分页 */
+.lg-pe-sum { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-width: 0; padding: var(--sp-10) var(--sp-12); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.lg-pe-summain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.lg-pe-sumname { color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.lg-pe-summeta { color: var(--text-light); font-size: var(--fs-micro); overflow-wrap: anywhere; }
+.lg-pe-setbtn {
+  flex: 0 0 auto; min-height: 34px; padding: 0 var(--sp-10); border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: var(--surface-1); color: var(--text); font: inherit; font-size: var(--fs-caption); white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-pe-setbtn:active { opacity: .6; }
+.lg-pe-sum + .lg-pm-card { margin-top: var(--sp-8); }
+.lg-pe-batch { margin-top: var(--sp-10); }
+.lg-pe-btns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-6); margin-top: var(--sp-6); }
+.lg-pe-btn, .lg-ph-addbtn {
+  min-width: 0; padding: var(--sp-6) 0; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-1); color: var(--text); font: inherit; font-size: var(--fs-caption);
+  white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.lg-pe-btn:active, .lg-ph-addbtn:active { opacity: .6; }
+.lg-pe-pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); margin-top: var(--sp-10); }
+.lg-pe-pginfo { flex: 1 1 auto; min-width: 0; color: var(--text-light); font-size: var(--fs-caption); text-align: center; white-space: nowrap; }
+.lg-pe-pgbtn {
+  flex: 0 0 auto; width: var(--sp-24); min-height: 34px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-1); color: var(--text); font: inherit; font-size: var(--fs-note); line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-pe-pgbtn:disabled { opacity: .35; }
+.lg-pe-pgall {
+  flex: 0 0 auto; min-height: 34px; padding: 0 var(--sp-10); border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-full); background: transparent; color: var(--text-light); font: inherit;
+  font-size: var(--fs-caption); white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.lg-ph-addrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-6); margin-top: var(--sp-4); }
+.lg-ph-day.has .lg-ph-dayn { color: var(--primary-ink); }
+.lg-ph-dayt.is-empty { color: var(--text-light); opacity: .7; }
+.lg-ph-daycare { flex: 0 0 auto; width: var(--sp-12); text-align: right; color: var(--text-light); font-size: var(--fs-micro); }
+.lg-ph-reqpill {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 32px;
+  padding: 0 var(--sp-6); border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: var(--surface-1); color: var(--text-light); font-size: var(--fs-micro); white-space: nowrap; cursor: pointer;
+}
+.lg-ph-reqpill input { width: 14px; height: 14px; margin: 0; accent-color: var(--primary); }
+/* 320 宽：三张来源卡并排会把说明挤成一字一行，改成一张一行（只影响窄屏） */
+@media (max-width: 360px) {
+  .lg-pm-src { grid-template-columns: 1fr; }
+  .lg-pm-srcd { text-align: left; }
+}

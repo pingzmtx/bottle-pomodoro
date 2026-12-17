@@ -20,10 +20,6 @@
           <button data-page-node-id="iIxymMYmHrVxa8AoDyltdE" class="btn-small" data-act="openAddTodoModal" title="新增计划" style="background:var(--fill-primary); color:var(--on-fill); width:34px; height:34px; padding:0; font-size:var(--fs-hero); line-height:1; border-radius:var(--radius); flex-shrink:0"><!--pnid:u146PgJc1y3cPIWqfdl3HQ-->＋</button>
         </div>
       </div>
-      <!-- 今日训练（第一屏可见）：只渲染有 active 阶段的目标；没有阶段且没有训练目标时留空（CSS :empty 隐藏，零高度）。
-           放在「今日计划」标题与日程网格之上：用户打开默认计划页，第一眼就能看到今天要做的训练任务，
-           不必再进目标 tab → 卡片 → 详情 → 阶段 → 编辑。 -->
-      <div id="planTrainingToday"></div>
       <!-- 日程规划网格：**不做成单独一页**，就摆在计划列表上方，跟下面的计划同屏对照 -->
       <div id="tbShellHost" style="margin-bottom:var(--sp-14)"></div>
       <!-- 今日必做（由昨日「明日必做」次日自动带入；带特殊标记，位于计划列表顶部） -->
@@ -103,9 +99,6 @@
              导航条必须第一眼就在，且不能跟着列表一起被过滤/空态挤掉
              （目标一条都没有时它更要露出来）。由 01eE 的 renderLifeHub 填内容。 -->
       <div id="lifeHub"></div>
-      <!-- 目标 tab 的「今日训练」：与计划 tab 同一份渲染（没有阶段/没有训练目标时留空）。
-           紧跟 #lifeHub，第一屏可见；旧容器一律保留但降到它下面。 -->
-      <div id="lifeTrainingToday"></div>
       <div id="planGoalMustDo"></div>
       <!-- 今日番茄目标 + 领奖励。★ 必须在人生目标之上：
            每天要用的「领奖励」不能因为新功能被挤到页面最下面（用户 2026-10-26 反馈）。

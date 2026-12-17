@@ -573,8 +573,6 @@ function renderLifeGoals() {
       try { el.scrollIntoView({ block: 'center' }); } catch (e) { el.scrollIntoView(); }
     }, 60);
   }
-  /* 目标 tab 的「今日训练」块跟着目标一起刷新；没有 active 阶段时它自己把 innerHTML 留空 */
-  try { if (typeof renderLifeTrainingBlock === 'function') renderLifeTrainingBlock('lifeTrainingToday'); } catch (e) { if (window.__silent) window.__silent(e, 'ui_lifegoal:train'); }
 }
 
 /* 把一条往期目标转到当前周期（10 月的月度目标 11 月还在做 → 转到 11 月）。
@@ -742,9 +740,7 @@ function lifeGoalCardHtml(g, ctx, TF) {
              同一个意思 —— 一张卡上两行说一件事，读起来像在催。 */
           + (pace === 'danger' ? ' · 落后 ' + Math.round(timePct - pct) + ' 点' : ''));
       }
-      if (prog.source === 'plan' && prog.doneDays !== undefined && prog.plannedDays !== undefined) {
-        right.push('累计 ' + prog.doneDays + '/' + prog.plannedDays + ' 天');
-      }
+      /* 训练目标的「累计 x/y 天」由卡片里的训练区承担（写在这里会重复一句） */
       if (prog.source === 'habit') {
         /* 习惯目标不写「基于 x/y 项」—— 它没有「项」可数，只有次数。
            两种口径说法不同：
