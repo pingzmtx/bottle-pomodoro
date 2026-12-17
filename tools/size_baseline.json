@@ -17,7 +17,7 @@
   "sync_p2p": 980,
   "ui_habit": 1609,
   "ui_lifecycle": 1064,
-  "ui_lifegoal": 1927,
+  "ui_lifegoal": 1969,
   "ui_lifereview": 1384,
   "ui_log": 1894,
   "ui_misc": 2576,
@@ -26,6 +26,6 @@
   "ui_skin": 1026,
   "ui_stats": 375,
   "ui_timeblock": 1357,
-  "ui_todo": 3406,
+  "ui_todo": 3408,
   "ui_tree": 1930
 }
