@@ -4,7 +4,7 @@
  * 已打几天 / 是否走完 / 影响算式）全部走 goal_phases.js 的纯函数，这里只做「收输入 + 出撤销」。
  * 撤销一律 12 秒：showToast 是队列，前面可能排着「已保存」的 3.4s。
  * 不写 confirm/alert：删除、清空、结束都是「立即生效 + toast 可点回」。
- * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+23 更多）
+ * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+24 更多）
  * ============================================================ */
 const LIFE_UNDO_MS = 12000;
 const LIFE_PHASE_WEEK_CN = ['', '一', '二', '三', '四', '五', '六', '日'];
@@ -115,8 +115,8 @@ function openLifePhaseModal(kind, goalId, phaseId) {
   const av = lifePhaseActiveOf(g.id);
   _phUi = {
     kind: String(kind || 'next'), goalId: g.id, phaseId: ph ? ph.id : null,
-    src: ph ? 'copy' : 'blank', mode: 'sequence', name: '',
-    totalDays: 30, graceDays: 2, weekdays: [1, 3, 5], importText: '',
+    src: ph ? 'copy' : 'blank', name: '',
+    totalDays: 30, graceDays: 2, restWeekdays: [6, 7], importText: '',
     clearReset: false, endKind: 'closed', dayNo: 1
   };
   if (_phUi.kind === 'next') {
@@ -173,8 +173,9 @@ function renderLifePhaseModal() {
     const no = (typeof lifePhaseNoOf === 'function') ? lifePhaseNoOf(list) : 1;
     if (titleEl) titleEl.textContent = (no <= 1) ? '开始第一阶段' : '开始下一阶段';
     const hasPrev = list.length > 0;
+    const spanDays = Math.min(365, Math.max(1, Math.round(Number(u.totalDays) || 30)));
     const srcCards = [
-      { k: 'blank', t: '空白', d: '建 ' + (Number(u.totalDays) || 30) + ' 天骨架' },
+      { k: 'blank', t: '空白', d: '建 ' + spanDays + ' 天骨架' },
       { k: 'copy', t: '复制上一阶段', d: hasPrev ? '照抄结构，清空打卡' : '还没有上一阶段' },
       { k: 'import', t: '导入 JSON', d: '粘贴 AI 给的阶段 JSON' }
     ];
@@ -201,43 +202,45 @@ function renderLifePhaseModal() {
         : '还没有可复制的阶段，会按空白处理') + '</div>';
     } else if (u.src === 'import') {
       h += '<label class="lg-pm-lab lg-pm-lab--mt" for="lgPhStartImport">阶段 JSON</label>'
-        + '<textarea class="lg-pm-in lg-pm-area" id="lgPhStartImport" rows="4" placeholder=\'{"format":"bottle-training","version":2,...}\''
+        + '<textarea class="lg-pm-in lg-pm-area" id="lgPhStartImport" rows="6" placeholder="点「填入示例」看完整格式，或粘贴 AI 给的 JSON"'
         + ' data-input="lifePhaseStartImport" data-input-args=\'["@value"]\'>' + escapeHtml(u.importText || '') + '</textarea>';
+      h += '<div class="lg-pm-hint">格式 bottle-training v2：goal + phases + 每天 tasks。'
+        + '<button class="lg-linkbtn" data-act="lifePhaseStartSample">填入示例</button></div>';
+      h += '<div class="lg-pm-hint">要让 AI 帮你写：先复制提示词，它会先问清条件再输出 JSON。'
+        + '<button class="lg-linkbtn" data-act="lifePhaseStartPrompt">复制提示词</button></div>';
     } else {
-      h += '<div class="lg-pm-lab lg-pm-lab--mt">推进方式</div>'
-        + _phShell([{ k: 'sequence', label: '按天' }, { k: 'weekly', label: '按周循环' }], u.mode, 'lifePhaseStartMode');
-      if (u.mode === 'weekly') {
-        h += '<div class="lg-pm-lab lg-pm-lab--mt">每周哪几天</div><div class="lg-pm-wds">';
-        [1, 2, 3, 4, 5, 6, 7].forEach(function (k) {
-          const on = (u.weekdays || []).indexOf(k) >= 0;
-          h += '<button class="lg-pm-wd' + (on ? ' on' : '') + '" data-act="lifePhaseStartWeekday" data-args=\'' + JSON.stringify([k]) + '\''
-            + ' aria-pressed="' + (on ? 'true' : 'false') + '">周' + LIFE_PHASE_WEEK_CN[k] + '</button>';
-        });
-        h += '</div>';
-        h += '<div class="lg-pm-grid2"><div class="lg-pm-box"><span class="lg-pm-lab">内容套数</span>'
-          + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[-1]\' aria-label="少一套">−</button>'
-          + '<input class="lg-pm-num" type="number" inputmode="numeric" min="1" max="365" value="' + (Number(u.totalDays) || 30) + '"'
-          + ' data-change="lifePhaseStartDays" data-change-args=\'["@value"]\'>'
-          + '<button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[1]\' aria-label="多一套">＋</button></div>'
-          + '<span class="lg-pm-hint">按星期轮着来，不进进度分母</span></div></div>';
-        h += '<div class="lg-pm-hint">实际进度按目标区间里命中几个当天算。</div>';
-      } else {
-        h += '<div class="lg-pm-grid2">'
-          + '<div class="lg-pm-box"><span class="lg-pm-lab">多少天</span>'
-          + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[-5]\' aria-label="少 5 天">−</button>'
-          + '<input class="lg-pm-num" type="number" inputmode="numeric" min="1" max="365" value="' + (Number(u.totalDays) || 30) + '"'
-          + ' data-change="lifePhaseStartDays" data-change-args=\'["@value"]\'>'
-          + '<button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[5]\' aria-label="多 5 天">＋</button></div>'
-          + '<span class="lg-pm-hint">1–365 天</span></div>'
-          + '<div class="lg-pm-box"><span class="lg-pm-lab">宽限天数</span>'
-          + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseStartGraceStep" data-args=\'[-1]\' aria-label="少 1 天">−</button>'
-          + '<input class="lg-pm-num" type="number" inputmode="numeric" min="0" max="30" value="' + (Number(u.graceDays) || 0) + '"'
-          + ' data-change="lifePhaseStartGrace" data-change-args=\'["@value"]\'>'
-          + '<button class="lg-pm-stepbtn" data-act="lifePhaseStartGraceStep" data-args=\'[1]\' aria-label="多 1 天">＋</button></div>'
-          + '<span class="lg-pm-hint">漏一天先用宽限顶</span></div>'
-          + '</div>';
-        h += '<div class="lg-pm-hint">宽限用完再漏一天，这个阶段会自动停在这里（已打的卡仍计入进度）。</div>';
-      }
+      const rest = (u.restWeekdays || []).slice().sort(function (a, b) { return a - b; });
+      const trainDays = (typeof lifePhaseTrainDaysInSpan === 'function')
+        ? lifePhaseTrainDaysInSpan(spanDays, rest, today) : spanDays;
+      const restDays = Math.max(0, spanDays - trainDays);
+      const restNames = rest.map(function (k) { return LIFE_PHASE_WEEK_CN[k]; }).join('、');
+      h += '<div class="lg-pm-grid2">'
+        + '<div class="lg-pm-box"><span class="lg-pm-lab">这个阶段多少天</span>'
+        + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[-5]\' aria-label="少 5 天">−</button>'
+        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="1" max="365" value="' + spanDays + '"'
+        + ' data-change="lifePhaseStartDays" data-change-args=\'["@value"]\'>'
+        + '<button class="lg-pm-stepbtn" data-act="lifePhaseStartDaysStep" data-args=\'[5]\' aria-label="多 5 天">＋</button></div>'
+        + '<span class="lg-pm-hint">含休息日，1–365 天</span></div>'
+        + '<div class="lg-pm-box"><span class="lg-pm-lab">宽限天数</span>'
+        + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseStartGraceStep" data-args=\'[-1]\' aria-label="少 1 天">−</button>'
+        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="0" max="30" value="' + (Number(u.graceDays) || 0) + '"'
+        + ' data-change="lifePhaseStartGrace" data-change-args=\'["@value"]\'>'
+        + '<button class="lg-pm-stepbtn" data-act="lifePhaseStartGraceStep" data-args=\'[1]\' aria-label="多 1 天">＋</button></div>'
+        + '<span class="lg-pm-hint">漏一天先用宽限顶</span></div>'
+        + '</div>';
+      h += '<div class="lg-pm-lab lg-pm-lab--mt">每周休息日</div><div class="lg-pm-wds">';
+      [1, 2, 3, 4, 5, 6, 7].forEach(function (k) {
+        const on = rest.indexOf(k) >= 0;
+        h += '<button class="lg-pm-wd' + (on ? ' on' : '') + '" data-act="lifePhaseStartRestDay" data-args=\'' + JSON.stringify([k]) + '\''
+          + ' aria-pressed="' + (on ? 'true' : 'false') + '">周' + LIFE_PHASE_WEEK_CN[k] + '</button>';
+      });
+      h += '</div>';
+      h += '<div class="lg-pm-hint lg-pm-restsum">' + escapeHtml(
+        trainDays < 1
+          ? '一周至少要留一天训练'
+          : (spanDays + ' 天里训练 ' + trainDays + ' 天 · 休息 ' + restDays + ' 天' + (rest.length ? ('（每周' + restNames + '休息）') : '（每天都练）'))
+      ) + '</div>';
+      h += '<div class="lg-pm-hint">休息日不打卡、不扣宽限。宽限用完再漏一天，这个阶段会自动停在这里（已打的卡仍计入进度）。</div>';
     }
     h += '</div>';
 
@@ -245,11 +248,21 @@ function renderLifePhaseModal() {
     if (typeof lifePhaseNextPlan === 'function') {
       let res = null;
       try {
-        const probe = { source: (u.src === 'copy') ? 'copy' : 'blank', name: u.name, mode: u.mode,
-          totalDays: Number(u.totalDays) || 30, graceDays: Number(u.graceDays) || 0,
-          weekdays: (u.weekdays || []).slice(), today: today };
-        if (probe.source === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) probe.fromPhaseId = av.id; }
-        res = lifePhaseNextPlan(g, list, probe);
+        let probe = null;
+        if (u.src === 'import') {
+          const rv = (typeof lifePhaseDocValidate === 'function') ? lifePhaseDocValidate(String(u.importText || '')) : null;
+          const np = (rv && rv.ok && rv.normalized && rv.normalized.phases) ? rv.normalized.phases[0] : null;
+          if (np) probe = { source: 'import', name: u.name, mode: np.mode, totalDays: np.totalDays,
+            graceDays: np.graceDays || 0, weekdays: np.weekdays || [], restWeekdays: np.restWeekdays || [],
+            days: np.days, today: today };
+        } else {
+          probe = { source: (u.src === 'copy') ? 'copy' : 'blank', name: u.name, mode: 'sequence',
+            totalDays: spanDays, graceDays: Number(u.graceDays) || 0,
+            restWeekdays: (u.src === 'blank') ? (u.restWeekdays || []).slice() : [],
+            weekdays: [], today: today };
+          if (probe.source === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) probe.fromPhaseId = av.id; }
+        }
+        res = probe ? lifePhaseNextPlan(g, list, probe) : null;
       } catch (e) { res = null; if (window.__silent) window.__silent(e, 'ui_goal_phase:formula'); }
       if (res && res.formula && res.formula.text) {
         h += '<div class="lg-pm-preview"><span class="lg-pm-h">影响预告</span>'
@@ -310,7 +323,6 @@ function renderLifePhaseModal() {
 }
 
 function lifePhaseStartPick(v) { if (!_phUi) return; _phUi.src = String(v || 'blank'); renderLifePhaseModal(); }
-function lifePhaseStartMode(v) { if (!_phUi) return; _phUi.mode = (String(v) === 'weekly') ? 'weekly' : 'sequence'; renderLifePhaseModal(); }
 function lifePhaseStartName(v) {
   if (!_phUi) return;
   _phUi.name = String(v == null ? '' : v);
@@ -329,16 +341,28 @@ function lifePhaseStartGraceStep(delta) {
 }
 function lifePhaseStartDays(v) { if (!_phUi) return; _phUi.totalDays = Math.min(365, Math.max(1, Math.round(Number(v) || 30))); renderLifePhaseModal(); }
 function lifePhaseStartGrace(v) { if (!_phUi) return; _phUi.graceDays = Math.min(30, Math.max(0, Math.round(Number(v) || 0))); renderLifePhaseModal(); }
-function lifePhaseStartWeekday(dayNo) {
+function lifePhaseStartRestDay(dayNo) {
   if (!_phUi) return;
   const d = Math.round(Number(dayNo) || 0);
   if (d < 1 || d > 7) return;
-  const arr = (_phUi.weekdays || []).slice();
+  const arr = (_phUi.restWeekdays || []).slice();
   const i = arr.indexOf(d);
   if (i >= 0) arr.splice(i, 1); else arr.push(d);
   arr.sort(function (a, b) { return a - b; });
-  _phUi.weekdays = arr;
+  _phUi.restWeekdays = arr;
   renderLifePhaseModal();
+}
+function lifePhaseStartSample() {
+  if (!_phUi) return;
+  _phUi.importText = (typeof lifePhaseDocSampleText === 'function') ? lifePhaseDocSampleText() : '';
+  renderLifePhaseModal();
+}
+function lifePhaseStartPrompt() {
+  if (!_phUi) return;
+  const g = lifeGoalById(_phUi.goalId);
+  const txt = (typeof lifePhaseIoPromptText === 'function')
+    ? lifePhaseIoPromptText(g ? String(g.title || '') : '') : '';
+  if (typeof lifePhaseIoCopy === 'function') lifePhaseIoCopy(txt, '提示词已选中，长按复制');
 }
 function lifePhaseStartImport(v) { if (!_phUi) return; _phUi.importText = String(v == null ? '' : v); }
 
@@ -349,13 +373,16 @@ function lifePhaseStartNext() {
   if (!g) return;
   const phases = lifePhaseOfGoal(g.id);
   const today = lifePhaseToday();
-  if (u.src === 'blank' && u.mode === 'weekly' && !(u.weekdays || []).length) {
-    showToast('按周循环至少选一天'); return;
+  const spanDays = Math.min(365, Math.max(1, Math.round(Number(u.totalDays) || 30)));
+  const rest = (u.restWeekdays || []).slice().sort(function (a, b) { return a - b; });
+  if (u.src === 'blank') {
+    const train = (typeof lifePhaseTrainDaysInSpan === 'function') ? lifePhaseTrainDaysInSpan(spanDays, rest, today) : spanDays;
+    if (rest.length >= 7 || train < 1) { showToast('一周至少要留一天训练'); return; }
   }
   const input = {
     source: (u.src === 'copy') ? 'copy' : 'blank', name: String(u.name || '').trim(),
-    mode: u.mode, totalDays: Number(u.totalDays) || 30, graceDays: Number(u.graceDays) || 0,
-    weekdays: (u.weekdays || []).slice(), today: today
+    mode: 'sequence', totalDays: spanDays, graceDays: Number(u.graceDays) || 0,
+    restWeekdays: (u.src === 'blank') ? rest : [], weekdays: [], today: today
   };
   if (u.src === 'copy') { const av = lifePhaseActiveOf(g.id); if (av) input.fromPhaseId = av.id; }
   if (u.src === 'import') {
@@ -368,8 +395,9 @@ function lifePhaseStartNext() {
     const np = r.normalized.phases[0];
     input.source = 'import';
     input.days = np.days; input.mode = np.mode; input.totalDays = np.totalDays;
-    input.weekdays = np.weekdays || []; input.graceDays = np.graceDays || 0;
-    if (!input.name) input.name = np.name || '';
+    input.weekdays = np.weekdays || []; input.restWeekdays = np.restWeekdays || [];
+    input.graceDays = np.graceDays || 0;
+    if (!input.name || /^阶段 \d+$/.test(input.name)) input.name = np.name || input.name;
   }
   const res = (typeof lifePhaseNextPlan === 'function') ? lifePhaseNextPlan(g, phases, input) : null;
   if (!res || !res.phase) return;
@@ -509,6 +537,7 @@ function openLifePhaseEdit(phaseId) {
     id: p.id, name: String(p.name || ''), mode: p.mode === 'weekly' ? 'weekly' : 'sequence',
     totalDays: total, graceDays: Math.max(0, Number(p.graceDays) || 0),
     weekdays: (Array.isArray(p.weekdays) ? p.weekdays : []).slice(),
+    restWeekdays: (typeof lifePhaseRestWeekdays === 'function') ? lifePhaseRestWeekdays(p) : [],
     days: days, openDay: days.length ? 0 : -1,
     setOpen: false, page: 0, showAll: false
   };
@@ -549,6 +578,8 @@ function lifePhaseSaveEdit() {
   p.name = String(d.name || '').trim().slice(0, maxLen) || lifePhaseTitle(p);
   p.mode = d.mode === 'weekly' ? 'weekly' : 'sequence';
   p.weekdays = p.mode === 'weekly' ? (d.weekdays || []).slice().sort(function (a, b) { return a - b; }) : [];
+  p.restWeekdays = (p.mode === 'weekly') ? []
+    : ((typeof lifePhaseRestWeekdays === 'function') ? lifePhaseRestWeekdays(p) : (Array.isArray(p.restWeekdays) ? p.restWeekdays : []));
   p.graceDays = p.mode === 'weekly' ? 0 : Math.min(30, Math.max(0, Number(d.graceDays) || 0));
   p.totalDays = days.length;
   p.days = days;

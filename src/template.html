@@ -5854,16 +5854,6 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 
 /* ===== 目标卡片阶段框 / 详情摘要与空状态 / 今日训练任务类型 / 阅读页（v4 训练补齐）=====
    颜色只用令牌；字号走 --fs-*、圆角走 --radius-*、间距走 --sp-*（build.py lint 硬拦字面量）。 */
-.lg-hub-io { padding: var(--sp-4) var(--sp-2) 0; }
-.lg-hub-iobtn {
-  padding: var(--sp-4) var(--sp-10);
-  border: 1px dashed var(--border-strong); border-radius: var(--radius-full);
-  background: transparent; color: var(--text-light);
-  font: inherit; font-size: var(--fs-caption); line-height: 1.5;
-  -webkit-tap-highlight-color: transparent;
-}
-.lg-hub-iobtn:active { opacity: .6; }
-
 /* 卡片阶段框（Demo 的「阶段 2 · 每天 25 分钟 / 第 4/30 天 · 累计 13/40 天 ›」） */
 .lg-phbox {
   display: flex; align-items: center; gap: var(--sp-8);
@@ -6007,6 +5997,7 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 .lg-pm-in:focus { outline: none; border-color: var(--primary); }
 .lg-pm-area { resize: none; min-height: 88px; line-height: 1.6; font-size: var(--fs-caption); }
 .lg-pm-hint { color: var(--text-light); font-size: var(--fs-caption); line-height: 1.6; margin-top: var(--sp-6); }
+.lg-pm-restsum { color: var(--text); font-weight: var(--fw-medium); }
 .lg-pm-wds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-4); margin-top: var(--sp-6); }
 .lg-pm-wd {
   min-width: 0; min-height: 40px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm);

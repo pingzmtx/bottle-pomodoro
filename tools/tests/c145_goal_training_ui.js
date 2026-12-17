@@ -176,6 +176,48 @@
   ok('F3 weekly 非训练日显示「今天休息」且不出任务', restTxt.indexOf('今天休息') >= 0
     && restTxt.indexOf('lg-tr-task') < 0 && !cRest.querySelector('.lg-tr-task'), restTxt.slice(0, 200));
 
+  /* —— G 按周休息日（sequence restWeekdays）：休息日卡片文案 + 开始弹层去掉「内容套数」 —— */
+  pw.status = 'closed'; pw.closedReason = 'stopped'; pw.endedAt = today;
+  var restDaysList = [];
+  for (var dI = 1; dI <= 22; dI++) restDaysList.push({ day: dI, title: '第 ' + dI + ' 天', tasks: [{ id: 'rs' + dI, type: 'write', title: '写', required: true }] });
+  var pr = {
+    id: 'p_c145_r', uid: 'ph_c145_r', goalId: g1.id, no: 3, name: '阶段 3 · 按周休息',
+    mode: 'sequence', totalDays: 22, graceDays: 2, weekdays: [], restWeekdays: [jsDay],
+    days: restDaysList, status: 'active', closedReason: null, startDate: today, endedAt: null,
+    lastSettledDate: today, log: {}, createdAt: 1, updatedAt: 1
+  };
+  appData.lifePhases.push(pr);
+  if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  var cR = cardOf(g1.id);
+  var rTxt = cR ? String(cR.textContent || '') : '';
+  ok('G1 今天落在每周休息日：卡片写「今天休息 · 每周X休息」且不出任务', rTxt.indexOf('今天休息') >= 0
+    && rTxt.indexOf('休息') >= 0 && !cR.querySelector('.lg-tr-task'), rTxt.slice(0, 200));
+  ok('G2 全天 22 天训练进度显示第 1/22 天', rTxt.indexOf('1/22') >= 0 || rTxt.indexOf('/22 天') >= 0, rTxt.slice(0, 200));
+
+  if (typeof openLifePhaseModal === 'function') {
+    openLifePhaseModal('next', g1.id, null);
+    var mb = document.getElementById('lifePhaseBody');
+    var mTxt = mb ? String(mb.textContent || '') : '';
+    ok('G3 开始阶段弹层有「每周休息日」和实时训练/休息天数', mTxt.indexOf('每周休息日') >= 0
+      && /天里训练 \d+ 天 · 休息 \d+ 天/.test(mTxt), mTxt.slice(0, 200));
+    ok('G4 开始阶段弹层不再出现「内容套数」和「按周循环」切换', mTxt.indexOf('内容套数') < 0
+      && mTxt.indexOf('推进方式') < 0, mTxt.slice(0, 200));
+    var pickImp = mb ? mb.querySelector('[data-act="lifePhaseStartPick"][data-args*="import"]') : null;
+    if (pickImp) pickImp.click();
+    var mb2 = document.getElementById('lifePhaseBody');
+    var sampleBtn = mb2 ? mb2.querySelector('[data-act="lifePhaseStartSample"]') : null;
+    ok('G5 导入 JSON 有「填入示例」', !!sampleBtn, mb2 ? String(mb2.textContent).slice(0, 160) : '');
+    if (sampleBtn) sampleBtn.click();
+    var ta = document.getElementById('lgPhStartImport');
+    var sampleTxt = ta ? String(ta.value || '') : '';
+    var sp = null, vres = null;
+    try { sp = JSON.parse(sampleTxt); } catch (e) { sp = null; }
+    try { vres = (typeof lifePhaseDocValidate === 'function') ? lifePhaseDocValidate(sampleTxt) : null; } catch (e2) { vres = null; }
+    ok('G6 示例是合法 bottle-training v2 JSON 且能过校验', !!sp && !!vres && vres.ok === true
+      && sampleTxt.indexOf('"restWeekdays"') >= 0 && sampleTxt.indexOf('"days"') >= 0, sampleTxt.slice(0, 80));
+    if (typeof closeLifePhaseModal === 'function') closeLifePhaseModal();
+  }
+
   /* —— 收尾：恢复 appData —— */
   appData.lifePhases = bakPhases;
   appData.lifeGoals = bakGoals;

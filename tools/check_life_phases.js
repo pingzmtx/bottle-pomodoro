@@ -23,6 +23,9 @@ const PC = require(path.join(SCRIPTS, FM.path('pure_core')));
 const G = require(path.join(SCRIPTS, FM.path('goal_progress')));
 const P = require(path.join(SCRIPTS, FM.path('goal_phases')));
 const T = require(path.join(SCRIPTS, FM.path('training_tasks')));
+/* 文档校验已按 800 行上限拆到 goal_phase_doc.js：Node 侧合并回 P */
+const D = require(path.join(SCRIPTS, FM.path('goal_phase_doc')));
+P.lifePhaseDocValidate = P.lifePhaseDocValidate || D.lifePhaseDocValidate;
 /* goal_progress 的 plan 分支按全局名找 goal_phases（浏览器同槽可见）。
    ★ 故意不挂 lifePhasesAll：用例 26 要验证取不到时降级不炸。 */
 global.lifePhasePlanSums = P.lifePhasePlanSums;
@@ -339,6 +342,45 @@ eq('56. 阶段名：名字就是「阶段 N」不重复', T.lifeTrainPhaseLabel(
 eq('57. 阶段名：自定名字拼成「阶段 2 · 每天 25 分钟」', T.lifeTrainPhaseLabel({ no: 2, name: '每天 25 分钟' }), '阶段 2 · 每天 25 分钟');
 eq('58. 阶段名：名字自带「阶段 」前缀不再拼', T.lifeTrainPhaseLabel({ no: 2, name: '阶段 2 · 每天 25 分钟' }), '阶段 2 · 每天 25 分钟');
 eq('59. 阶段名：没有对象给「阶段」', T.lifeTrainPhaseLabel(null), '阶段');
+
+
+/* ---- 每周休息日（sequence 阶段：30 天月历里扣掉周休，只算训练日） ---- */
+eq('60. 30 天含每周六日休息 → 22 天训练', P.lifePhaseTrainDaysInSpan(30, [6, 7], '2026-12-17'), 22);
+eq('61. 不设休息日 → 原样 30 天', P.lifePhaseTrainDaysInSpan(30, [], '2026-12-17'), 30);
+const gRest = { id: 'g_rest', title: '跑步', progressSource: 'plan', horizon: 'year', startDate: '2026-12-17', targetDate: '2027-12-31' };
+const resRest = P.lifePhaseNextPlan(gRest, [], { source: 'blank', name: '阶段 1', mode: 'sequence', totalDays: 30, restWeekdays: [6, 7], graceDays: 1, today: '2026-12-17' });
+eq('62. 空白骨架：totalDays 是日历天数，days 只建训练日', [resRest.phase.totalDays, resRest.phase.days.length, resRest.phase.restWeekdays], [22, 22, [6, 7]]);
+eq('63. 影响预告给真实算式 0/22 天', resRest.formula.text.indexOf('0/22 天 = 0%') >= 0, true);
+const pRest = resRest.phase;
+eq('64. 周四起算：12-17 第 1 天，12-18 第 2 天', [P.lifePhaseSlotOn(pRest, '2026-12-17'), P.lifePhaseSlotOn(pRest, '2026-12-18')], [{ kind: 'day', dayNo: 1 }, { kind: 'day', dayNo: 2 }]);
+eq('65. 周六是休息日', P.lifePhaseSlotOn(pRest, '2026-12-19'), { kind: 'off', rest: true });
+eq('66. 跳过周末：周一 12-21 是第 3 天', P.lifePhaseSlotOn(pRest, '2026-12-21'), { kind: 'day', dayNo: 3 });
+const pShort = Object.assign({}, pRest, { totalDays: 2, days: pRest.days.slice(0, 2) });
+eq('67. 训练日走完后再到训练日 → off', P.lifePhaseSlotOn(pShort, '2026-12-21'), { kind: 'off' });
+const pSettle = Object.assign({}, pRest, { graceDays: 1, log: {}, lastSettledDate: '2026-12-17' });
+const stA = P.lifePhaseSettlePlan(pSettle, '2026-12-21');
+eq('68. 结算跨周末不扣宽限：只记 18 号 1 天 rest', [stA.events, stA.patch.status], [[{ type: 'rest', date: '2026-12-18' }], undefined]);
+const pSettle0 = Object.assign({}, pRest, { graceDays: 0, log: {}, lastSettledDate: '2026-12-17' });
+const stB = P.lifePhaseSettlePlan(pSettle0, '2026-12-22');
+eq('69. 宽限 0：18 号失败，不是周末 19/20 号', [stB.events[0], stB.patch.status], [{ type: 'failed', date: '2026-12-18' }, 'closed']);
+const dRest = { lifePhases: [
+  { id: 'a', goalId: 'g1', no: 1, mode: 'sequence', status: 'active', name: 'x', restWeekdays: [7, 7, 9] },
+  { id: 'b', goalId: 'g1', no: 2, mode: 'weekly', status: 'closed', name: 'y', weekdays: [1], restWeekdays: [6] }
+], lifeGoals: [{ id: 'g1' }] };
+P.lifePhaseHealAll(dRest);
+eq('70. 归一：脏 restWeekdays 去重排序、weekly 清空', [dRest.lifePhases[0].restWeekdays, dRest.lifePhases[1].restWeekdays], [[7], []]);
+const fixed2 = P.lifePhaseHealAll(dRest).fixed;
+eq('71. 归一幂等：第二遍不动 restWeekdays', fixed2.filter(function (x) { return x.indexOf('restWeekdays') >= 0; }).length, 0);
+const vRest = P.lifePhaseDocValidate({
+  format: 'bottle-training', version: 2, goal: { title: 'g' },
+  phases: [{ name: 'p', restWeekdays: [6, 7], days: [{ day: 1, tasks: [{ type: 'focus', title: '跑', minutes: 10 }] }] }]
+});
+eq('72. 导入文档带 restWeekdays 原样收下', [vRest.ok, vRest.normalized.phases[0].restWeekdays], [true, [6, 7]]);
+const vRestAll = P.lifePhaseDocValidate({
+  format: 'bottle-training', version: 2, goal: { title: 'g' },
+  phases: [{ name: 'p', restWeekdays: [1, 2, 3, 4, 5, 6, 7], days: [{ day: 1, tasks: [] }] }]
+});
+eq('73. 导入文档 7 天全休 → 报 REST_ALL', [vRestAll.ok, vRestAll.errors[0].code], [false, 'REST_ALL']);
 
 /* ---- 汇总 ---- */
 console.log('\n' + (fails.length ? '✗ 失败 ' + fails.length + ' 条：' + fails.join(' / ') : '✓ 全部 ' + pass + ' 条通过'));

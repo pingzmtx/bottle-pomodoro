@@ -51,7 +51,11 @@ function renderLifePhaseEditModal() {
   days.forEach(function (day) { taskCount += (day && Array.isArray(day.tasks)) ? day.tasks.length : 0; });
   const isWeekly = d.mode === 'weekly';
   const wdOn = (d.weekdays || []).length;
-  const sumLine = (isWeekly ? ('按周循环 · 每周 ' + wdOn + ' 天 · ' + days.length + ' 套') : ('按天 · ' + days.length + ' 天'))
+  const restWd = (!isWeekly && Array.isArray(d.restWeekdays)) ? d.restWeekdays : [];
+  const restCn = ['', '一', '二', '三', '四', '五', '六', '日'];
+  const restLabel = restWd.length
+    ? (' · 每周' + restWd.map(function (k) { return restCn[k] || ''; }).join('、') + '休息') : '';
+  const sumLine = (isWeekly ? ('按周循环 · 每周 ' + wdOn + ' 天 · ' + days.length + ' 套') : ('按天 · ' + days.length + ' 天训练' + restLabel))
     + ' · 共 ' + taskCount + ' 项任务';
 
   let h = '<div class="lg-pe-top">';
@@ -86,7 +90,7 @@ function renderLifePhaseEditModal() {
       h += '<div class="lg-pm-hint">实际进度按目标区间里命中几个当天算。</div>';
     } else {
       h += '<div class="lg-pm-grid2">'
-        + '<div class="lg-pm-box"><span class="lg-pm-lab">多少天</span>'
+        + '<div class="lg-pm-box"><span class="lg-pm-lab">训练天数</span>'
         + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseEditDaysStep" data-args=\'[-5]\' aria-label="少 5 天">−</button>'
         + '<input class="lg-pm-num" type="number" inputmode="numeric" min="1" max="365" value="' + (Number(d.totalDays) || 1) + '"'
         + ' data-change="lifePhaseEditDays" data-change-args=\'["@value"]\'>'
