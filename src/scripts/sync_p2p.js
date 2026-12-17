@@ -49,14 +49,14 @@ var P2P_TOMB_IN_PULL_MAX_BYTES = 2 * 1024 * 1024;
    一个方向，于是那一端的分类永远补不过来，指纹永久不等。
    这几类的量极小（分类几十、分区 9、奖励/愿望/目标几十、倒计时几十），
    每轮全量带也就几十 KB；换取的是「无论水位多新都能自愈」。 */
-var P2P_ALWAYS_FULL = ['countdowns', 'memos', 'lifeGoals', 'weekFocus',
+var P2P_ALWAYS_FULL = ['countdowns', 'memos', 'lifeGoals', 'lifePhases', 'weekFocus',
   'lifeAreas', 'habitCats', 'selfRewards', 'wishes'];
 var P2P_COMMIT_WAIT_MS = 3000;        /* 等 IDB 队列兑现的上限（§9.5 第 5 步） */
 var P2P_DIAG_RING = 80;               /* 诊断环形缓冲条数 */
 var P2P_INFO_RETRY_MAX = 60;          /* 数据就绪后向原生问 sync.info 的轮询次数上限 */
 
 /* 16 个集合：12 数组 + 4 映射。顺序固定 —— 指纹与 collect 都按它走，两端必须逐字一致。 */
-var FP_ARRAYS = ['records', 'todos', 'habits', 'memos', 'countdowns', 'lifeGoals', 'lifeAreas',
+var FP_ARRAYS = ['records', 'todos', 'habits', 'memos', 'countdowns', 'lifeGoals', 'lifePhases', 'lifeAreas',
   'reviews', 'weekFocus', 'habitCats', 'selfRewards', 'wishes'];
 var FP_MAPS = [['diaries', 'diary'], ['habitLogs', 'set'], ['habitSkips', 'set'], ['mustDos', 'daily']];
 var FP_COLLECTIONS = FP_ARRAYS.concat(FP_MAPS.map(function (x) { return x[0]; }));
@@ -64,7 +64,7 @@ var FP_COLLECTIONS = FP_ARRAYS.concat(FP_MAPS.map(function (x) { return x[0]; })
 /* kind → 集合名（_kindOfUid 切出来的前缀就是这里的键） */
 var P2P_KIND_COLL = {
   rec: 'records', record: 'records', todo: 'todos', habit: 'habits', memo: 'memos', cd: 'countdowns',
-  lg: 'lifeGoals', rv: 'reviews', wf: 'weekFocus', area: 'lifeAreas', hcat: 'habitCats',
+  lg: 'lifeGoals', ph: 'lifePhases', rv: 'reviews', wf: 'weekFocus', area: 'lifeAreas', hcat: 'habitCats',
   reward: 'selfRewards', wish: 'wishes'
 };
 /* 映射集合的 kind（它们不在数组清单里，走 _p2pMapSliceOf / mergeKeyedMap / mergeSetMap） */
@@ -374,7 +374,7 @@ function _p2pBuildOutboxBatch(peerId, cursor, maxBytes) {
 function _p2pEmptyPayload() {
   return {
     part: 0, last: true, changes: [],
-    records: [], todos: [], habits: [], memos: [], countdowns: [], lifeGoals: [], lifeAreas: [],
+    records: [], todos: [], habits: [], memos: [], countdowns: [], lifeGoals: [], lifePhases: [], lifeAreas: [],
     reviews: [], weekFocus: [], habitCats: [], selfRewards: [], wishes: [],
     diaries: {}, habitLogs: {}, habitSkips: {}, mustDos: {}, mustDosAt: {},
     /* 对象块：{ 集合名: { v: 对象, ts: 本机时钟域的修改戳 } }，只随第一帧走 */

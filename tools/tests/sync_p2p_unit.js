@@ -692,7 +692,8 @@ test('fp-all-constant', function () {
   /* 0.6.17：指纹纳入 24 个对象块（settings/tree/…），整包哈希随之变化。
      这条断言的意义是「同一份代码在两端算出同一个值」——常量必须跟着算法改，
      否则它测的就不是一致性，而是「代码没动过」。 */
-  eq('fp-all-constant 逐字等于写死的常量', r.once, '5925f327');
+  /* 4.0：FP_ARRAYS 纳入 lifePhases（训练阶段），整包哈希随之变化。 */
+  eq('fp-all-constant 逐字等于写死的常量', r.once, '3eebfd79');
 });
 
 test('fp-no-uid-excluded', function () {
@@ -1801,8 +1802,9 @@ test('migrate-uid-all-collections', function () {
   eq('migrate-uid-all-collections 第二次迁移 uid 不变', r.second,
     { area: r.first.area, hcat: r.first.hcat, reward: r.first.reward, wish: r.first.wish, diaryUid: r.first.diaryUid });
   /* 0.6.17：+metaAt（对象块时间戳旁表）→ 46+3 = 49
-     0.6.35：+worryBottle（烦恼瓶，已登记 data_ownership）→ 50+1 = 51 */
-  eq('migrate-uid-all-collections 默认数据仍是 51 个顶层键（46+4+1）', r.keys50, 51);
+     0.6.35：+worryBottle（烦恼瓶，已登记 data_ownership）→ 50+1 = 51
+     4.0：+lifePhases（训练阶段，已登记 data_ownership）→ 51+1 = 52 */
+  eq('migrate-uid-all-collections 默认数据仍是 52 个顶层键（46+5+1）', r.keys50, 52);
 });
 
 test('save-status-matrix', function () {
