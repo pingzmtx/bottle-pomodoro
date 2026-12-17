@@ -21,6 +21,11 @@
   var bakPhases = JSON.parse(JSON.stringify(appData.lifePhases || []));
   var bakGoals = JSON.parse(JSON.stringify(appData.lifeGoals || []));
   var bakOrder = (appData.lifeGoalOrder || []).slice();
+  var bakTombs = JSON.parse(JSON.stringify(appData.tombstones || []));
+  var bakOutbox = JSON.parse(JSON.stringify(appData.outbox || []));
+  function tombHas(uid) {
+    return (appData.tombstones || []).some(function (x) { return x && String(x.uid) === String(uid); });
+  }
 
   function dayKey(i) {
     return (typeof window.addDaysStr === 'function')
@@ -76,9 +81,11 @@
   /* —— A 删除 + 撤销 —— */
   if (typeof lifePhaseDelete === 'function') lifePhaseDelete(phase.id);
   ok('A1 删除后阶段真的没了', !cur());
+  ok('A1b 删除写了墓碑（多端同步才知道这条被删了）', tombHas('ph_p_test_c144'));
   if (typeof lifePhaseUndoNow === 'function') lifePhaseUndoNow();
   ok('A2 删除撤销后逐字段一致', !!cur() && norm(cur()) === norm(snap),
     cur() ? '差异在 updatedAt/其它字段' : '没恢复回来');
+  ok('A2b 撤销后墓碑已摘掉（否则下次同步会把恢复的阶段筛掉）', !tombHas('ph_p_test_c144'));
 
   /* —— B 清空（只清内容）+ 撤销 —— */
   if (typeof openLifePhaseModal === 'function') openLifePhaseModal('clear', goal.id, phase.id);
@@ -153,16 +160,29 @@
   ok('F2 confirm/alert/prompt 已还原', window.confirm === bakConfirm && window.alert === bakAlert);
   ok('F3 反复撤销之后仍然逐字段一致', !!cur() && norm(cur()) === norm(snap));
 
+  /* —— G 删除目标（连带阶段）也要写墓碑；撤销恢复后摘掉墓碑 —— */
+  if (typeof deleteLifeGoal === 'function') deleteLifeGoal(goal.id);
+  var goneG = !(appData.lifeGoals || []).some(function (g) { return g && g.id === goal.id; });
+  ok('G1 删除目标：目标与阶段都没了', goneG && !cur());
+  ok('G2 删除目标：目标与阶段都有墓碑', tombHas('lg_c144') && tombHas('ph_p_test_c144'));
+  if (typeof undoDeleteLifeGoal === 'function') undoDeleteLifeGoal();
+  var backG = (appData.lifeGoals || []).some(function (g) { return g && g.id === goal.id; });
+  ok('G3 撤销删除目标：目标、阶段都回来', backG && !!cur());
+  ok('G4 撤销删除目标：墓碑已摘掉', !tombHas('lg_c144') && !tombHas('ph_p_test_c144'));
+
   /* —— 收尾 —— */
   appData.lifePhases = bakPhases;
   appData.lifeGoals = bakGoals;
   appData.lifeGoalOrder = bakOrder;
+  appData.tombstones = bakTombs;
+  appData.outbox = bakOutbox;
   if (typeof closeLifePhaseModal === 'function') closeLifePhaseModal();
   if (typeof saveData === 'function') saveData();
   if (typeof renderLifeGoals === 'function') renderLifeGoals();
-  ok('Z1 已还原 lifePhases / lifeGoals',
+  ok('Z1 已还原 lifePhases / lifeGoals / tombstones',
     JSON.stringify(appData.lifePhases) === JSON.stringify(bakPhases)
-    && JSON.stringify(appData.lifeGoals) === JSON.stringify(bakGoals));
+    && JSON.stringify(appData.lifeGoals) === JSON.stringify(bakGoals)
+    && JSON.stringify(appData.tombstones) === JSON.stringify(bakTombs));
 
   return JSON.stringify(R);
 })();

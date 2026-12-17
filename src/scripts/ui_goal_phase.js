@@ -64,6 +64,8 @@ function lifePhaseUndoNow() {
   if (u.kind === 'delete') {
     if (!Array.isArray(appData.lifePhases)) appData.lifePhases = [];
     appData.lifePhases.splice(Math.min(Math.max(0, u.idx), appData.lifePhases.length), 0, u.phase);
+    if (typeof untombstone === 'function') untombstone(u.phase.uid);
+    if (typeof touchRecord === 'function') touchRecord(u.phase);
   } else if (u.kind === 'next') {
     const arr = appData.lifePhases || [];
     const i = arr.findIndex(function (p) { return p && idEq(p.id, u.newId); });
@@ -73,12 +75,20 @@ function lifePhaseUndoNow() {
       if (op) { op.status = u.old.status; op.closedReason = u.old.closedReason; op.endedAt = u.old.endedAt; touchRecord(op); }
     }
   } else if (u.kind === 'goalNew') {
-    /* 导入为新目标之后的撤销：整条目标 + 它的阶段一起摘掉（不留孤儿阶段） */
+    /* 导入为新目标之后的撤销：整条目标 + 它的阶段一起摘掉（不留孤儿阶段）；同样补墓碑 */
     const arr = appData.lifePhases || [];
-    for (let i = arr.length - 1; i >= 0; i--) if (arr[i] && idEq(arr[i].goalId, u.goalId)) arr.splice(i, 1);
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (arr[i] && idEq(arr[i].goalId, u.goalId)) {
+        if (arr[i].uid && typeof tombstone === 'function') tombstone(arr[i].uid, 'ph');
+        arr.splice(i, 1);
+      }
+    }
     const goals = appData.lifeGoals || [];
     const gi = goals.findIndex(function (x) { return x && idEq(x.id, u.goalId); });
-    if (gi >= 0) goals.splice(gi, 1);
+    if (gi >= 0) {
+      if (goals[gi].uid && typeof tombstone === 'function') tombstone(goals[gi].uid, 'lg');
+      goals.splice(gi, 1);
+    }
     if (Array.isArray(appData.lifeGoalOrder) && u.goalUid) {
       const oi = appData.lifeGoalOrder.indexOf(u.goalUid);
       if (oi >= 0) appData.lifeGoalOrder.splice(oi, 1);
@@ -519,6 +529,7 @@ function lifePhaseDelete(phaseId) {
   const idx = appData.lifePhases.findIndex(function (x) { return x && idEq(x.id, p.id); });
   if (idx < 0) return;
   appData.lifePhases.splice(idx, 1);
+  if (p.uid && typeof tombstone === 'function') tombstone(p.uid, 'ph');
   if (_phEdit && idEq(_phEdit.id, p.id)) closeLifePhaseEditModal();
   saveData();
   lifePhaseRefresh();
