@@ -3433,6 +3433,33 @@ def c142_forum_entry():
         name, okv = _r[0], _r[1]
         check(okv, name)
 
+@case("C143 训练阶段：plan 进度口径（33/60 → 55% / draft 不进分母 / 卡片与详情同源 / 开下一阶段不清零）", tier="feature", owner="ui_goal_phase ui_goal_detail ui_goal_training ui_lifegoal goal_phases goal_progress")
+def c143_goal_training():
+    """目标页现在能「用阶段推进」：进度 = 已打卡天数 ÷ 计划天数（goal_phases.js 求和）。
+
+    这条用例守的是**接进正式页之后**的四件事，不是公式（公式有 68 条纯函数单测）：
+    ① 有 active 阶段时 lifeGoalProgress 走 plan（33/60 → 55%）；
+    ② draft 阶段不进分母；
+    ③ 卡片与详情显示同一个百分比（两处各算一次才是最容易分叉的地方）；
+    ④ 开下一阶段后分子不清零、分母 +30；⑤ 阶段走完不替用户把目标标达成。
+    """
+    res = json.loads(js(_case_js("c143_goal_training.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
+@case("C144 阶段删除 / 清空 / 结束 / 完成今天：撤销后逐字段一致 + 不调 confirm/alert", tier="feature", owner="ui_goal_phase ui_goal_training ui_goal_detail goal_phases")
+def c144_phase_undo():
+    """阶段一按就没 30 天安排（清空 / 结束 / 删除都没有二次确认弹窗），所以撤销必须逐字段可逆。
+
+    用模块自己的 undo 入口真跑一遍（lifePhaseUndoNow），深比较 JSON；
+    同时把 confirm/alert/prompt 打成「一调就抛」的桩，验证全程不依赖它们。
+    """
+    res = json.loads(js(_case_js("c144_phase_undo.js")))
+    for _r in res:
+        name, okv = _r[0], _r[1]
+        check(okv, name)
+
 def main():
     global ws, js, JS_ERRORS, PROFILE, PORT, CURRENT_CASE
     _guard_stale()
