@@ -6275,6 +6275,34 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .rv-goal-b { display: flex; gap: var(--sp-6); flex-wrap: wrap; }
 .rv-vbtn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: var(--radius-full); padding: var(--sp-4) var(--sp-10); font-size: var(--fs-caption); }
 .rv-vbtn.on { background: var(--text); color: var(--card); border-color: var(--text); }
+
+/* ---------- 复盘内嵌预览（日记 / 日志）：盖在复盘弹窗里，不关窗、不跳页 ---------- */
+.rv-peek { display: none; position: absolute; inset: 0; z-index: 5; flex-direction: column; overflow: hidden; background: var(--card); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: var(--sp-16) var(--sp-16) 0; }
+.rv-peek.show { display: flex; }
+.rv-peek-hd { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-8); padding-bottom: var(--sp-8); }
+.rv-peek-back, .rv-peek-kind { border: 0; background: transparent; color: var(--primary); font: inherit; font-size: var(--fs-caption); padding: var(--sp-4) 0; cursor: pointer; white-space: nowrap; }
+.rv-peek-tt { text-align: center; font-size: var(--fs-note); font-weight: var(--fw-semibold); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-peek-nav { padding-bottom: var(--sp-8); border-bottom: 1px solid var(--border); }
+.rv-peek-nav-in { display: flex; gap: var(--sp-8); }
+.rv-peek-nb { flex: 1 1 0; border: 1px solid var(--border); background: var(--surface-1); color: var(--text); border-radius: var(--radius-full); padding: var(--sp-6) var(--sp-8); font: inherit; font-size: var(--fs-caption); cursor: pointer; }
+.rv-peek-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: var(--sp-4) 0 var(--sp-24); }
+.rv-peek-day { padding: var(--sp-10) 0; border-bottom: 1px solid var(--border); }
+.rv-peek-day:last-child { border-bottom: 0; }
+.rv-peek-dd { display: flex; align-items: baseline; gap: var(--sp-8); font-size: var(--fs-note); font-weight: var(--fw-semibold); color: var(--text); margin-bottom: var(--sp-4); }
+.rv-peek-dm { margin-left: auto; font-size: var(--fs-micro); font-weight: normal; color: var(--text-light); }
+.rv-peek-row { display: flex; gap: var(--sp-8); padding: var(--sp-4) 0; font-size: var(--fs-caption); }
+.rv-peek-k { flex: 0 0 auto; min-width: 4.2em; color: var(--text-light); }
+.rv-peek-v { flex: 1 1 auto; color: var(--text); line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+.rv-peek-focus { margin-top: var(--sp-6); padding: var(--sp-6) var(--sp-10); background: var(--surface-1); border-radius: var(--radius-md); font-size: var(--fs-caption); color: var(--text-light); line-height: 1.6; }
+.rv-peek-empty { padding: var(--sp-24) 0; text-align: center; color: var(--text-light); font-size: var(--fs-caption); line-height: 1.8; }
+.rv-peek-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-8); padding-top: var(--sp-8); }
+.rv-peek-mb { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text); border-radius: var(--radius-md); padding: var(--sp-10) var(--sp-4); font: inherit; font-size: var(--fs-caption); cursor: pointer; }
+.rv-peek-mn { font-size: var(--fs-micro); color: var(--text-light); }
+.rv-peek-rec { display: flex; gap: var(--sp-8); padding: var(--sp-4) 0; font-size: var(--fs-caption); align-items: baseline; }
+.rv-peek-rt { flex: 0 0 auto; color: var(--text-light); font-variant-numeric: tabular-nums; }
+.rv-peek-rn { flex: 1 1 auto; color: var(--text); word-break: break-word; }
+.rv-peek-note { display: block; color: var(--text-light); font-size: var(--fs-micro); }
+.rv-peek-rm { flex: 0 0 auto; color: var(--text-light); white-space: nowrap; }
 /* ---------- 6. 二级 Tab 条：日志 / 计划 / 统计三页共用同一套语言 ----------
    改前这三页各写一套：日志=1.5px 边 + 硬阴影 + 胶囊圆角，统计=1px 边 + 8px 圆角 +
    条状底边。三个页面来回切，同一个控件跳两种形态。
@@ -12975,6 +13003,9 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
     <h3 class="lg-modal-head" id="lifeReviewTitle">复盘</h3>
     <div id="lifeReviewBody"></div>
     <div id="lifeReviewFoot"></div>
+    <!-- 复盘内嵌预览：日记 / 日志直接盖在复盘上，不关窗、不跳页，写了一半的字还在。
+         内部结构由 ui_lifereview_peek.js 首次打开时生成（静态按钮会触发弹窗统一结构门禁）。 -->
+    <div class="rv-peek" id="rvPeek"></div>
   </div>
 </div>
 <!--pnid:1Y80u7c9A4R4TRUVNLs4DT--><!-- ========== 模态框集合 ========== -->

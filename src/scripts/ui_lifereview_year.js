@@ -72,20 +72,10 @@ function rvYearRecallHtml(d) {
   h += '</div>';
   return h;
 }
-/* 跳到日志页「🍅 日志」并按月筛选（focus 标签） */
+/* 在复盘弹窗里直接看「🍅 日志」预览（按月），不再关窗跳日志页 */
 function rvJumpLogFilter(ym) {
   const ds = /^\d{4}-\d{2}$/.test(String(ym || '')) ? String(ym) : getTodayStr().slice(0, 7);
-  if (typeof stashLifeReviewDraft === 'function') stashLifeReviewDraft();
-  closeModal('lifeReviewModal');
-  if (typeof switchView === 'function') switchView('log');
-  setTimeout(function () {
-    try {
-      if (typeof switchLogTab === 'function') switchLogTab('focus');
-      if (typeof pickLogDate === 'function') pickLogDate(ds);
-      if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar();
-      window.scrollTo(0, 0);
-    } catch (e) { window.scrollTo(0, 0); }
-  }, 60);
+  if (typeof rvPeekOpen === 'function') rvPeekOpen('log', ds);
 }
 function rvJumpDiary(ym) {
   if (typeof rvJumpToLog === 'function') rvJumpToLog(ym);

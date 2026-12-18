@@ -68,6 +68,7 @@
         "ui_lifereview_year.js",
         "ui_lifereview_resume.js",
         "ui_lifereview_area.js",
+        "ui_lifereview_peek.js",
         "ui_lifewish.js",
         "ui_fx.js",
         "ui_habit.js",
