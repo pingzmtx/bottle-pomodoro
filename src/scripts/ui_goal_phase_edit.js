@@ -1,9 +1,9 @@
 // @layer: L1
-/* ===== 模块: ui_goal_phase_edit.js | 职责: 阶段编辑弹层（任务卡 / 按天折叠 / 分页 / 批量添加复制 / 多选删除）| 分组: ui =====
+/* ===== 模块: ui_goal_phase_edit.js | 职责: 阶段编辑弹层（任务卡 / 按天折叠 / 分页 / 批量添加复制 / 多选删任务）| 分组: ui =====
  * 为什么单独拆：ui_goal_phase.js 已经顶到 800 行红线，渲染细节独立成文件；
  * 状态仍读 ui_goal_phase.js 的 _phEdit（同一 script 槽顺序拼接，同一个顶层变量）。
- * 批量添加支持「选天数范围 + 标题 # 编号」；删除支持多选，改的是草稿，点保存才落库。
- * 函数索引（TOC）：_phNewTaskId/_phEditTaskHtml/_phBatchAnchor/_phBatchRuleOf/_phBatchPick/_phBatchDaysText/_phpBatchPanel/renderLifePhaseEditModal/lifePhaseEditName/lifePhaseEditToggleSet/lifePhaseEditDaysStep/lifePhaseEditGraceStep（+27 更多）
+ * 批量添加支持「选天数范围 + 标题 # 编号」；删除按任务多选（跨天勾任务，不再删天），改的是草稿，点保存才落库。
+ * 函数索引（TOC）：_phNewTaskId/_phEditTaskHtml/_phBatchAnchor/_phBatchRuleOf/_phBatchPick/_phBatchDaysText/_phpBatchPanel/_phTaskPicked/_phTaskSelCount/renderLifePhaseEditModal/lifePhaseEditName/lifePhaseEditToggleSet（+29 更多）
  * ============================================================ */
 function _phNewTaskId() { return 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
@@ -151,6 +151,16 @@ function _phpBatchPanel(d) {
   return h;
 }
 
+function _phTaskPicked(i, j) { return !!(_phEdit && _phEdit.sel && _phEdit.sel[Number(i) + ':' + Number(j)]); }
+function _phTaskSelCount(d) {
+  let n = 0;
+  ((d && d.days) || []).forEach(function (day, i) {
+    const tks = (day && Array.isArray(day.tasks)) ? day.tasks : [];
+    tks.forEach(function (_, j) { if (d.sel && d.sel[i + ':' + j]) n += 1; });
+  });
+  return n;
+}
+
 /* 编辑弹窗：顶部摘要 + 阶段设置 + 批量工具 + 按天分页折叠的编排区。 */
 function renderLifePhaseEditModal() {
   const box = document.getElementById('lifePhaseEditBody');
@@ -167,7 +177,7 @@ function renderLifePhaseEditModal() {
   const sumLine = '按天 · 练 ' + days.length + ' 天'
     + (isFree ? ' · 不限时' : (restQuota ? (' · 可休 ' + restQuota + ' 天') : ''))
     + ' · 共 ' + taskCount + ' 项任务';
-  const selN = Object.keys(d.sel || {}).filter(function (k) { return d.sel[k]; }).length;
+  const selN = _phTaskSelCount(d);
 
   let h = '<div class="lg-pe-top">';
   h += '<div class="lg-pe-sum">'
@@ -209,18 +219,19 @@ function renderLifePhaseEditModal() {
   }
   h += '</div>';
 
-  /* 批量工具：添加/复制任务到指定天数范围；多选删除 */
+  /* 批量工具：添加/复制任务到指定天数范围；批量删除任务（跨天勾任务，不删天） */
   h += '<div class="lg-pe-batch"><div class="lg-pe-btns2">'
     + '<button class="lg-pe-toolbtn' + (d.batchOpen ? ' on' : '') + '" data-act="lifePhaseEditBatchToggle">'
     + (d.batchOpen ? '收起批量添加' : '＋ 批量添加 / 复制任务') + '</button>'
     + '<button class="lg-pe-toolbtn' + (d.selectMode ? ' on' : '') + '" data-act="lifePhaseEditSelectToggle">'
-    + (d.selectMode ? '退出多选' : '批量删除天数') + '</button>'
+    + (d.selectMode ? '退出多选' : '批量删除任务') + '</button>'
     + '</div>';
   if (d.batchOpen) h += _phpBatchPanel(d);
   if (d.selectMode) {
-    h += '<div class="lg-pe-selbar"><span>已选 ' + selN + ' 天</span>'
-      + '<button class="lg-linkbtn" data-act="lifePhaseEditSelAll">' + (selN >= days.length ? '取消全选' : '全选') + '</button>'
+    h += '<div class="lg-pe-selbar"><span>已选 ' + selN + ' 条任务</span>'
+      + '<button class="lg-linkbtn" data-act="lifePhaseEditSelAll">' + ((taskCount > 0 && selN >= taskCount) ? '取消全选' : '全选') + '</button>'
       + '<button class="lg-btn danger" data-act="lifePhaseEditDeleteSelected"' + (selN ? '' : ' disabled') + '>删除所选</button></div>';
+    if (!taskCount) h += '<div class="lg-pe-bquick"><span class="lg-pm-hint">现在还没有任务：先退出多选，用「＋ 批量添加 / 复制任务」加上，再回来删。</span></div>';
   }
   h += '</div>';
 
@@ -228,9 +239,9 @@ function renderLifePhaseEditModal() {
   const pages = Math.max(1, Math.ceil(days.length / pageSize));
   let page = Math.max(0, Math.min(pages - 1, Number(d.page) || 0));
   d.page = page;
-  const from = d.showAll ? 0 : page * pageSize;
-  const to = d.showAll ? days.length : Math.min(days.length, from + pageSize);
-  if (days.length > pageSize) {
+  const from = (d.showAll || d.selectMode) ? 0 : page * pageSize;
+  const to = (d.showAll || d.selectMode) ? days.length : Math.min(days.length, from + pageSize);
+  if (days.length > pageSize && !d.selectMode) {
     h += '<div class="lg-pe-pager">'
       + '<button class="lg-pe-pgbtn" data-act="lifePhaseEditPage" data-args=\'[-1]\'' + ((page <= 0 || d.showAll) ? ' disabled' : '') + ' aria-label="上一批">‹</button>'
       + '<span class="lg-pe-pginfo">第 ' + (from + 1) + '–' + Math.max(1, to) + ' 天 / 共 ' + days.length + ' 天</span>'
@@ -247,12 +258,24 @@ function renderLifePhaseEditModal() {
     const picked = !!(d.sel && d.sel[i]);
     h += '<div class="lg-ph-day' + (open ? ' open' : '') + (tks.length ? ' has' : '') + (picked ? ' picked' : '') + '">';
     if (d.selectMode) {
-      h += '<button class="lg-ph-dayhead" data-act="lifePhaseEditSelToggle" data-args=\'' + JSON.stringify([i]) + '\''
-        + ' aria-pressed="' + (picked ? 'true' : 'false') + '">'
-        + '<span class="lg-tick' + (picked ? ' on' : '') + '"></span>'
+      const dayPicked = tks.some(function (_, j) { return _phTaskPicked(i, j); });
+      h += '<div class="lg-ph-dayhead lg-ph-daysel' + (dayPicked ? ' picked' : '') + '">'
         + '<span class="lg-ph-dayno">第 ' + (i + 1) + ' 天</span>'
         + '<span class="lg-ph-dayt' + (dayTitle ? '' : ' is-empty') + '">' + escapeHtml(dayTitle || '没写标题') + '</span>'
-        + '<span class="lg-ph-dayn">' + tks.length + ' 项</span></button>';
+        + '<span class="lg-ph-dayn">' + tks.length + ' 项</span></div>';
+      if (tks.length) {
+        h += '<div class="lg-ph-dayseltasks">';
+        tks.forEach(function (t, j) {
+          const pk = _phTaskPicked(i, j);
+          const ty = (typeof lifeTrainTypeLabel === 'function') ? lifeTrainTypeLabel(String((t && t.type) || 'text')) : '';
+          h += '<button class="lg-ph-tsel' + (pk ? ' on' : '') + '" data-act="lifePhaseEditSelTask" data-args=\'' + JSON.stringify([i, j]) + '\''
+            + ' aria-pressed="' + (pk ? 'true' : 'false') + '">'
+            + '<span class="lg-tick' + (pk ? ' on' : '') + '"></span>'
+            + '<span class="lg-ph-tty">' + escapeHtml(ty) + '</span>'
+            + '<span class="lg-ph-ttt">' + escapeHtml(String((t && t.title) || '').trim() || '未命名任务') + '</span></button>';
+        });
+        h += '</div>';
+      }
     } else {
       h += '<button class="lg-ph-dayhead" data-act="lifePhaseEditDayToggle" data-args=\'' + JSON.stringify([i]) + '\''
         + ' aria-expanded="' + (open ? 'true' : 'false') + '">'
@@ -494,7 +517,7 @@ function lifePhaseEditBatchApply() {
   renderLifePhaseEditModal();
   showToast('已添加到第 ' + _phBatchDaysText(picked) + ' 天（共 ' + picked.length + ' 天）');
 }
-/* ---------- 多选删除天数（改草稿，保存后生效；log 一并重排） ---------- */
+/* ---------- 批量删除任务：跨天多选任务（改草稿，保存后生效；天数与打卡记录不动） ---------- */
 function lifePhaseEditSelectToggle() {
   if (!_phEdit) return;
   _phEdit.selectMode = !_phEdit.selectMode;
@@ -502,48 +525,44 @@ function lifePhaseEditSelectToggle() {
   if (_phEdit.selectMode) _phEdit.batchOpen = false;
   renderLifePhaseEditModal();
 }
-function lifePhaseEditSelToggle(i) {
+function lifePhaseEditSelTask(i, j) {
   if (!_phEdit) return;
-  const idx = Number(i);
+  const day = (_phEdit.days || [])[Number(i)];
+  if (!day || !Array.isArray(day.tasks) || !day.tasks[Number(j)]) return;
   if (!_phEdit.sel) _phEdit.sel = {};
-  if (_phEdit.sel[idx]) delete _phEdit.sel[idx]; else _phEdit.sel[idx] = true;
+  const k = Number(i) + ':' + Number(j);
+  if (_phEdit.sel[k]) delete _phEdit.sel[k]; else _phEdit.sel[k] = true;
   renderLifePhaseEditModal();
 }
 function lifePhaseEditSelAll() {
   if (!_phEdit) return;
   const days = _phEdit.days || [];
-  const selN = Object.keys(_phEdit.sel || {}).filter(function (k) { return _phEdit.sel[k]; }).length;
-  if (selN >= days.length) { _phEdit.sel = {}; }
-  else { _phEdit.sel = {}; days.forEach(function (_, i) { _phEdit.sel[i] = true; }); }
+  let total = 0;
+  days.forEach(function (day) { total += (day && Array.isArray(day.tasks)) ? day.tasks.length : 0; });
+  if (!total) { showToast('还没有任务可删'); renderLifePhaseEditModal(); return; }
+  if (_phTaskSelCount(_phEdit) >= total) { _phEdit.sel = {}; }
+  else {
+    const sel = {};
+    days.forEach(function (day, i) {
+      const tks = (day && Array.isArray(day.tasks)) ? day.tasks : [];
+      tks.forEach(function (_, j) { sel[i + ':' + j] = true; });
+    });
+    _phEdit.sel = sel;
+  }
   renderLifePhaseEditModal();
 }
 function lifePhaseEditDeleteSelected() {
   if (!_phEdit) return;
-  const idxs = Object.keys(_phEdit.sel || {}).filter(function (k) { return _phEdit.sel[k]; }).map(Number).sort(function (a, b) { return a - b; });
-  if (!idxs.length) { showToast('先勾选要删除的天'); return; }
-  if (idxs.length >= (_phEdit.days || []).length) { showToast('至少要留一天'); return; }
-  const p = lifePhaseById(_phEdit.id);
-  const base = {
-    days: JSON.parse(JSON.stringify(_phEdit.days || [])),
-    log: _phEdit.logPatch ? JSON.parse(JSON.stringify(_phEdit.logPatch)) : JSON.parse(JSON.stringify((p && p.log) || {})),
-    totalDays: (_phEdit.days || []).length
-  };
-  const res = (typeof lifePhaseRemoveDays === 'function')
-    ? lifePhaseRemoveDays(base, idxs)
-    : null;
-  if (!res) return;
-  _phEdit.days = res.days;
-  _phEdit.totalDays = res.totalDays;
-  _phEdit.logPatch = res.log;
+  const days = _phEdit.days || [];
+  let removed = 0;
+  days.forEach(function (day, i) {
+    const tks = (day && Array.isArray(day.tasks)) ? day.tasks : [];
+    for (let j = tks.length - 1; j >= 0; j--) {
+      if (_phEdit.sel && _phEdit.sel[i + ':' + j]) { tks.splice(j, 1); removed += 1; }
+    }
+  });
+  if (!removed) { showToast('先勾选要删除的任务'); return; }
   _phEdit.sel = {};
-  _phEdit.selectMode = false;
-  _phEdit.openDay = -1;
-  _phEdit.page = 0;
-  if (_phEdit.batch) {
-    _phEdit.batch.from = Math.min(_phEdit.batch.from || 1, res.totalDays);
-    _phEdit.batch.to = Math.min(_phEdit.batch.to || 1, res.totalDays);
-    _phEdit.batch.srcDay = Math.min(_phEdit.batch.srcDay || 1, res.totalDays);
-  }
   renderLifePhaseEditModal();
-  showToast('已删 ' + res.removed + ' 天，点「保存」生效');
+  showToast('已删 ' + removed + ' 条任务，点「保存」生效');
 }
