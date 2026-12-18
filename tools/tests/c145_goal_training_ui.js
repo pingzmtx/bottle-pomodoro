@@ -436,11 +436,28 @@
   var smTxt2 = String((document.getElementById('lifePhaseBody') || {}).textContent || '');
   ok('K16 选不限时：隐藏休息天数、只按 30 天内容算', smTxt2.indexOf('休息天数') < 0
     && smTxt2.indexOf('不设挑战周期') >= 0 && smTxt2.indexOf('30 天') >= 0, smTxt2.slice(0, 220));
+  var smFoot = String((document.getElementById('lifePhaseFoot') || {}).textContent || '');
+  ok('K16b 创建弹层有「创建后」二选一，默认先保存草稿（不显示押金挑战，按钮=保存草稿）',
+    smTxt2.indexOf('创建后') >= 0 && smTxt2.indexOf('先保存，填完再开始') >= 0 && smTxt2.indexOf('金币挑战') < 0
+    && smFoot.indexOf('保存草稿') >= 0, smTxt2.slice(-160) + ' / ' + smFoot);
   if (typeof lifePhaseStartNext === 'function') lifePhaseStartNext();
   var kNew = appData.lifePhases.filter(function (x) { return x && x.goalId === g3.id && x.no === 4; })[0] || {};
-  ok('K17 开始后生成 30 天不限时阶段：pace=free、graceDays=0、status=active',
-    kNew.pace === 'free' && kNew.totalDays === 30 && (kNew.days || []).length === 30 && kNew.graceDays === 0 && kNew.status === 'active',
-    JSON.stringify([kNew.pace, kNew.totalDays, kNew.graceDays, kNew.status]));
+  ok('K17 默认保存草稿：30 天不限时骨架、不计进度、不开始 D1、不扣押金',
+    kNew.pace === 'free' && kNew.totalDays === 30 && (kNew.days || []).length === 30 && kNew.graceDays === 0
+    && kNew.status === 'draft' && !kNew.startDate && !kNew.deposit,
+    JSON.stringify([kNew.pace, kNew.totalDays, kNew.graceDays, kNew.status, kNew.startDate]));
+  /* 先把正在进行的旧阶段停下，草稿才能开始（同一目标只允许一个进行中） */
+  appData.lifePhases.forEach(function (x) { if (x && x.goalId === g3.id && x.status === 'active') { x.status = 'closed'; x.closedReason = 'stopped'; x.endedAt = today; } });
+  if (typeof lifePhaseActivate === 'function') lifePhaseActivate(kNew.id);
+  var stBody = String((document.getElementById('lifePhaseBody') || {}).textContent || '');
+  var stTitle = String((document.getElementById('lifePhaseTitle') || {}).textContent || '');
+  ok('K17b 点「开始这一阶段」先弹确认（天数/内容填充数/押金挑战）',
+    stTitle.indexOf('开始这个阶段') >= 0 && stBody.indexOf('已填内容') >= 0 && stBody.indexOf('金币挑战') >= 0,
+    stTitle + ' / ' + stBody.slice(0, 200));
+  if (typeof lifePhaseActivateConfirm === 'function') lifePhaseActivateConfirm();
+  ok('K17c 确认后才开始：status=active、startDate=今天',
+    kNew.status === 'active' && kNew.startDate === today && kNew.lastSettledDate === addDaysStr(today, -1),
+    JSON.stringify([kNew.status, kNew.startDate, kNew.lastSettledDate]));
 
   /* 打完最后一天 → 自动标阶段完成；撤销能退回 active */
   var kpDone = {

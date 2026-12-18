@@ -7,7 +7,7 @@
  *   Node 可直测（tools/check_life_phases.js）。
  * 日期与重复规则一律调 00_pure_core（isoWeekday/addDaysStr/daysBetweenStr/
  *   isDateStrOk/normTodoRepeat/todoRepeatMatchesNorm），不写第二份。
- * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phRestQuota/_phRestLeft/lifePhasePace/lifePhaseRestWeekdays/_phCapPct/_phLog/_phCountStatus（+31 更多）
+ * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phRestQuota/_phRestLeft/lifePhasePace/lifePhaseRestWeekdays/_phCapPct/_phLog/_phCountStatus（+32 更多）
  * ========================================================================== */
 var PHASE_STATUS = ['draft', 'active', 'completed', 'closed'];
 var PHASE_NAME_MAX = 40;
@@ -293,12 +293,30 @@ function lifePhaseResizeDays(p, newTotal) {
   return { ok: true, patch: { totalDays: n, days: days } };
 }
 /* ===== 跨天结算 / 下一阶段 / 清空 ===== */
-/* 纯函数不改入参；lastSettledDate 是幂等游标（同一天重跑不重复记 rest/failed）；
-   循环上限 800 天：几个月没开 App 也不能空转到卡页面。 */
+/* 这一天有没有训练内容：没标题、也没任务 = 空白日（建骨架时还没填的日子）。
+   空白日跨天自动算完成，不扣休息额度、不算漏练 —— 今天没内容就不用打卡，第二天自动跨到下一天。 */
+function _phDayBlank(day) {
+  if (!day || typeof day !== 'object') return false;
+  if (String(day.title == null ? '' : day.title).trim()) return false;
+  var tasks = Array.isArray(day.tasks) ? day.tasks : [];
+  for (var i = 0; i < tasks.length; i++) if (tasks[i]) return false;
+  return true;
+}
+/* 纯函数不改入参；lastSettledDate 是幂等游标（同一天重跑不重复记 rest/failed/auto）；
+   循环上限 800 天：几个月没开 App 也不能空转到卡页面。
+   规则：
+     · 空白内容日（没标题没任务）→ 跨天自动记 done，跨到下一天（不扣休息额度）
+     · 有内容但没打卡 → quota 用休息额度抵（rest），额度用完判停（failed）；free 不记也不停
+     · 自动走完最后一天 / 内容已全部走完仍挂 active → 自动标 completed
+   返回事件类型：auto（空白日自动完成）/ complete（阶段自动完成）/ rest / failed。 */
 function lifePhaseSettlePlan(p, todayKeyStr) {
   if (!p || p.status !== 'active' || p.mode === 'weekly') return { events: [], patch: {} };
   if (!p.startDate || !todayKeyStr) return { events: [], patch: {} };
-  if (lifePhasePace(p) === 'free' || lifePhaseExhausted(p)) return { events: [], patch: {} };
+  if (lifePhaseExhausted(p)) {
+    return { events: [{ type: 'complete', date: todayKeyStr }],
+      patch: { status: 'completed', closedReason: null, endedAt: todayKeyStr } };
+  }
+  var isFree = lifePhasePace(p) === 'free';
   var startCursor = p.lastSettledDate || _phAdd(p.startDate, -1);
   var d = _phAdd(startCursor, 1);
   var cursor = startCursor;
@@ -307,9 +325,29 @@ function lifePhaseSettlePlan(p, todayKeyStr) {
   var restLeft = Math.max(0, Number(p.graceDays) || 0) - lifePhaseRestDays(p);
   var patch = {};
   var guard = 0;
+  var days = Array.isArray(p.days) ? p.days : [];
+  var total = Math.max(0, Math.round(Number(p.totalDays) || 0)) || days.length;
+  var doneN = 0;
+  Object.keys(log).forEach(function (k) { if (log[k] && log[k].status === 'done') doneN += 1; });
   while (d && d < todayKeyStr && guard < 800) {
     var e = log[d];
     if (e && e.status === 'done') { cursor = d; d = _phAdd(d, 1); guard += 1; continue; }
+    /* 空白日：今天没内容 → 过了这天自动算完成，跨到下一天 */
+    var dayNo = doneN + 1;
+    if (dayNo <= total && _phDayBlank(days[dayNo - 1])) {
+      log[d] = { day: dayNo, checks: {}, answers: {}, doneAt: 0, status: 'done' };
+      doneN = dayNo;
+      events.push({ type: 'auto', date: d, day: dayNo });
+      cursor = d;
+      if (doneN >= total) {
+        patch.status = 'completed'; patch.closedReason = null; patch.endedAt = d;
+        events.push({ type: 'complete', date: d });
+        break;
+      }
+      d = _phAdd(d, 1); guard += 1;
+      continue;
+    }
+    if (isFree) { cursor = d; d = _phAdd(d, 1); guard += 1; continue; }
     if (restLeft > 0) {
       restLeft -= 1;
       log[d] = { day: null, checks: {}, answers: {}, doneAt: 0, status: 'rest' };
@@ -328,7 +366,7 @@ function lifePhaseSettlePlan(p, todayKeyStr) {
   return { events: events, patch: patch };
 }
 /* 每日结算入口（checkNewDay 调；Node 可直测）：只处理 active 的 sequence 阶段；
-   free（不限时）阶段不结算；返回本次真的动了数据的阶段概要，没动返回空数组。 */
+   free（不限时）阶段只做空白日自动完成/收尾，不记休息、不判停；返回本次真的动了数据的阶段概要。 */
 function lifePhaseSettleAll(d, today) {
   var box = d || (typeof appData !== 'undefined' ? appData : null);
   if (!box || !Array.isArray(box.lifePhases)) return [];
@@ -337,7 +375,6 @@ function lifePhaseSettleAll(d, today) {
   var changed = [];
   box.lifePhases.forEach(function (p) {
     if (!p || typeof p !== 'object' || p.status !== 'active' || p.mode === 'weekly') return;
-    if (lifePhasePace(p) === 'free') return;
     var res = lifePhaseSettlePlan(p, todayKey);
     if (!res || !res.events || !res.events.length) return;
     if (res.patch.log) p.log = res.patch.log;

@@ -4,7 +4,7 @@
  * 已打几天 / 是否走完 / 影响算式）全部走 goal_phases.js 的纯函数，这里只做「收输入 + 出撤销」。
  * 撤销一律 12 秒：showToast 是队列，前面可能排着「已保存」的 3.4s。
  * 不写 confirm/alert：删除、清空、结束都是「立即生效 + toast 可点回」。
- * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+24 更多）
+ * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+26 更多）
  * ============================================================ */
 const LIFE_UNDO_MS = 12000;
 const LIFE_PHASE_WEEK_CN = ['', '一', '二', '三', '四', '五', '六', '日'];
@@ -145,6 +145,14 @@ function lifePhaseUndoNow() {
     if (p && u.kind === 'clear') {
       p.days = u.snap.days; p.log = u.snap.log; p.lastSettledDate = u.snap.lastSettledDate;
       touchRecord(p);
+    } else if (p && u.kind === 'start') {
+      if (u.hadDep && typeof lifePhaseDepositRollbackStart === 'function') {
+        if (!lifePhaseDepositRollbackStart(p.id)) { showToast('金币不够，撤销不了这一步'); return; }
+      }
+      p.status = u.prev.status; p.closedReason = u.prev.closedReason; p.endedAt = u.prev.endedAt;
+      if (u.prev.startDate !== undefined) p.startDate = u.prev.startDate;
+      if (u.prev.lastSettledDate !== undefined) p.lastSettledDate = u.prev.lastSettledDate;
+      touchRecord(p);
     } else if (p && (u.kind === 'end' || u.kind === 'reopen')) {
       if (u.prev && u.prev.depPrev && typeof lifePhaseDepositUndoSettle === 'function') {
         if (!lifePhaseDepositUndoSettle(p.id, u.prev.depPrev, u.prev.depSettleTx || null)) { showToast('金币不够，撤销不了这一步'); return; }
@@ -171,7 +179,7 @@ function openLifePhaseModal(kind, goalId, phaseId) {
     kind: String(kind || 'next'), goalId: g.id, phaseId: ph ? ph.id : null,
     src: ph ? 'copy' : 'blank', name: '',
     totalDays: 30, graceDays: 7, pace: 'quota',
-    clearReset: false, endKind: 'closed', dayNo: 1, deposit: false
+    clearReset: false, endKind: 'closed', dayNo: 1, deposit: false, startNow: false
   };
   if (_phUi.kind === 'next') {
     _phUi.name = '阶段 ' + lifePhaseNoOf(list);
@@ -293,7 +301,18 @@ function renderLifePhaseModal() {
       h += '<div class="lg-pm-hint">休息额度用完后再漏一天，这个阶段会自动停在这里（已打的卡仍计入进度）。</div>';
     }
     h += '</div>';
-    if (typeof lifePhaseDepositChoiceHtml === 'function') {
+    /* 先准备、再开始：默认存草稿（不计进度、不扣押金、D1 不启动），填完内容后在卡片上点「开始这一阶段」；
+       想现在就开始的切到「立即开始」，押金挑战跟原来一样在这时选。 */
+    h += '<div class="lg-pm-card"><div class="lg-pm-lab">创建后</div>'
+      + _phShell([
+        { k: '0', label: '先保存，填完再开始' },
+        { k: '1', label: '立即开始（今天 = D1）' }
+      ], u.startNow ? '1' : '0', 'lifePhaseStartNow')
+      + '<div class="lg-pm-hint">' + (u.startNow
+        ? '创建后今天就是第 1 天，立刻开始按天打卡。'
+        : '先存成草稿：不计进度、不扣押金、不开始 D1。先把这 ' + spanDays + ' 天内容填完，准备好了再点「开始这一阶段」交押金开始。')
+      + '</div></div>';
+    if (u.startNow && typeof lifePhaseDepositChoiceHtml === 'function') {
       h += lifePhaseDepositChoiceHtml((u.pace === 'free') ? 'free' : 'quota', spanDays, (u.pace === 'free') ? 0 : Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0))));
     }
 
@@ -314,7 +333,24 @@ function renderLifePhaseModal() {
       }
     }
     f += '<button class="lg-btn" data-act="closeLifePhaseModal">取消</button>';
-    f += '<button class="lg-btn primary" data-act="lifePhaseStartNext">开始</button>';
+    f += '<button class="lg-btn primary" data-act="lifePhaseStartNext">' + (u.startNow ? '开始' : '保存草稿') + '</button>';
+  } else if (u.kind === 'start') {
+    if (titleEl) titleEl.textContent = '开始这个阶段';
+    if (!ph) { closeLifePhaseModal(); return; }
+    const isFreeS = (typeof lifePhasePace === 'function' ? lifePhasePace(ph) : 'quota') === 'free';
+    const spanS = isFreeS ? (Number(ph.totalDays) || 1) : ((Number(ph.totalDays) || 1) + (Number(ph.graceDays) || 0));
+    const restS = isFreeS ? 0 : (Number(ph.graceDays) || 0);
+    const daysS = Array.isArray(ph.days) ? ph.days : [];
+    const filledS = daysS.filter(function (d) { return d && (String(d.title || '').trim() || (Array.isArray(d.tasks) && d.tasks.length)); }).length;
+    h += '<div class="lg-pm-card"><div class="lg-pm-lab">' + escapeHtml(lifePhaseTitle(ph)) + '</div>'
+      + '<div class="lg-pm-hint">共 ' + spanS + ' 天' + (isFreeS ? '（不限时）' : (' · 练 ' + (Number(ph.totalDays) || 1) + ' 天 · 休 ' + restS + ' 天'))
+      + ' · 已填内容 ' + filledS + '/' + Math.max(1, daysS.length) + ' 天</div>'
+      + '<div class="lg-pm-hint">开始后今天就是第 1 天。空白日（没标题也没任务）跨天自动算完成；有内容的日子漏练会扣休息额度。</div></div>';
+    if (typeof lifePhaseDepositChoiceHtml === 'function') {
+      h += lifePhaseDepositChoiceHtml(isFreeS ? 'free' : 'quota', spanS, restS);
+    }
+    f += '<button class="lg-btn" data-act="closeLifePhaseModal">取消</button>';
+    f += '<button class="lg-btn primary" data-act="lifePhaseActivateConfirm">开始</button>';
   } else if (u.kind === 'clear') {
     if (titleEl) titleEl.textContent = '清空阶段内容';
     if (!ph) { closeLifePhaseModal(); return; }
@@ -368,6 +404,7 @@ function renderLifePhaseModal() {
 
 function lifePhaseStartPick(v) { if (!_phUi) return; _phUi.src = String(v || 'blank'); renderLifePhaseModal(); }
 function lifePhaseStartPace(v) { if (!_phUi) return; _phUi.pace = (String(v) === 'free') ? 'free' : 'quota'; renderLifePhaseModal(); }
+function lifePhaseStartNow(v) { if (!_phUi) return; _phUi.startNow = String(v) === '1'; renderLifePhaseModal(); }
 function lifePhaseStartName(v) {
   if (!_phUi) return;
   _phUi.name = String(v == null ? '' : v);
@@ -423,6 +460,21 @@ function lifePhaseStartNext() {
   ph.uid = newUid('ph');
   ph.createdAt = Date.now(); ph.updatedAt = Date.now();
   if (!Array.isArray(appData.lifePhases)) appData.lifePhases = [];
+  if (!u.startNow) {
+    /* 先保存草稿：不计进度、不扣押金、不开始 D1；旧 active 原样不动 */
+    ph.status = 'draft';
+    ph.startDate = null;
+    ph.lastSettledDate = null;
+    ph.log = {};
+    appData.lifePhases.push(ph);
+    touchRecord(ph);
+    saveData();
+    closeLifePhaseModal();
+    lifePhaseRefresh();
+    lifePhaseArmUndo({ kind: 'next', newId: ph.id, old: null, oldDepPrev: null, oldSettleTx: null },
+      '已保存为草稿：填完内容后再点「开始这一阶段」');
+    return;
+  }
   let oldBackup = null, oldDepPrev = null, oldSettleTx = null;
   const old = (res.patchOld && res.patchOld.id) ? lifePhaseById(res.patchOld.id) : null;
   if (old) {
@@ -497,26 +549,44 @@ function lifePhaseEndDo() {
 }
 
 /* 草稿阶段直接开始（详情里草稿卡的「开始这一阶段」）：状态机判过才写 */
+/* 草稿卡「开始这一阶段」：先弹确认 sheet（看内容填了多少、选押金挑战），点「开始」才真的开始 */
 function lifePhaseActivate(phaseId) {
   const p = lifePhaseById(phaseId);
   if (!p) return;
   const g = lifeGoalById(p.goalId);
+  if (!g) return;
   const av = lifePhaseActiveOf(p.goalId);
+  if (av && av.id !== p.id) { showToast('「' + lifePhaseTitle(av) + '」还在进行中，先把它结束再开始这个阶段'); return; }
+  openLifePhaseModal('start', g.id, p.id);
+}
+function lifePhaseActivateConfirm() {
+  if (!_phUi) return;
+  const p = lifePhaseById(_phUi.phaseId);
+  if (!p) return;
+  const g = lifeGoalById(p.goalId);
+  const av = lifePhaseActiveOf(p.goalId);
+  if (av && av.id !== p.id) { showToast('「' + lifePhaseTitle(av) + '」还在进行中，先把它结束再开始这个阶段'); return; }
   const can = (typeof lifePhaseCanAct === 'function')
     ? lifePhaseCanAct(p, g, 'start', { today: lifePhaseToday(), activePhaseId: av ? av.id : null })
     : { ok: true };
   if (!can.ok) { showToast(can.message || '现在不能开始这个阶段'); return; }
   const today = lifePhaseToday();
   const prev = { status: p.status, closedReason: p.closedReason, endedAt: p.endedAt, startDate: p.startDate, lastSettledDate: p.lastSettledDate };
+  const wantDep = _phUi.deposit === true;
   p.status = 'active';
   p.closedReason = null;
   p.endedAt = null;
-  p.startDate = p.startDate || today;
+  p.startDate = today;
   p.lastSettledDate = addDaysStr(today, -1);
+  if (!p.log || typeof p.log !== 'object') p.log = {};
   touchRecord(p);
+  let depOk = false;
+  if (wantDep && typeof lifePhaseDepositOnStart === 'function') depOk = lifePhaseDepositOnStart(p);
   saveData();
+  closeLifePhaseModal();
   lifePhaseRefresh();
-  lifePhaseArmUndo({ kind: 'reopen', id: p.id, prev: prev }, '已开始「' + lifePhaseTitle(p) + '」');
+  lifePhaseArmUndo({ kind: 'start', id: p.id, prev: prev, hadDep: depOk },
+    '已开始「' + lifePhaseTitle(p) + '」' + (depOk ? ' · 已押 100 🪙' : ''));
 }
 
 function lifePhaseReopen(phaseId) {
