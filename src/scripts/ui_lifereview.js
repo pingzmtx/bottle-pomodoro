@@ -198,8 +198,8 @@ function _rvExtraScreens(d) {
 }
 
 function _rvTotal(d) {
-  /* 年复盘固定 8 步：选周期 + 六屏（关键词寄语/目标结局/记录/时间线/KISS/下一年）+ 汇总 */
-  if (d && d.cadence === 'year') return 8;
+  /* 年复盘：选周期 + 这一年 + 目标与结局 + 回看 + N 领域 + KISS + 下一年 + 汇总 */
+  if (d && d.cadence === 'year') return _rv.areaIds.length + 7;
   return _rv.areaIds.length + 2 + _rvExtraScreens(d);
 }
 
@@ -476,8 +476,10 @@ function rvEditHtml() {
     return h;
   }
 
-  /* 年复盘六屏（step1..6）由 ui_lifereview_year.js 渲染；step7 是汇总 */
-  if (d.cadence === 'year' && _rv.step >= 1 && _rv.step <= 6) return rvYearStepHtml(d);
+  /* 年复盘专屏（step1 这一年 / 2 目标结局 / 3 回看 / 4+N KISS / 5+N 下一年），其余领域走通用分支 */
+  if (d.cadence === 'year' && [1, 2, 3, 4 + _rv.areaIds.length, 5 + _rv.areaIds.length].indexOf(_rv.step) >= 0) {
+    return rvYearStepHtml(d);
+  }
 
   /* 最后一步：汇总 */
   if (_rv.step === total - 1) {
@@ -487,6 +489,7 @@ function rvEditHtml() {
     if (d.focus) h += '<div class="rv-focus">' + escapeHtml(d.focus) + '</div>';
     h += rvMonthHtml(d.month);
     h += rvYearHtml(d.year);
+    if (d.cadence === 'year' && d.year && d.year.kiss) h += rvKissHtml(d.year.kiss);
     _rv.areaIds.forEach(function (aid) {
       const a = rvAreaOf(aid);
       const note = (d.notes && d.notes[aid]) || {};
@@ -506,8 +509,9 @@ function rvEditHtml() {
     return h;
   }
 
-  /* 中间：每个领域一屏 */
-  const aid = _rv.areaIds[_rv.step - 1 - _rvExtraScreens(d)];
+  /* 中间：每个领域一屏（月/周第 2 屏起；年复盘前面有三屏，从第 4 屏起） */
+  const _areaStart = (d.cadence === 'year') ? 4 : (1 + _rvExtraScreens(d));
+  const aid = _rv.areaIds[_rv.step - _areaStart];
   const a = rvAreaOf(aid);
   const note = (d.notes && d.notes[aid]) || {};
   const snap = (d.snapshot && d.snapshot[aid]) || {};

@@ -1,9 +1,11 @@
 // @layer: L1
-/* ===== 模块: ui_lifereview_year.js | 职责: 年复盘六屏（关键词寄语 / 目标结局 / 记录 / 时间线 / KISS / 下一年）| 分组: ui =====
- * 年复盘 total=8：step0 选周期，step1..6 六屏，step7 汇总（ui_lifereview.js 分发）。
+/* ===== 模块: ui_lifereview_year.js | 职责: 年复盘专屏（这一年 / 目标结局 / 回看 / KISS / 下一年）| 分组: ui =====
+ * 年复盘：step0 选周期，step1 这一年（旧版恢复：关键词寄语写回 + 满意度 + 12 月高光 + 教训），
+ * step2 目标与结局，step3 回看（记录聚合 + 日记/日志跳转合一），step4..3+N 各领域，
+ * step(4+N) KISS，step(5+N) 下一年，最后一步汇总（ui_lifereview.js 分发）。
  * 关键词与寄语直接读写 lifeYearTheme / lifeYearNotes（即时保存，和年计划同一份数据）。
  * 目标结局走唯一写入口 lifeGoalSetVerdict（可点、可撤销）。
- * 函数索引（TOC）：rvYearMetaInput/rvYearTimelineHtml/rvJumpLogFilter/rvJumpDiary/rvJumpLog/rvGoalVerdict/rvGoalUndo/rvGoNextYearPlan/rvYearStepHtml
+ * 函数索引（TOC）：rvYearMetaInput/rvYearRecallHtml/rvJumpLogFilter/rvJumpDiary/rvJumpLog/rvGoalVerdict/rvGoalUndo/rvGoNextYearPlan/rvYearStepHtml
  * ============================================================ */
 function rvYearMetaInput(k, v) {
   const d = _rv.draft;
@@ -22,7 +24,10 @@ function rvYearMetaInput(k, v) {
   if (typeof saveData === 'function') saveData();
 }
 
-function rvYearTimelineHtml(d) {
+/* 回看：记录聚合 + 时间线合一。
+   按月列出（只列有记录或写过月复盘的月份），点月份展开当月按天记录卡，
+   右侧「日记 › / 日志 ›」直接跳当时的页面 —— 不再分成两屏。 */
+function rvYearRecallHtml(d) {
   const y = String(d.period || '').slice(0, 4);
   const TFRecall = window.TFRecall;
   let built = [];
@@ -30,23 +35,39 @@ function rvYearTimelineHtml(d) {
   const byMonth = {};
   (built || []).forEach(function (c) {
     const m = String(c.day || '').slice(5, 7);
-    if (m) byMonth[m] = (byMonth[m] || 0) + 1;
+    if (!m) return;
+    if (!byMonth[m]) byMonth[m] = [];
+    byMonth[m].push(c);
   });
-  /* 有月复盘的月份也算（哪怕那天没记录） */
+  /* 有月复盘的月份也算（哪怕那月没留下记录） */
   (appData.reviews || []).forEach(function (r) {
     if (!r || r.cadence !== 'month') return;
     const p = String(r.period || '');
-    if (p.slice(0, 4) === y) byMonth[p.slice(5, 7)] = byMonth[p.slice(5, 7)] || 0;
+    if (p.slice(0, 4) !== y) return;
+    const m = p.slice(5, 7);
+    if (m && !byMonth[m]) byMonth[m] = [];
   });
   const ms = Object.keys(byMonth).sort();
   if (!ms.length) return '<div class="rv-help">这一年没有可回看的月份。</div>';
   let h = '<div class="rec-tl">';
   ms.forEach(function (m) {
     const ym = y + '-' + m;
-    h += '<div class="rec-tl-row"><span class="rec-tl-m">' + Number(m) + ' 月</span>'
-      + '<span class="rec-tl-n">' + (byMonth[m] ? byMonth[m] + ' 天有记录' : '写了月复盘') + '</span>'
+    const days = byMonth[m] || [];
+    const on = _rvRecallMonth === m;
+    h += '<div class="rec-tl-row">'
+      + '<button class="rec-tl-open" data-act="rvRecallMonth" data-args=\'' + JSON.stringify([m]) + '\'>'
+      + '<span class="rec-tl-m">' + Number(m) + ' 月</span>'
+      + '<span class="rec-tl-n">' + (days.length ? (days.length + ' 天有记录') : '写了月复盘') + '</span>'
+      + '<span class="rec-tl-caret">' + (on ? '▾' : '▸') + '</span>'
+      + '</button>'
       + '<button class="rec-tl-go" data-act="rvJumpDiary" data-args=\'' + JSON.stringify([ym]) + '\'>日记 ›</button>'
-      + '<button class="rec-tl-go" data-act="rvJumpLog" data-args=\'' + JSON.stringify([ym]) + '\'>日志 ›</button></div>';
+      + '<button class="rec-tl-go" data-act="rvJumpLog" data-args=\'' + JSON.stringify([ym]) + '\'>日志 ›</button>'
+      + '</div>';
+    if (on && days.length) {
+      h += '<div class="rec-tl-days">';
+      days.forEach(function (c) { h += _rvRecallDayHtml(c); });
+      h += '</div>';
+    }
   });
   h += '</div>';
   return h;
@@ -99,12 +120,19 @@ function rvGoNextYearPlan(year) {
   if (typeof lifeGridPickYear === 'function') lifeGridPickYear(String(year));
 }
 
-/* 年复盘第 1..6 屏（由 ui_lifereview.js 分发） */
+/* 年复盘专屏（由 ui_lifereview.js 分发；领域屏仍走通用分支） */
 function rvYearStepHtml(d) {
   const y = String(d.period || '').slice(0, 4);
   const step = _rv.step;
+  const N = _rv.areaIds.length;
   let h = '<div class="rv-step">';
   if (step === 1) {
+    /* 这一年：旧版原样（满意度 / 12 个月记得住的一件事 / 教训）+ 顶部关键词寄语写回。
+       ★ 手账的年复盘不是「把 12 个月加起来」，是回头挑出还记得的那几件事。
+         每个月一个空行，想不起来就留空；一个字都不预填。 */
+    const yr = d.year || {};
+    const hs = yr.highlights || {};
+    const sat = (yr.sat === 0 || yr.sat) ? Number(yr.sat) : null;
     const theme = (appData.lifeYearTheme || {})[y] || '';
     const note = (appData.lifeYearNotes || {})[y] || '';
     h += '<div class="rv-q">' + escapeHtml(y) + ' 年的关键词与寄语</div>';
@@ -114,6 +142,30 @@ function rvYearStepHtml(d) {
     h += '<div class="rv-q" style="margin-top:var(--sp-12)">写给这一年的寄语</div>';
     h += '<textarea class="rv-input" rows="3" maxlength="200" placeholder="想不出来就空着"'
       + ' data-input="rvYearMetaInput" data-input-args=\'["note","@value"]\'>' + escapeHtml(note) + '</textarea>';
+    h += '<div class="rv-q" style="margin-top:var(--sp-16)">' + escapeHtml(y) + ' 这一年</div>';
+    h += '<div class="rv-meta">这一年的整体感觉，10 分是最满意</div>';
+    h += '<div class="rv-sat">';
+    for (let i = 0; i <= 10; i++) {
+      h += '<button class="rv-sat-b' + (sat === i ? ' on' : '') + '" data-act="rvSetYear"'
+        + ' data-args=\'' + JSON.stringify(['sat', i]) + '\'>' + i + '</button>';
+    }
+    h += '</div>';
+    h += '<div class="rv-q" style="margin-top:var(--sp-16)">每个月记得住的一件事</div>';
+    h += rvLogGoNote('想不起来就翻翻日记 —— 这一年干了什么、写了什么，都在那儿。', '');
+    const MN = ['1 月', '2 月', '3 月', '4 月', '5 月', '6 月',
+      '7 月', '8 月', '9 月', '10 月', '11 月', '12 月'];
+    h += '<div class="rv-months">';
+    for (let m = 1; m <= 12; m++) {
+      h += '<div class="rv-mrow"><span class="rv-mk">' + MN[m - 1] + '</span>'
+        + '<input class="rv-input rv-mv" type="text" maxlength="80" data-input="rvSetHighlight"'
+        + ' data-input-args=\'["' + m + '","@value"]\''
+        + ' value="' + escapeHtml(hs[m] || '') + '" placeholder=""></div>';
+    }
+    h += '</div>';
+    h += '<div class="rv-q" style="margin-top:var(--sp-16)">这一年最深刻的一个教训</div>';
+    h += '<textarea class="rv-input" rows="3" maxlength="500" data-input="rvSetField"'
+      + ' data-input-args=\'["year.lesson","@value"]\''
+      + ' placeholder="不必总结，写那句让你停了一下的话">' + escapeHtml(yr.lesson || '') + '</textarea>';
     h += '</div>';
     return h;
   }
@@ -146,18 +198,12 @@ function rvYearStepHtml(d) {
   }
   if (step === 3) {
     h += '<div class="rv-q">' + escapeHtml(y) + ' 年留下了什么</div>';
-    h += (typeof lifeRecallBlockHtml === 'function') ? lifeRecallBlockHtml('year', d.period) : '';
+    h += '<div class="rv-meta">只列有记录或写过月复盘的月份；点月份看每天的记录，右侧可跳当时的日记或日志</div>';
+    h += rvYearRecallHtml(d);
     h += '</div>';
     return h;
   }
-  if (step === 4) {
-    h += '<div class="rv-q">时间线回看</div>';
-    h += '<div class="rv-meta">挑一个月，回看当时的日记或专注日志</div>';
-    h += rvYearTimelineHtml(d);
-    h += '</div>';
-    return h;
-  }
-  if (step === 5) {
+  if (step === 4 + N) {
     if (!d.year) d.year = { sat: null, highlights: {}, lesson: '' };
     if (!d.year.kiss || typeof d.year.kiss !== 'object') d.year.kiss = { keep: '', improve: '', start: '', stop: '' };
     h += '<div class="rv-q">KISS · 保留 / 改进 / 开始 / 停止</div>';
@@ -166,7 +212,7 @@ function rvYearStepHtml(d) {
     h += '</div>';
     return h;
   }
-  /* step 6：下一年计划 */
+  /* step 5+N：下一年计划 */
   const ny = String(Number(y) + 1);
   const nth = (appData.lifeYearTheme || {})[ny] || '';
   const nnote = (appData.lifeYearNotes || {})[ny] || '';
