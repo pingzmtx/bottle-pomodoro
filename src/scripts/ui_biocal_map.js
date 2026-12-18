@@ -4,7 +4,7 @@
  * 职责：传记日历与编辑（选日期/保存/极简模式/等级提示）、幽灵对比条（renderGhostBar）
  * 症状：传记日期选不了 · 保存没反应 · 极简模式不生效
  * 归位：2026-11-14 由 ui_stats.js 按域拆出（拆分前同一文件，行为未变）
- * 函数索引（TOC）：pickBioDate/bioCalAll/bioCalToday/editBio/saveBioEdit/toggleGhostEnabled/renderEasyModeTag/maybeShowCareModal/enableEasyMode/dismissCareModal/showLevelUpToast/renderGhostBar（+8 更多）
+ * 函数索引（TOC）：pickBioDate/bioCalMonth/bioCalAll/bioCalToday/editBio/saveBioEdit/toggleGhostEnabled/renderEasyModeTag/maybeShowCareModal/enableEasyMode/dismissCareModal/showLevelUpToast（+9 更多）
  * ============================================================ */
 
 function pickBioDate(ds) {
@@ -13,6 +13,15 @@ function pickBioDate(ds) {
   const main = document.querySelector('.main');
   if (main) main.scrollTop = 0;
   showToast('📅 ' + ds + ' · 找到 ' + (typeof _bioLastCount === 'number' ? _bioLastCount : 0) + ' 条');
+}
+/* 传记日历里选「整月」：_bioRange 支持 'YYYY-MM' 前缀，setBioRange 后列表只留那个月 */
+function bioCalMonth() {
+  const ym = _bioCalYear + '-' + String(_bioCalMonth + 1).padStart(2, '0');
+  setBioRange(ym);
+  closeModal('bioCalModal');
+  const main = document.querySelector('.main');
+  if (main) main.scrollTop = 0;
+  showToast('📅 ' + bioRangeLabel(ym) + ' · 找到 ' + (typeof _bioLastCount === 'number' ? _bioLastCount : 0) + ' 条');
 }
 function bioCalAll() {
   setBioRange('');

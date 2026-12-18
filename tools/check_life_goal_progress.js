@@ -310,5 +310,13 @@ eq('83. 按周键找到本周那条', (G.lifeWeekReviewOf(wrs, '2026-W44') || {}
 eq('84. 不把月复盘当成周复盘', G.lifeWeekReviewOf(wrs, '2026-10'), null);
 eq('85. 没写过 → null', G.lifeWeekReviewOf(wrs, '2026-W45'), null);
 
+console.log('\n【复盘 · 已达成目标】');
+const snapAch = G.lifeReviewSnapshot([{ id: 'a1' }], [
+  { areaId: 'a1', status: 'achieved' },
+  { areaId: 'a1', status: 'active', progressSource: 'manual', manualPct: 40 }
+], ctxBase);
+eq('86. 已达成目标也算进 goalCount（不再显示「没有目标」）', snapAch.a1.goalCount, 2);
+eq('87. 已达成按 100% 计，平均 = (100+40)/2', snapAch.a1.pct, 70);
+
 console.log('\n' + (fails.length ? '✗ ' + fails.length + ' 条失败 / 共 ' + (pass + fails.length) : '✓ 全部 ' + pass + ' 条通过'));
 process.exit(fails.length ? 1 : 0);

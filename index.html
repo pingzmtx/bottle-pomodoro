@@ -279,7 +279,7 @@
 <meta data-page-node-id="QvAACMTbWxzccKOtGkixTn" content="番茄专注" name="apple-mobile-web-app-title">
 <meta data-page-node-id="vUERiOdt3gUjUmdr1jlNHy" content="black-translucent" name="apple-mobile-web-app-status-bar-style">
 <title data-page-node-id="aLYARGncyQlgcELCiGxuU1" data-pnid-children="3yqjw3HhflXfpy391ah9uQ">番茄专注</title>
-<link id="jyvx-css" rel="stylesheet" href="assets/style.bed41cd5e427.css">
+<link id="jyvx-css" rel="stylesheet" href="assets/style.1e65e77f3784.css">
 <!-- 启动画面：静态首元素。
      必须写在这里（body 第一个节点、主样式块之后），而不是由 JS 动态创建：
      index.html 单文件里 slot1~slot9 的内联脚本全排在正文之后，等 JS 跑到
@@ -805,7 +805,10 @@
         <div data-page-node-id="ZKULF36iTawvGot9f1TbAz" class="calendar-grid" id="overviewCalendar"></div>
       </div>
       <div data-page-node-id="7p7V5z0dW1coJLFRxSvLlK" class="rank-divider"></div>
-      <div data-page-node-id="TuimCPd3ctVk14ZIXWNQJA" class="section-title" style="margin-bottom:var(--sp-10)"><!--pnid:L4bXHSBrcMHSXqsFVi33B1-->📚 全部日记</div>
+      <div data-page-node-id="TuimCPd3ctVk14ZIXWNQJA" style="display:flex; justify-content:space-between; align-items:center; gap:var(--sp-8); margin-bottom:var(--sp-10)">
+        <div class="section-title" style="margin-bottom:0">📚 全部日记</div>
+        <select id="overviewMonthSel" data-change="changeOverviewDiaryMonth" data-change-args='["@value"]' title="只看某个月的日记" style="flex:0 0 auto; padding:var(--sp-4) var(--sp-8); border:1px solid var(--border-strong); border-radius:var(--radius-sm); font-size:var(--fs-caption); background:var(--card); color:var(--text);"><option value="">全部月份</option></select>
+      </div>
       <div data-page-node-id="qfOxroPpfqFDVdv6jEVDEG" id="allDiaryBrowser"></div>
       <div data-page-node-id="5cY2VbLUNjksCaGw4nhjj0" id="allDiaryPagination" style="display:flex; justify-content:center; gap:var(--sp-8); margin-top:var(--sp-12)"></div>
     </div>
@@ -2738,8 +2741,9 @@
       <div class="cal-jump-line" id="bioCalJumpMonths"></div>
     </div>
     <div data-page-node-id="bioCalGridBox01" class="calendar-grid" id="bioCalGrid"></div>
-    <div data-page-node-id="bioCalTipRow001" style="text-align:center; font-size:var(--fs-body); color:var(--text-light); margin-bottom:var(--sp-10)">数字 = 这天有几条 · 点日期只看那天</div>
+    <div data-page-node-id="bioCalTipRow001" style="text-align:center; font-size:var(--fs-body); color:var(--text-light); margin-bottom:var(--sp-10)">数字 = 这天有几条 · 点日期只看那天 · 看整月 = 只看这个月</div>
     <div data-page-node-id="bioCalBtnsRow01" class="modal-buttons">
+      <button data-page-node-id="bioCalMonthBtn01" class="modal-btn secondary" data-act="bioCalMonth">📅 看整月</button>
       <button data-page-node-id="bioCalAllBtn001" class="modal-btn secondary" data-act="bioCalAll">全部时间</button>
       <button data-page-node-id="bioCalTodayBtn1" class="modal-btn secondary" data-act="bioCalToday">📍 今天</button>
       <button data-page-node-id="bioCalCloseBtn1" class="modal-btn primary" data-act="closeModal" data-act-args='["bioCalModal"]'>关闭</button>

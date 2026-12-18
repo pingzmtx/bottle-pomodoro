@@ -198,8 +198,8 @@ function _rvExtraScreens(d) {
 }
 
 function _rvTotal(d) {
-  /* 年复盘：选周期 + 这一年 + 目标与结局 + 回看 + N 领域 + KISS + 下一年 + 汇总 */
-  if (d && d.cadence === 'year') return _rv.areaIds.length + 7;
+  /* 年复盘：选周期 + 这一年 + 目标与结局 + 回看 + N 领域 + KISS + 下一年（最后一页直接保存，不再有汇总页） */
+  if (d && d.cadence === 'year') return _rv.areaIds.length + 6;
   return _rv.areaIds.length + 2 + _rvExtraScreens(d);
 }
 
@@ -521,8 +521,8 @@ function rvEditHtml() {
   h += '<div class="rv-q">' + escapeHtml(rvAreaLabel(a) || '这个领域') + '</div>';
   h += '<div class="rv-meta">' + (snap.goalCount ? (snap.goalCount + ' 个目标') : '没有目标')
     + (snap.backfilled ? ' · 补录，没有当时的进度数字' : (snap.measured ? (' · 平均 ' + snap.pct + '%') : ''))
-    + (snap.habitPct !== null && snap.habitPct !== undefined ? (' · 习惯 ' + snap.habitPct + '%') : '')
-    + '</div>';
+    + (snap.habitPct !== null && snap.habitPct !== undefined ? (' · 习惯 ' + snap.habitPct + '%') : '') + '</div>';
+  if (typeof rvAreaGoalsHtml === 'function') h += rvAreaGoalsHtml(aid);
 
   if (lastNext) {
     h += '<div class="rv-last"><div class="rv-last-k">上次你写的下一步</div>'
@@ -1334,16 +1334,14 @@ function rvLogGoNote(tip, anchor) {
 function rvJumpToLog(dateStr) {
   closeModal('lifeReviewModal');
   if (typeof switchView === 'function') switchView('log');
-  /* anchor 三种形态：'YYYY-MM-DD'（那周周一）、'YYYY-MM'（那个月）、''（今天）。
-     月复盘只带年月，落到那个月 1 号 —— 日记页有日期选择器，到了那附近就能往后翻。 */
+  /* 落到「📖 传记」里按天/按月筛好的日记列表：
+     'YYYY-MM-DD' 只看那天、'YYYY-MM' 只看整月、''（今天）。 */
   let ds = (typeof dateStr === 'string') ? dateStr : '';
-  if (/^\d{4}-\d{2}$/.test(ds)) ds = ds + '-01';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) ds = getTodayStr();
+  if (!/^\d{4}-\d{2}(-\d{2})?$/.test(ds)) ds = getTodayStr();
   setTimeout(function () {
     try {
-      if (typeof switchLogTab === 'function') switchLogTab('diary');
-      if (typeof __set_currentDiaryDate === 'function') __set_currentDiaryDate(ds);
-      if (typeof renderDiary === 'function') renderDiary();
+      if (typeof switchLogTab === 'function') switchLogTab('bio');
+      if (typeof setBioRange === 'function') setBioRange(ds);
       window.scrollTo(0, 0);
     } catch (e) { window.scrollTo(0, 0); }
   }, 60);
