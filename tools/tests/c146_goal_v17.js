@@ -55,7 +55,7 @@
   try {
     var N = (_rv.areaIds || []).length;
     var total = (typeof _rvTotal === 'function') ? _rvTotal({ cadence: 'year' }) : -1;
-    ok('R3 年复盘总步数 = 领域数 + 7', total === N + 7, total + ' / N=' + N);
+    ok('R3 年复盘总步数 = 领域数 + 6（最后一页直接保存，没有汇总页）', total === N + 6, total + ' / N=' + N);
     var bakStep = _rv.step;
     var seen = {};
     [1, 2, 3, 4 + N, 5 + N].forEach(function (st) {
@@ -78,6 +78,12 @@
       && !!seen[5 + N] && seen[5 + N].indexOf('2027') >= 0,
       [1, 2, 3, 4 + N, 5 + N].map(function (i) { return (seen[i] || '').length; }).join(','));
     ok('R3 回看不再拆成两屏（无独立时间线渲染函数）', typeof rvYearTimelineHtml === 'undefined');
+    ok('R3 领域目标清单有渲染入口（rvAreaGoalsHtml）', typeof rvAreaGoalsHtml === 'function'
+      && String(rvAreaGoalsHtml).indexOf('rv-ag') >= 0);
+    ok('R3 复盘「日记 ›」跳传记并带范围筛选', String(rvJumpToLog).indexOf("switchLogTab('bio')") >= 0
+      && String(rvJumpToLog).indexOf('setBioRange') >= 0);
+    ok('R3 传记「看整月」与总览月份筛选入口在', typeof bioCalMonth === 'function'
+      && typeof changeOverviewDiaryMonth === 'function' && !!document.getElementById('overviewMonthSel'));
   } catch (e) { ok('R3 年复盘屏', false, String(e)); }
 
   /* R4 下一年九宫格可看可加 */

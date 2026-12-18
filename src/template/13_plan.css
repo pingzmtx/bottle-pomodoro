@@ -3335,6 +3335,12 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .rec-tl-open { flex: 1 1 auto; display: flex; align-items: center; gap: var(--sp-8); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 0; -webkit-tap-highlight-color: transparent; }
 .rec-tl-caret { margin-left: auto; color: var(--text-light); font-size: var(--fs-micro); }
 .rec-tl-days { padding: 0 var(--sp-4) var(--sp-6); }
+.rv-ag { margin: var(--sp-8) 0 var(--sp-12); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); }
+.rv-ag-h { font-size: var(--fs-caption); color: var(--text-light); font-weight: var(--fw-semibold); margin-bottom: var(--sp-6); }
+.rv-ag-item { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-8); padding: var(--sp-4) 0; font-size: var(--fs-note); }
+.rv-ag-name { color: var(--text); font-weight: var(--fw-semibold); }
+.rv-ag-p { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-caption); }
+.rv-ag-p.done { color: var(--green-ink); }
 .rv-goals { display: flex; flex-direction: column; gap: var(--sp-8); }
 .rv-goal { padding: var(--sp-10); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
 .rv-goal.done { border-color: var(--green-ink); }

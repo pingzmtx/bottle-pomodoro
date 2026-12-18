@@ -6257,6 +6257,12 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .rec-tl-open { flex: 1 1 auto; display: flex; align-items: center; gap: var(--sp-8); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 0; -webkit-tap-highlight-color: transparent; }
 .rec-tl-caret { margin-left: auto; color: var(--text-light); font-size: var(--fs-micro); }
 .rec-tl-days { padding: 0 var(--sp-4) var(--sp-6); }
+.rv-ag { margin: var(--sp-8) 0 var(--sp-12); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); }
+.rv-ag-h { font-size: var(--fs-caption); color: var(--text-light); font-weight: var(--fw-semibold); margin-bottom: var(--sp-6); }
+.rv-ag-item { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-8); padding: var(--sp-4) 0; font-size: var(--fs-note); }
+.rv-ag-name { color: var(--text); font-weight: var(--fw-semibold); }
+.rv-ag-p { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-caption); }
+.rv-ag-p.done { color: var(--green-ink); }
 .rv-goals { display: flex; flex-direction: column; gap: var(--sp-8); }
 .rv-goal { padding: var(--sp-10); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
 .rv-goal.done { border-color: var(--green-ink); }
@@ -11824,7 +11830,10 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
         <div data-page-node-id="ZKULF36iTawvGot9f1TbAz" class="calendar-grid" id="overviewCalendar"></div>
       </div>
       <div data-page-node-id="7p7V5z0dW1coJLFRxSvLlK" class="rank-divider"></div>
-      <div data-page-node-id="TuimCPd3ctVk14ZIXWNQJA" class="section-title" style="margin-bottom:var(--sp-10)"><!--pnid:L4bXHSBrcMHSXqsFVi33B1-->📚 全部日记</div>
+      <div data-page-node-id="TuimCPd3ctVk14ZIXWNQJA" style="display:flex; justify-content:space-between; align-items:center; gap:var(--sp-8); margin-bottom:var(--sp-10)">
+        <div class="section-title" style="margin-bottom:0">📚 全部日记</div>
+        <select id="overviewMonthSel" data-change="changeOverviewDiaryMonth" data-change-args='["@value"]' title="只看某个月的日记" style="flex:0 0 auto; padding:var(--sp-4) var(--sp-8); border:1px solid var(--border-strong); border-radius:var(--radius-sm); font-size:var(--fs-caption); background:var(--card); color:var(--text);"><option value="">全部月份</option></select>
+      </div>
       <div data-page-node-id="qfOxroPpfqFDVdv6jEVDEG" id="allDiaryBrowser"></div>
       <div data-page-node-id="5cY2VbLUNjksCaGw4nhjj0" id="allDiaryPagination" style="display:flex; justify-content:center; gap:var(--sp-8); margin-top:var(--sp-12)"></div>
     </div>
@@ -13757,8 +13766,9 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
       <div class="cal-jump-line" id="bioCalJumpMonths"></div>
     </div>
     <div data-page-node-id="bioCalGridBox01" class="calendar-grid" id="bioCalGrid"></div>
-    <div data-page-node-id="bioCalTipRow001" style="text-align:center; font-size:var(--fs-body); color:var(--text-light); margin-bottom:var(--sp-10)">数字 = 这天有几条 · 点日期只看那天</div>
+    <div data-page-node-id="bioCalTipRow001" style="text-align:center; font-size:var(--fs-body); color:var(--text-light); margin-bottom:var(--sp-10)">数字 = 这天有几条 · 点日期只看那天 · 看整月 = 只看这个月</div>
     <div data-page-node-id="bioCalBtnsRow01" class="modal-buttons">
+      <button data-page-node-id="bioCalMonthBtn01" class="modal-btn secondary" data-act="bioCalMonth">📅 看整月</button>
       <button data-page-node-id="bioCalAllBtn001" class="modal-btn secondary" data-act="bioCalAll">全部时间</button>
       <button data-page-node-id="bioCalTodayBtn1" class="modal-btn secondary" data-act="bioCalToday">📍 今天</button>
       <button data-page-node-id="bioCalCloseBtn1" class="modal-btn primary" data-act="closeModal" data-act-args='["bioCalModal"]'>关闭</button>

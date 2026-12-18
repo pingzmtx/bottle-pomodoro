@@ -4,7 +4,7 @@
  * 职责：月历、翻页、按年跳转、日期跳转
  * 症状：日记月历翻不动 · 找不到某一天
  * 归位：2026-11-14 由 engine_ui.js 按域拆出（拆分前同一文件，行为未变）
- * 函数索引（TOC）：togglePh/renderDiaryOverviewPage/renderAllDiaryBrowser/changeAllDiaryPage/jumpAllDiaryPage/renderOverviewCalendar/renderOverviewJump/toggleOverviewJump/changeOverviewYear/overviewJumpMonth/changeOverviewMonth/goToDiaryDate（+22 更多）
+ * 函数索引（TOC）：togglePh/renderDiaryOverviewPage/renderAllDiaryBrowser/changeOverviewDiaryMonth/changeAllDiaryPage/jumpAllDiaryPage/renderOverviewCalendar/renderOverviewJump/toggleOverviewJump/changeOverviewYear/overviewJumpMonth/changeOverviewMonth（+23 更多）
  * ============================================================ */
 
 function togglePh(btn, descId) {
@@ -26,6 +26,8 @@ let editingCountdownId = null;
 let countdownSortMode = 'date';
 let overviewCalYear = 0,
   overviewCalMonth = 0;
+/* 总览「全部日记」的月份筛选：''=全部 / 'YYYY-MM'=只看这个月 */
+let overviewMonthFilter = '';
 let allDiaryPage = 1;
 const ALL_DIARY_PAGE_SIZE = 10;
 function renderDiaryOverviewPage() {
@@ -41,14 +43,31 @@ function renderAllDiaryBrowser() {
   const container = document.getElementById('allDiaryBrowser');
   const pagEl = document.getElementById('allDiaryPagination');
   if (!container) return;
-  const dates = Object.keys(appData.diaries).sort().reverse();
+  let dates = Object.keys(appData.diaries).sort().reverse();
+  const _allMonths = [];
+  dates.forEach(function (d) {
+    const m = String(d).slice(0, 7);
+    if (m && _allMonths.indexOf(m) < 0) _allMonths.push(m);
+  });
+  const _sel = document.getElementById('overviewMonthSel');
+  if (_sel) {
+    _sel.innerHTML = '<option value="">全部月份</option>' + _allMonths.map(function (m) {
+      return '<option value="' + m + '"' + (m === overviewMonthFilter ? ' selected' : '') + '>' +
+        m.slice(0, 4) + '年' + Number(m.slice(5, 7)) + '月</option>';
+    }).join('');
+    _sel.value = overviewMonthFilter;
+  }
+  if (overviewMonthFilter) dates = dates.filter(function (d) { return String(d).slice(0, 7) === overviewMonthFilter; });
   const totalPages = Math.max(1, Math.ceil(dates.length / ALL_DIARY_PAGE_SIZE));
   if (allDiaryPage > totalPages) allDiaryPage = totalPages;
   const start = (allDiaryPage - 1) * ALL_DIARY_PAGE_SIZE;
   const pageDates = dates.slice(start, start + ALL_DIARY_PAGE_SIZE);
   if (!dates.length) {
     container.innerHTML =
-      '<div style="text-align:center;color:var(--text-light);padding:var(--sp-20) var(--sp-16);font-size:var(--fs-title);line-height:1.6">📖 还没有日记<br><span style="display:block;font-size:var(--fs-note);margin-top:var(--sp-8);color:var(--text-light)">今天有什么感悟？哪怕一句话，未来的你会感谢现在的记录</span></div>';
+      (overviewMonthFilter
+        ? '<div style="text-align:center;color:var(--text-light);padding:var(--sp-20) var(--sp-16);font-size:var(--fs-title);line-height:1.6">这个月还没写日记</div>'
+        : '') +
+      (overviewMonthFilter ? '' : '<div style="text-align:center;color:var(--text-light);padding:var(--sp-20) var(--sp-16);font-size:var(--fs-title);line-height:1.6">📖 还没有日记<br><span style="display:block;font-size:var(--fs-note);margin-top:var(--sp-8);color:var(--text-light)">今天有什么感悟？哪怕一句话，未来的你会感谢现在的记录</span></div>');
     if (pagEl) pagEl.innerHTML = '';
     return;
   }
@@ -89,6 +108,11 @@ function renderAllDiaryBrowser() {
   }
 }
 
+function changeOverviewDiaryMonth(v) {
+  overviewMonthFilter = String(v || '');
+  allDiaryPage = 1;
+  renderAllDiaryBrowser();
+}
 function changeAllDiaryPage(delta) {
   const dates = Object.keys(appData.diaries);
   const totalPages = Math.max(1, Math.ceil(dates.length / ALL_DIARY_PAGE_SIZE));

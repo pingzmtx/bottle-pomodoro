@@ -611,8 +611,11 @@
       for (var j = 0; j < gl.length; j++) {
         var g = gl[j];
         if (!g || g.areaId !== a.id) continue;
-        if (g.status && g.status !== 'active') continue;
+        if (g.status && g.status !== 'active' && g.status !== 'achieved') continue;
         count++;
+        /* 已达成也算「这个领域有目标」，进度按 100% 计 ——
+           原来只算 active，达成一件后该领域复盘会显示「没有目标」。 */
+        if (g.status === 'achieved') { sum += 100; n++; continue; }
         var p = lifeGoalProgress(g, ctx);
         if (p && p.measured && p.pct !== null && p.pct !== undefined) { sum += p.pct; n++; }
       }
