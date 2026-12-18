@@ -279,16 +279,40 @@
   ok('I3 复制第 3 天到第 5 天（含批量加的那条编号 2）', cDays[4].tasks.length === 4
     && cDays[4].tasks[2].title === '读第 3 课' && cDays[4].tasks[3].title === '看网课第 2 节' && cDays[5].tasks.length === 2,
     JSON.stringify(cDays.map(function (d) { return d.tasks.length; })));
+  var iBodyPre = document.getElementById('lifePhaseEditBody');
+  ok('I4a 工具按钮是「批量删除任务」（不是删天）', !!iBodyPre
+    && String(iBodyPre.textContent || '').indexOf('批量删除任务') >= 0
+    && String(iBodyPre.textContent || '').indexOf('批量删除天数') < 0, '');
   if (typeof lifePhaseEditSelectToggle === 'function') lifePhaseEditSelectToggle();
-  if (typeof lifePhaseEditSelToggle === 'function') { lifePhaseEditSelToggle(1); lifePhaseEditSelToggle(2); }
+  var iBodySel = document.getElementById('lifePhaseEditBody');
+  ok('I4b 进入任务多选：展开所有天、每条任务一个勾选行（可全选）', !!iBodySel
+    && iBodySel.querySelectorAll('.lg-ph-tsel').length === (cDays.reduce(function (n, d) { return n + d.tasks.length; }, 0))
+    && String(iBodySel.textContent || '').indexOf('已选 0 条任务') >= 0
+    && String(iBodySel.textContent || '').indexOf('全选') >= 0,
+    iBodySel ? String(iBodySel.textContent || '').slice(0, 120) : '');
+  if (typeof lifePhaseEditSelTask === 'function') {
+    lifePhaseEditSelTask(1, 0); lifePhaseEditSelTask(1, 1);
+    lifePhaseEditSelTask(4, 2); lifePhaseEditSelTask(4, 3);
+    lifePhaseEditSelTask(5, 1); lifePhaseEditSelTask(5, 1); /* 点两下 = 取消勾选 */
+  }
+  ok('I4c 跨天勾 4 条任务（第 2 天 2 条 + 第 5 天最后 2 条），再点一下可取消',
+    String((document.getElementById('lifePhaseEditBody') || {}).textContent || '').indexOf('已选 4 条任务') >= 0,
+    String((document.getElementById('lifePhaseEditBody') || {}).textContent || '').slice(0, 120));
   if (typeof lifePhaseEditDeleteSelected === 'function') lifePhaseEditDeleteSelected();
   var dDays = (_phEdit && _phEdit.days) || [];
-  ok('I4 多选删除第 2、3 天（草稿变 4 天，未保存前阶段还是 6 天）',
-    dDays.length === 4 && appData.lifePhases.filter(function (x) { return x.id === pg2.id; })[0].days.length === 6,
-    dDays.length);
+  ok('I4 多选删除 4 条任务：天数仍是 6 天，第 2 天变 0 项、第 5 天剩 2 项（未保存前阶段未动）',
+    dDays.length === 6 && dDays[1].tasks.length === 0 && dDays[4].tasks.length === 2 && dDays[5].tasks.length === 2
+    && appData.lifePhases.filter(function (x) { return x.id === pg2.id; })[0].days[1].tasks.length === 1,
+    JSON.stringify(dDays.map(function (d) { return d.tasks.length; })));
+  if (typeof lifePhaseEditSelAll === 'function') { lifePhaseEditSelAll(); lifePhaseEditSelAll(); }
+  ok('I4d 全选后反选回空（已选 0 条任务）；确认不删天',
+    (_phEdit && Object.keys(_phEdit.sel || {}).length === 0) && dDays.length === 6, '');
   if (typeof lifePhaseSaveEdit === 'function') lifePhaseSaveEdit();
   var savedP = appData.lifePhases.filter(function (x) { return x.id === pg2.id; })[0] || {};
-  ok('I5 保存后阶段变 4 天且总天数同步', (savedP.days || []).length === 4 && savedP.totalDays === 4, savedP.totalDays);
+  var savedTaskN = (savedP.days || []).reduce(function (n, d) { return n + ((d && d.tasks) || []).length; }, 0);
+  ok('I5 保存后：仍 6 天、总任务从 13 变 9（删了 4 条任务）',
+    (savedP.days || []).length === 6 && savedP.totalDays === 6 && savedTaskN === 9 && savedP.days[1].tasks.length === 0,
+    JSON.stringify([savedP.totalDays, savedTaskN]));
   if (typeof closeLifePhaseEditModal === 'function') closeLifePhaseEditModal();
 
   /* —— J 习惯目标只记累计次数，没有「应打 N 次」和百分比 —— */

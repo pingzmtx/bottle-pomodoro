@@ -206,7 +206,7 @@ function renderLifePhasePage() {
   if (_phPage.manage) {
     const opts = [];
     opts.push(['lifePhasePageEdit', '编辑训练内容', '改标题 / 每天的任务']);
-    opts.push(['lifePhasePageBatch', '批量管理', '多选删除天数、批量添加']);
+    opts.push(['lifePhasePageBatch', '批量管理', '批量添加任务、勾选删除任务']);
     if (goalOpen) opts.push(['lifePhasePageNext', '开始下一阶段', '空白 / 复制上一阶段']);
     if (isActive && goalOpen) opts.push(['lifePhasePageEnd', '结束这个阶段', '做完 / 先停在这里']);
     opts.push(['lifePhasePageClear', '清空内容', '只清任务或连打卡一起清']);

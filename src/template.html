@@ -6303,6 +6303,16 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .rv-peek-rn { flex: 1 1 auto; color: var(--text); word-break: break-word; }
 .rv-peek-note { display: block; color: var(--text-light); font-size: var(--fs-micro); }
 .rv-peek-rm { flex: 0 0 auto; color: var(--text-light); white-space: nowrap; }
+
+/* 批量删除任务：跨天勾选任务行（不是删天） */
+.lg-ph-daysel { background: transparent; }
+.lg-ph-daysel.picked .lg-ph-dayno { color: var(--primary); }
+.lg-ph-dayseltasks { display: flex; flex-direction: column; gap: var(--sp-6); padding: 0 var(--sp-10) var(--sp-10); }
+.lg-ph-tsel { display: flex; align-items: center; gap: var(--sp-8); width: 100%; min-height: 44px; padding: var(--sp-6) var(--sp-8); border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-caption); text-align: left; -webkit-tap-highlight-color: transparent; }
+.lg-ph-tsel.on { border-color: var(--primary); background: var(--primary-soft); }
+.lg-ph-tsel .lg-tick { flex: 0 0 auto; }
+.lg-ph-tty { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-micro); }
+.lg-ph-ttt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ---------- 6. 二级 Tab 条：日志 / 计划 / 统计三页共用同一套语言 ----------
    改前这三页各写一套：日志=1.5px 边 + 硬阴影 + 胶囊圆角，统计=1px 边 + 8px 圆角 +
    条状底边。三个页面来回切，同一个控件跳两种形态。
