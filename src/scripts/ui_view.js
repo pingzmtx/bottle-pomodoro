@@ -133,8 +133,6 @@ function switchStatsSubTab(tab) {
   document.getElementById('statsTreeView').style.display = tab === 'tree' ? 'block' : 'none';
   document.getElementById('statsRankView').style.display = tab === 'rank' ? 'block' : 'none';
   document.getElementById('statsAchView').style.display = tab === 'ach' ? 'block' : 'none';
-  const lbv = document.getElementById('statsLbView');
-  if (lbv) lbv.style.display = tab === 'lb' ? 'block' : 'none';
   document.querySelectorAll('#statsSubNav .stats-nav-item').forEach(function (n) {
     n.classList.toggle('current', n.dataset.tab === tab);
   });
@@ -144,9 +142,6 @@ function switchStatsSubTab(tab) {
   }
   if (tab === 'tree') {
     renderTimerTree();
-  }
-  if (tab === 'lb') {
-    renderLeaderboard();
   }
   if (tab === 'data') {
     renderStats();
