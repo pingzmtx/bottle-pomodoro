@@ -253,20 +253,31 @@
   if (typeof lifePhaseEditBatchToggle === 'function') lifePhaseEditBatchToggle();
   if (typeof lifePhaseEditBatchType === 'function') lifePhaseEditBatchType('text');
   if (typeof lifePhaseEditBatchField === 'function') lifePhaseEditBatchField('title', '看网课第 # 节');
-  if (typeof lifePhaseEditBatchNum === 'function') { lifePhaseEditBatchNum('from', 2); lifePhaseEditBatchNum('to', 4); lifePhaseEditBatchNum('startNo', 1); }
+  /* R9：按重复规则选天（interval 从第 2 天起每隔 1 天 → 命中第 2–6 天） */
+  if (typeof lifePhaseEditBatchRuleMode === 'function') lifePhaseEditBatchRuleMode('interval');
+  if (typeof lifePhaseEditBatchRuleFrom === 'function') lifePhaseEditBatchRuleFrom(2);
+  if (typeof lifePhaseEditBatchRuleIv === 'function') lifePhaseEditBatchRuleIv(1);
+  if (typeof lifePhaseEditBatchNum === 'function') lifePhaseEditBatchNum('startNo', 1);
+  var iBody = document.getElementById('lifePhaseEditBody');
+  ok('I2a 规则实时预览：将写入第 2–6 天（共 5 天）', !!iBody && String(iBody.textContent || '').indexOf('将写入第 2、3、4、5、6 天（共 5 天）') >= 0,
+    iBody ? String(iBody.textContent).slice(0, 200) : '');
   if (typeof lifePhaseEditBatchApply === 'function') lifePhaseEditBatchApply();
   var bDays = (_phEdit && _phEdit.days) || [];
-  ok('I2 批量添加只写到第 2–4 天，标题按 # 递增', bDays.length === 6
-    && bDays[0].tasks.length === 1 && bDays[1].tasks.length === 2 && bDays[3].tasks.length === 2 && bDays[4].tasks.length === 1 && bDays[5].tasks.length === 1
-    && bDays[1].tasks[1].title === '看网课第 1 节' && bDays[2].tasks[1].title === '看网课第 2 节' && bDays[3].tasks[1].title === '看网课第 3 节',
+  ok('I2 批量按规则写入第 2–6 天，标题按 # 递增', bDays.length === 6
+    && bDays[0].tasks.length === 1 && bDays[1].tasks.length === 2 && bDays[2].tasks.length === 2 && bDays[5].tasks.length === 2
+    && bDays[1].tasks[1].title === '看网课第 1 节' && bDays[2].tasks[1].title === '看网课第 2 节' && bDays[5].tasks[1].title === '看网课第 5 节',
     JSON.stringify(bDays.map(function (d) { return d.tasks.map(function (x) { return x.title; }); })));
   if (typeof lifePhaseEditBatchToggle === 'function') lifePhaseEditBatchToggle();
   if (typeof lifePhaseEditBatchMode === 'function') lifePhaseEditBatchMode('copy');
-  if (typeof lifePhaseEditBatchNum === 'function') { lifePhaseEditBatchNum('srcDay', 3); lifePhaseEditBatchNum('from', 5); lifePhaseEditBatchNum('to', 5); }
+  if (typeof lifePhaseEditBatchNum === 'function') lifePhaseEditBatchNum('srcDay', 3);
+  /* 复制目标：interval 从第 5 天起每隔 6 天 → 6 天里只命中第 5 天 */
+  if (typeof lifePhaseEditBatchRuleMode === 'function') lifePhaseEditBatchRuleMode('interval');
+  if (typeof lifePhaseEditBatchRuleFrom === 'function') lifePhaseEditBatchRuleFrom(5);
+  if (typeof lifePhaseEditBatchRuleIv === 'function') lifePhaseEditBatchRuleIv(6);
   if (typeof lifePhaseEditBatchApply === 'function') lifePhaseEditBatchApply();
   var cDays = (_phEdit && _phEdit.days) || [];
-  ok('I3 复制第 3 天到第 5 天（含批量加的那条编号 2）', cDays[4].tasks.length === 3
-    && cDays[4].tasks[1].title === '读第 3 课' && cDays[4].tasks[2].title === '看网课第 2 节' && cDays[5].tasks.length === 1,
+  ok('I3 复制第 3 天到第 5 天（含批量加的那条编号 2）', cDays[4].tasks.length === 4
+    && cDays[4].tasks[2].title === '读第 3 课' && cDays[4].tasks[3].title === '看网课第 2 节' && cDays[5].tasks.length === 2,
     JSON.stringify(cDays.map(function (d) { return d.tasks.length; })));
   if (typeof lifePhaseEditSelectToggle === 'function') lifePhaseEditSelectToggle();
   if (typeof lifePhaseEditSelToggle === 'function') { lifePhaseEditSelToggle(1); lifePhaseEditSelToggle(2); }

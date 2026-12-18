@@ -50,6 +50,7 @@
   "renderImmersiveProgress",
   "renderImmersiveSettingsNote",
   "renderImportedScriptsBox",
+  "renderLifeWeek",
   "renderLogs",
   "renderMustDoSection",
   "renderPlanCountdowns",

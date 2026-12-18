@@ -15,7 +15,7 @@
  *
  * 命名：函数名一律带 lifeGoal 前缀。项目里 goal 已被「当日番茄目标数」占用
  *   （renderGoalCard / claimGoalCoin / 周挑战阈值），两个 goal 不能混。
- * 函数索引（TOC）：num/todayOf/daysBetween/_idEq/habitStatsOf/habitWindowDefault/capPct/lifeGoalProgress/lifeGoalTimePct/lifeGoalPace/shiftDay/isoWd（+27 更多）
+ * 函数索引（TOC）：num/todayOf/daysBetween/_idEq/habitStatsOf/habitWindowDefault/capPct/lifeGoalProgress/lifeGoalTimePct/lifeGoalPace/shiftDay/isoWd（+25 更多）
  *   二期：shiftDay/isoWd/_lpad/daysInMonth/isoWeekParts/isoWeekKey/weekRangeOf/quarterEndsOf/
  *         lifeGoalCheckpointDefaults/lifeGoalCheckpointsOf/dueCheckpoint/lifeGoalEvalWindow/
  *         lifeGoalInPeriod/staleMeasureGoals
@@ -79,7 +79,19 @@
    * ------------------------------------------------------------------------ */
   function lifeGoalProgress(g, ctx) {
     if (!g || typeof g !== 'object') return { pct: null, measured: false, source: 'manual' };
-    var src = g.progressSource || 'manual';
+    var _srcs = lifeGoalSources(g);
+    if (_srcs.length > 1) {
+      var _parts = [], _first = null;
+      for (var _i = 0; _i < _srcs.length; _i++) {
+        var _pr = lifeGoalProgress(Object.assign({}, g, { progressSources: null, progressSource: _srcs[_i] }), ctx);
+        _parts.push({ source: _srcs[_i], pct: _pr.pct, measured: !!_pr.measured, detail: _pr });
+        if (_first === null && _pr.measured) _first = _pr;
+      }
+      var _base = _first ? Object.assign({}, _first) : Object.assign({ pct: null, measured: false }, _parts[0] ? _parts[0].detail : {});
+      _base.multi = true; _base.source = _srcs[0]; _base.sources = _srcs.slice(); _base.parts = _parts;
+      return _base;
+    }
+    var src = _srcs[0];
     var today = todayOf(ctx);
 
     /* ===== 量化指标 ===== */
@@ -821,177 +833,42 @@
    *   year  → period 是 '2026'
    * 日期倒序：回看时最近的在最前面。
    */
-  function lifeDiaryKiss(diaries, cadence, period, limit) {
-    var out = { keep: [], improve: [], start: [], stop: [], days: 0, filled: 0, truncated: false };
-    if (!diaries || typeof diaries !== 'object') return out;
-    var cap = num(limit) || 12;
-    var pref = String(period == null ? '' : period);
-    if (!pref) return out;
-    var keys = Object.keys(diaries).sort().reverse();
-    for (var i = 0; i < keys.length; i++) {
-      var day = keys[i];
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-      if (cadence === 'week') {
-        if (isoWeekKey(day) !== pref) continue;
-      } else {
-        if (day.slice(0, pref.length) !== pref) continue;
-        /* 「2026-1」不能吃掉「2026-10」：月键后面必须紧跟 '-' 或结束 */
-        if (cadence === 'month' && day.length > pref.length && day.charAt(pref.length) !== '-') continue;
-      }
-      var d = diaries[day];
-      if (!d) continue;
-      out.days++;
-      var rv = d.review || {};
-      var map = [['keep', rv.progress], ['improve', rv.shortcomings],
-                 ['start', rv.improvements], ['stop', rv.stop]];
-      var any = false;
-      for (var j = 0; j < map.length; j++) {
-        var txt = String(map[j][1] == null ? '' : map[j][1]).trim();
-        if (!txt) continue;
-        any = true;
-        if (out[map[j][0]].length < cap) out[map[j][0]].push({ date: day, text: txt });
-        else out.truncated = true;
-      }
-      if (any) out.filled++;
-    }
-    return out;
-  }
 
-  /* 回看用：某一天**实际做了什么**（与「写了什么」是两件事）。
-   *
-   * ★ 同样只读、只展示。写进复盘的那四栏永远是用户自己打的字。
-   *
-   * records: appData.records（startTime 是毫秒时间戳）
-   * todos:   appData.todos（done + doneAt 毫秒）
-   *
-   * 口径：
-   *   番茄数 = 记录自带的 pomos 之和（「仅记录」type=log 的 pomos 本来就是 0，不用另判）
-   *   专注分钟 = effectiveSeconds，不足 1 分钟按 0 显示，不四舍五入骗人
-   *   任务名去重、按当天第一次出现的先后排 —— 同一天对同一个任务做了 3 个番茄只列一次
-   *   没有记录就返回 null，让调用方画「这天没有记录」，而不是画一排 0
-   */
-  function _pomoOf(r) {
-    if (!r) return 0;
-    if (typeof getPomos === 'function') return num(getPomos(r));
-    if (r.pomos !== undefined && r.pomos !== null) return num(r.pomos) || 0;
-    return r.type === 'full' ? 1 : (r.type === 'half' ? 0.5 : 0);
-  }
-
-  function lifeDayFacts(records, todos, day) {
-    var want = String(day == null ? '' : day);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(want)) return null;
-    var out = { pomo: 0, minutes: 0, tasks: [], doneTodos: [], has: false };
-
-    /* 本地日期，不用 toISOString：东八区凌晨会被算到前一天 */
-    var dayOf = function (ms) {
-      var t = Number(ms);
-      if (!t) return '';
-      var d = new Date(t);
-      var p = function (n) { return (n < 10 ? '0' : '') + n; };
-      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-    };
-
-    var recs = Array.isArray(records) ? records : [];
-    for (var i = 0; i < recs.length; i++) {
-      var r = recs[i];
-      if (!r || dayOf(r.startTime) !== want) continue;
-      /* 番茄点数只走唯一口径 getPomos（老记录没有 pomos 字段，靠 type 兜底）。
-         本文件要能在 node 里单跑（单测 require 它），所以没有 getPomos 时才降级，
-         降级写法与 00_pure_core 的 pomosOf 保持一致。 */
-      var pomo = _pomoOf(r);
-      out.pomo += pomo > 0 ? pomo : 0;
-      /* 未完成/仅记录不算专注分钟：本文件要能在 node 里单跑（单测直接 require），
-         所以这里内联判断，不调 00_pure_core 的 focusSeconds（那条依赖只在浏览器里成立）。
-         口径与 focusSeconds 必须保持一致，改一处记得改两处。 */
-      var sec =
-        r.type === 'incomplete' || r.type === 'log' ? 0 : num(r.effectiveSeconds);
-      if (sec > 0) out.minutes += Math.max(1, Math.round(sec / 60));
-      var name = String(r.taskName == null ? '' : r.taskName).trim();
-      if (name && out.tasks.indexOf(name) < 0) out.tasks.push(name);
-      out.has = true;
-    }
-
-    var list = Array.isArray(todos) ? todos : [];
-    for (var j = 0; j < list.length; j++) {
-      var t = list[j];
-      if (!t || !t.done || !t.doneAt) continue;
-      if (dayOf(t.doneAt) !== want) continue;
-      var title = String(t.title == null ? '' : t.title).trim();
-      if (title) out.doneTodos.push(title);
-      out.has = true;
-    }
-    return out.has ? out : null;
-  }
-
-  /* 回看用：一个周期里「有内容可看」的全部日期（倒序）。
-   * ★ 不只日记 —— 那天可能没写复盘，但做了 5 个番茄。
-   *   lifeDiaryDays 只认日记，直接用会让「干了一整天没写字」的日子凭空消失，
-   *   而回看最想知道的恰恰常常是那些天。
-   * 返回 [{ day, diary: bool }]，diary 用来决定那天该不该显示复盘四栏。 */
-  function lifeRecallDays(diaries, records, todos, cadence, period) {
-    var map = {};
-    var pref = String(period == null ? '' : period);
-    if (!pref) return [];
-    var inPeriod = function (day) {
-      if (cadence === 'week') return isoWeekKey(day) === pref;
-      if (day.slice(0, pref.length) !== pref) return false;
-      if (cadence === 'month' && day.length > pref.length && day.charAt(pref.length) !== '-') return false;
-      return true;
-    };
-    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
-    var dayOf = function (ms) {
-      var t = Number(ms);
-      if (!t) return '';
-      var d = new Date(t);
-      return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
-    };
-
-    if (diaries && typeof diaries === 'object') {
-      Object.keys(diaries).forEach(function (k) {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && diaries[k]) map[k] = true;
-      });
-    }
-    var recs = Array.isArray(records) ? records : [];
-    for (var i = 0; i < recs.length; i++) {
-      var d1 = recs[i] ? dayOf(recs[i].startTime) : '';
-      if (d1) map[d1] = map[d1] || false;
-    }
-    var list = Array.isArray(todos) ? todos : [];
-    for (var j = 0; j < list.length; j++) {
-      var d2 = (list[j] && list[j].done && list[j].doneAt) ? dayOf(list[j].doneAt) : '';
-      if (d2) map[d2] = map[d2] || false;
-    }
-
+  function lifeGoalSources(g) {
+    var valid = ['milestone', 'measure', 'habit', 'plan', 'manual'];
+    var raw = (g && Array.isArray(g.progressSources)) ? g.progressSources : [];
     var out = [];
-    Object.keys(map).forEach(function (k) {
-      if (!inPeriod(k)) return;
-      out.push({ day: k, diary: map[k] === true });
-    });
-    out.sort(function (a, b) { return a.day < b.day ? 1 : (a.day > b.day ? -1 : 0); });
-    return out;
-  }
-
-  /* 回看用：给定周期，返回该周期内所有日记的日期列表（倒序）。
-   * 和 lifeDiaryKiss 分开是因为「有日记但复盘四栏都空」也算有记录 ——
-   * 用户想回看的是这一天做了什么，不该因为没有写复盘就消失。 */
-  function lifeDiaryDays(diaries, cadence, period) {
-    var out = [];
-    if (!diaries || typeof diaries !== 'object') return out;
-    var pref = String(period == null ? '' : period);
-    if (!pref) return out;
-    var keys = Object.keys(diaries).sort().reverse();
-    for (var i = 0; i < keys.length; i++) {
-      var day = keys[i];
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-      if (cadence === 'week') {
-        if (isoWeekKey(day) !== pref) continue;
-      } else {
-        if (day.slice(0, pref.length) !== pref) continue;
-        if (cadence === 'month' && day.length > pref.length && day.charAt(pref.length) !== '-') continue;
-      }
-      if (diaries[day]) out.push(day);
+    for (var i = 0; i < raw.length; i++) {
+      var s = String(raw[i] || '');
+      if (valid.indexOf(s) >= 0 && out.indexOf(s) < 0) out.push(s);
+    }
+    if (out.indexOf('manual') >= 0) out = ['manual'];
+    if (!out.length) {
+      var one = String((g && g.progressSource) || '');
+      out = [valid.indexOf(one) >= 0 ? one : 'milestone'];
     }
     return out;
+  }
+  function lifeGoalHasSource(g, src) { return lifeGoalSources(g).indexOf(String(src || '')) >= 0; }
+
+  /* 本年度全部目标了结（无 active 且至少做成 1 件）→ 可领 100 金币（领没领由 lifeYearReward 记） */
+  function lifeYearAllDone(d, year, today) {
+    var y = String(year || (today || '').slice(0, 4));
+    var goals = (d && Array.isArray(d.lifeGoals)) ? d.lifeGoals : [];
+    var total = 0, active = 0, achieved = 0;
+    for (var i = 0; i < goals.length; i++) {
+      var g = goals[i];
+      if (!g) continue;
+      if ((g.horizon || 'year') !== 'year') continue;
+      var sd = String(g.startDate || '').slice(0, 10);
+      var key = /^\d{4}-\d{2}-\d{2}$/.test(sd) ? sd.slice(0, 4) : String(today || '').slice(0, 4);
+      if (key !== y) continue;
+      total++;
+      var st = g.status || 'active';
+      if (st === 'active') active++;
+      if (st === 'achieved') achieved++;
+    }
+    return total >= 1 && active === 0 && achieved >= 1;
   }
 
   var API = {
@@ -1022,13 +899,12 @@
     /* 五期 */
     mergeVisibleOrder: mergeVisibleOrder,
     lifeWeekReviewOf: lifeWeekReviewOf,
-    /* 六期 */
-    lifeDiaryKiss: lifeDiaryKiss,
-    lifeDiaryDays: lifeDiaryDays,
-    lifeDayFacts: lifeDayFacts,
-    lifeRecallDays: lifeRecallDays
+    /* 六期回看函数已移至 goal_recall.js（TFRecall / TFGoal 合并） */
+    lifeGoalSources: lifeGoalSources,
+    lifeGoalHasSource: lifeGoalHasSource,
+    lifeYearAllDone: lifeYearAllDone
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  root.TFGoal = API;
+  root.TFGoal = Object.assign(root.TFGoal || {}, API);
 })(typeof window !== 'undefined' ? window : globalThis);

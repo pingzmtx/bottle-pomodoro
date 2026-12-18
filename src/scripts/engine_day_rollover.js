@@ -138,10 +138,23 @@ function checkNewDay() {
       saveData();
       if (typeof lifePhaseRefresh === 'function') UIFX.lifePhaseRefresh();
       var _phFail = _phCh.filter(function (x) { return x && x.closedReason === 'failed'; });
+      /* 失败阶段的押金退回 50（引擎层直接记账，幂等看 deposit.state） */
+      _phFail.forEach(function (x) {
+        var pp = (appData.lifePhases || []).filter(function (q) { return q && String(q.id) === String(x.id); })[0];
+        if (!pp || !pp.deposit || pp.deposit.state !== 'held' || typeof coinEarn !== 'function') return;
+        coinEarn(50, 'train', '训练押金退回：' + (pp.name || '训练'), { phaseId: pp.id });
+        var lg = (appData.tree && Array.isArray(appData.tree.coinLog)) ? appData.tree.coinLog : [];
+        var lt = lg.length ? lg[lg.length - 1] : null;
+        pp.deposit.state = 'refunded';
+        pp.deposit.settleAt = Date.now();
+        pp.deposit.settleTxId = (lt && lt.id) ? lt.id : null;
+        pp.deposit.settleAmount = 50;
+      });
       if (_phFail.length) UIFX.toast('阶段「' + (_phFail[0].name || '训练') + '」休息额度用完，先停在这里了');
     }
   }
   UIFX.renderTeamSystem();
+  if (typeof renderLifeWeek === 'function') UIFX.renderLifeWeek();
   snapshotStreakHistory();
   /* 跨日时第一时间追加一条今日足迹，让用户每天打开都能看到新东西，不焦虑"今天系统有没有忘加" */
   UIFX.checkBiographyEvents();

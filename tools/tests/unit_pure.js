@@ -2315,5 +2315,15 @@ eq('成长点·today 是脏值 → 0（不抛错）',
       P.lwwPick({ updatedAt: 100 }, { updatedAt: 200 }, undefined)], ['remote', 'remote', 'remote']);
 }
 
+/* —— cnWeekdayOf（time_util）：中文星期、非法输入返回空串 —— */
+{
+  const TU = require('../../src/scripts/' + FM.path('time_util'));
+  eq('cnWeekdayOf 周一', TU.cnWeekdayOf('2026-12-14'), '周一');
+  eq('cnWeekdayOf 周五', TU.cnWeekdayOf('2026-12-18'), '周五');
+  eq('cnWeekdayOf 周日', TU.cnWeekdayOf('2026-12-20'), '周日');
+  eq('cnWeekdayOf 跨年', TU.cnWeekdayOf('2027-01-01'), '周五');
+  eq('cnWeekdayOf 空/非法', [TU.cnWeekdayOf(''), TU.cnWeekdayOf('2026-13-40'), TU.cnWeekdayOf(null)], ['', '', '']);
+}
+
 console.log(`\nunit_pure: PASS ${pass}  FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -116,8 +116,7 @@
       if (typeof s.voice === 'undefined') s.voice = d.voice;
       s.enhUIv = 3;
     } else if (s.enhUIv === 1) {
-      /* v1 存档缺 voice 字段才补默认；已显式设成 false 的保持 false */
-      if (typeof s.voice === 'undefined') s.voice = d.voice;
+      if (typeof s.voice === 'undefined') s.voice = d.voice; /* v1 存档缺 voice 才补默认，显式 false 保持 */
       s.enhUIv = 3;
     } else if (s.enhUIv === 2) {
       /* enhUIv v2 → v3：v2 那条迁移曾把 autoNext / voice 无条件写成 true，那不是用户
@@ -967,21 +966,23 @@
   let _tickCtx = null,
     _lastTickSec = -1;
   function _playTick() {
-    try {
+    try { /* 1.6.9：原生壳前台闸（__bottleBg），网页端 undefined 行为不变 */
+      if (window.__bottleBg === true) return;
       if (appData && appData.settings && appData.settings.sound) return; /* 全局静音：滴答声也静 */
       if (!_tickCtx) {
         let AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         _tickCtx = new AC();
       }
+      /* 挂全局：原生静音时 suspend/resume 它 */
+      try { window.__tickCtx = _tickCtx; } catch (e) { window.__tickCtx = null; }
       if (_tickCtx.state === 'suspended') {
         try {
           _tickCtx.resume();
         } catch (e) { if (window.__silent) window.__silent(e, '02-playTick'); }
       }
       let t0 = _tickCtx.currentTime;
-      /* 滴答音量：独立的专用滑杆（settings 增强模块 enhSettings.tickVolume 0~1，默认 0.3）。
-         与「音效音量」互不干扰——调低滴答不会拖累其它提示音，反之亦然。 */
+      /* 滴答音量：独立滑杆 enhSettings.tickVolume 0~1（默认 0.3），与音效音量互不干扰 */
       let _es = null;
       try {
         _es = _ensure();
@@ -1036,6 +1037,7 @@
   function _onTimerFrame(st) {
     try {
       if (!st) return;
+      if (window.__bottleBg === true) { _lastTickSec = -1; return; } /* 1.6.9 同一道闸 */
       if (!document.hidden && st.running && st.remaining > 0 && _tickOn(st.mode)) {
         let sec = Math.max(0, Math.floor(st.remaining));
         if (sec !== _lastTickSec && sec > 0 && sec < 4 * 3600) {
@@ -1060,14 +1062,12 @@
     return d.getHours() * 60 + d.getMinutes();
   }
   function startObservers() {
-    /* 业务心跳 · 每秒自律（跨天复位 + 后台预提醒系统通知依赖 hidden 运行，不可休眠） */
-    setInterval(function () {
+    setInterval(function () { /* 业务心跳·每秒自律（跨天复位+后台预提醒依赖 hidden，不可休眠） */
       try {
         enhEachSecond();
       } catch (e) { if (window.__silent) window.__silent(e, '02-startObservers'); }
     }, 1000);
-    /* 业务心跳 · 定点休息检查 5s（到点窗口+空闲补弹，需保活） */
-    setInterval(function () {
+    setInterval(function () { /* 业务心跳·定点休息检查 5s（到点窗口+空闲补弹，需保活） */
       try {
         enhCheckSpecialTime();
       } catch (e) { if (window.__silent) window.__silent(e, '02:startObservers'); }
@@ -1093,8 +1093,7 @@
       _lastTickSec = -1;
     }
 
-    /* 结束前 N 秒预提醒：仅页面在后台时发系统通知（前台由「结束前 1 分钟提醒音」负责，避免双提醒） */
-    let inScope =
+    let inScope = /* 结束前 N 秒预提醒：仅后台发系统通知（前台由分钟提醒音负责） */
       (st.mode === 'focus' || st.mode === 'shortBreak' || st.mode === 'longBreak') && st.running && st.remaining > 0;
     let pre = s.preNotifySec > 0 && inScope && document.hidden && st.remaining <= s.preNotifySec;
     if (pre) {

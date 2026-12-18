@@ -439,6 +439,23 @@ eq('88. 旧数据没有 pace → 迁移为 free（行为不变）；显式 quota
   [dHealPace.lifePhases[0].pace, dHealPace.lifePhases[1].pace], ['free', 'quota']);
 eq('89. completed 阶段允许 switch（复训）', P.lifePhaseAllowedActions({ status: 'completed' }, { status: 'active' }).indexOf('switch') >= 0, true);
 
+/* ---- R9：批量添加按重复规则选天（goal_batch_days 复用 pure_core 的 normTodoRepeat/todoRepeatMatchesNorm） ---- */
+const B = require(path.join(SCRIPTS, FM.path('goal_batch_days')));
+eq('90. 每天 → 全部天', B.lifeBatchPickDays({ mode: 'daily' }, 5, '2026-12-14'), [1, 2, 3, 4, 5]);
+eq('91. 每周日（开始日 2026-12-14 周一）→ 第 7、14、21、28 天',
+  B.lifeBatchPickDays({ mode: 'weekly', weekdays: [7] }, 30, '2026-12-14'), [7, 14, 21, 28]);
+eq('92. 工作日 → 跳过周末',
+  B.lifeBatchPickDays({ mode: 'weekdays' }, 10, '2026-12-14'), [1, 2, 3, 4, 5, 8, 9, 10]);
+eq('93. 每隔 7 天、从第 7 天起（anchor=第 7 天日期）→ 第 7、14、21、28 天',
+  B.lifeBatchPickDays({ mode: 'interval', interval: 7, anchor: '2026-12-20' }, 30, '2026-12-14'), [7, 14, 21, 28]);
+eq('94. 每周但一天没勾 → 空', B.lifeBatchPickDays({ mode: 'weekly', weekdays: [] }, 30, '2026-12-14'), []);
+eq('95. 非法规则 / 非法锚点 / 0 天 → 空',
+  [B.lifeBatchPickDays(null, 30, '2026-12-14'), B.lifeBatchPickDays({ mode: 'daily' }, 30, 'bad'), B.lifeBatchPickDays({ mode: 'daily' }, 0, '2026-12-14')],
+  [[], [], []]);
+eq('96. 总天数不足一个周期：每周日 30 天里只命中 4 次；6 天=0 次',
+  [B.lifeBatchPickDays({ mode: 'weekly', weekdays: [7] }, 6, '2026-12-14').length, B.lifeBatchPickDays({ mode: 'weekly', weekdays: [7] }, 7, '2026-12-14')],
+  [0, [7]]);
+
 /* ---- 汇总 ---- */
 console.log('\n' + (fails.length ? '✗ 失败 ' + fails.length + ' 条：' + fails.join(' / ') : '✓ 全部 ' + pass + ' 条通过'));
 process.exit(fails.length ? 1 : 0);
