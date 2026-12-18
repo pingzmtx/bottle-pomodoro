@@ -4,7 +4,7 @@
    （check_life_phases.js 的 lifeBatchPickDays、unit_pure 的 cnWeekdayOf）钉住。
      A R1 本周重点头部「今天 M/D 周X」
      B R2 记录聚合（只列有记录的天、倒序、partial 不计、备忘归天）+ 记录块可渲染
-     C R3 年复盘总步数 8 且六屏都能渲染
+     C R3 年复盘：这一年（旧版恢复）/ 目标结局 / 回看合一 / KISS / 下一年 都能渲染
      D R4 下一年九宫格可查看/可新增（lifeGridFutureHtml）
      E R8 进度口径多选归一（manual 互斥 / 旧值回退）
      F R6 年度全部目标了结判定
@@ -51,28 +51,34 @@
       && cb.indexOf('这段时间的记录 · ') >= 0 && cb.indexOf('</details>') >= 0, String(cb).slice(0, 140));
   } catch (e) { ok('R2 记录聚合', false, String(e)); }
 
-  /* R3 年复盘：8 步 + 六屏渲染 */
+  /* R3 年复盘：选周期 + 这一年 + 目标结局 + 回看 + N 领域 + KISS + 下一年 + 汇总 */
   try {
+    var N = (_rv.areaIds || []).length;
     var total = (typeof _rvTotal === 'function') ? _rvTotal({ cadence: 'year' }) : -1;
-    ok('R3 年复盘总步数 = 8', total === 8, total);
+    ok('R3 年复盘总步数 = 领域数 + 7', total === N + 7, total + ' / N=' + N);
     var bakStep = _rv.step;
     var seen = {};
-    for (var st = 1; st <= 6; st++) {
+    [1, 2, 3, 4 + N, 5 + N].forEach(function (st) {
       _rv.step = st;
       try {
         var h = rvYearStepHtml({ period: '2026', year: { kiss: {} } });
         seen[st] = (typeof h === 'string' && h.indexOf('<div class="rv-step">') >= 0) ? h : '';
       } catch (e1) { seen[st] = ''; }
-    }
+    });
     _rv.step = bakStep;
-    var allSix = true;
-    for (var k = 1; k <= 6; k++) if (!seen[k]) allSix = false;
-    ok('R3 年复盘六屏（关键词/目标结局/记录/时间线/KISS/明年计划）都能渲染', allSix
-      && seen[1].indexOf('关键词') >= 0 && seen[2].indexOf('目标与结局') >= 0
-      && seen[3].indexOf('rec-block') >= 0 && seen[4].indexOf('时间线') >= 0
-      && seen[5].indexOf('KISS') >= 0 && seen[6].indexOf('2027') >= 0,
-      [1, 2, 3, 4, 5, 6].map(function (i) { return (seen[i] || '').length; }).join(','));
-  } catch (e) { ok('R3 年复盘六屏', false, String(e)); }
+    ok('R3 年复盘：这一年（旧版恢复）+ 目标结局 + 回看合一 + KISS + 下一年',
+      !!seen[1] && seen[1].indexOf('关键词与寄语') >= 0 && seen[1].indexOf('rv-sat-b') >= 0
+      && seen[1].indexOf('每个月记得住的一件事') >= 0 && seen[1].indexOf('最深刻的一个教训') >= 0
+      && !!seen[2] && seen[2].indexOf('目标与结局') >= 0
+      && !!seen[3] && seen[3].indexOf('留下了什么') >= 0 && seen[3].indexOf('rec-block') < 0
+      && (seen[3].indexOf('rec-tl') >= 0 || seen[3].indexOf('没有可回看的月份') >= 0)
+      && String(rvYearRecallHtml).indexOf('rvJumpDiary') >= 0 && String(rvYearRecallHtml).indexOf('rvJumpLog') >= 0
+      && String(rvYearRecallHtml).indexOf('_rvRecallDayHtml') >= 0
+      && !!seen[4 + N] && seen[4 + N].indexOf('KISS') >= 0
+      && !!seen[5 + N] && seen[5 + N].indexOf('2027') >= 0,
+      [1, 2, 3, 4 + N, 5 + N].map(function (i) { return (seen[i] || '').length; }).join(','));
+    ok('R3 回看不再拆成两屏（无独立时间线渲染函数）', typeof rvYearTimelineHtml === 'undefined');
+  } catch (e) { ok('R3 年复盘屏', false, String(e)); }
 
   /* R4 下一年九宫格可看可加 */
   try {

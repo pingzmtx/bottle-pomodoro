@@ -3475,7 +3475,7 @@ def c145_goal_training_ui():
         name, okv = _r[0], _r[1]
         check(okv, name)
 
-@case("C146 1.7 目标升级：本周重点今天 / 记录聚合 / 年复盘六屏 / 明年九宫格 / 多口径 / 年终奖励 / 押金档位", tier="feature", owner="ui_lifecycle ui_lifereview ui_lifereview_year ui_lifereview_recall ui_lifecycle_grid ui_lifegoal ui_goal_deposit ui_goal_verdict goal_recall goal_progress")
+@case("C146 1.7 目标升级：本周重点今天 / 记录聚合 / 年复盘 / 明年九宫格 / 多口径 / 年终奖励 / 押金档位", tier="feature", owner="ui_lifecycle ui_lifereview ui_lifereview_year ui_lifereview_recall ui_lifecycle_grid ui_lifegoal ui_goal_deposit ui_goal_verdict goal_recall goal_progress")
 def c146_goal_v17():
     """1.7 目标体系升级的窄冒烟：渲染与纯逻辑入口都接上了、关键文案在。"""
     res = json.loads(js(_case_js("c146_goal_v17.js")))
