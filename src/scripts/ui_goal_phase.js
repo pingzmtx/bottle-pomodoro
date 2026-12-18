@@ -568,10 +568,9 @@ function openLifePhaseEdit(phaseId) {
   while (days.length < total) days.push({ day: days.length + 1, title: '', tasks: [] });
   if (days.length > total) days.length = total;
   _phEdit = {
-    id: p.id, name: String(p.name || ''), mode: p.mode === 'weekly' ? 'weekly' : 'sequence',
+    id: p.id, name: String(p.name || ''), mode: 'sequence',
     totalDays: total, graceDays: Math.max(0, Number(p.graceDays) || 0),
     pace: (typeof lifePhasePace === 'function') ? lifePhasePace(p) : 'quota',
-    weekdays: (Array.isArray(p.weekdays) ? p.weekdays : []).slice(),
     days: days, openDay: days.length ? 0 : -1,
     setOpen: false, page: 0, showAll: false,
     selectMode: false, sel: {},
@@ -614,11 +613,11 @@ function lifePhaseSaveEdit() {
   });
   const maxLen = (typeof PHASE_NAME_MAX === 'number') ? PHASE_NAME_MAX : 40;
   p.name = String(d.name || '').trim().slice(0, maxLen) || lifePhaseTitle(p);
-  p.mode = d.mode === 'weekly' ? 'weekly' : 'sequence';
-  p.weekdays = p.mode === 'weekly' ? (d.weekdays || []).slice().sort(function (a, b) { return a - b; }) : [];
+  p.mode = 'sequence';
+  p.weekdays = [];
   p.restWeekdays = [];
-  p.pace = p.mode === 'weekly' ? 'quota' : ((d.pace === 'free') ? 'free' : 'quota');
-  p.graceDays = p.mode === 'weekly' ? 0 : Math.min(365, Math.max(0, Math.round(Number(d.graceDays) || 0)));
+  p.pace = (d.pace === 'free') ? 'free' : 'quota';
+  p.graceDays = Math.min(365, Math.max(0, Math.round(Number(d.graceDays) || 0)));
   p.totalDays = days.length;
   p.days = days;
   if (d.logPatch) p.log = d.logPatch;

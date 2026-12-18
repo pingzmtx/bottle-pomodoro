@@ -41,7 +41,7 @@ function lifeHabitCountHtml(prog) {
   const n = (prog && prog.doneAll !== undefined && prog.doneAll !== null) ? prog.doneAll : 0;
   const wk = (prog && prog.weekCount !== undefined && prog.weekCount !== null) ? prog.weekCount : 0;
   return '<div class="lg-habitcard" data-act="__noop" data-stop="1">'
-    + '<div class="lg-habitcard-h"><span>累计打卡</span><span class="lg-habitcard-tag">不用定目标次数</span></div>'
+    + '<div class="lg-habitcard-h"><span>累计打卡</span></div>'
     + '<div class="lg-habitcard-b"><span class="lg-habitcard-n">' + n + '<small>次</small></span>'
     + '<span class="lg-habitcard-s">本周 ' + wk + ' 次</span></div></div>';
 }

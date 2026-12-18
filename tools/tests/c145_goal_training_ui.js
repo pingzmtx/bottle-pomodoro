@@ -296,6 +296,8 @@
     && hcTxt.indexOf('本周') >= 0, hcTxt.slice(0, 160));
   ok('J2 习惯卡没有百分比和「要打几次」', !hc.querySelector('.lg-pct') && hcTxt.indexOf('%') < 0
     && hcTxt.indexOf('应打') < 0 && hcTxt.indexOf('待衡量') < 0, hcTxt.slice(0, 160));
+  ok('J3 习惯卡不出现「不用定目标次数」废话标签', hcTxt.indexOf('不用定目标次数') < 0
+    && !hc.querySelector('.lg-habitcard-tag'), hcTxt.slice(0, 160));
 
   /* —— K 阶段切换 / 复训 / 不限时开关 / 休息额度用完的处理 —— */
   var g3 = mkGoal('g_c145_switch', 'C145 阶段切换目标（临时）');
@@ -398,6 +400,8 @@
   var edTxt = edBody ? String(edBody.textContent || '') : '';
   ok('K9 编辑设置里有「阶段节奏」开关（按休息额度 / 不限时 · 无挑战周期）',
     edTxt.indexOf('阶段节奏') >= 0 && edTxt.indexOf('不限时 · 无挑战周期') >= 0, edTxt.slice(0, 200));
+  ok('K9b 编辑设置里没有「推进方式 / 按周循环 / 内容套数」', edTxt.indexOf('推进方式') < 0
+    && edTxt.indexOf('按周循环') < 0 && edTxt.indexOf('内容套数') < 0, edTxt.slice(0, 240));
   if (typeof lifePhaseEditPace === 'function') lifePhaseEditPace('free');
   var edTxt2 = String((document.getElementById('lifePhaseEditBody') || {}).textContent || '');
   ok('K10 切到不限时后隐藏「休息天数」，显示不设挑战周期说明',
