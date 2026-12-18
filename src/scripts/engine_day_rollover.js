@@ -151,6 +151,25 @@ function checkNewDay() {
         pp.deposit.settleAmount = 50;
       });
       if (_phFail.length) UIFX.toast('阶段「' + (_phFail[0].name || '训练') + '」休息额度用完，先停在这里了');
+      /* 空白日自动走完 / 内容已走完 → 阶段自动 completed：押金按完成结算（返 150），并提示 */
+      var _phDone = _phCh.filter(function (x) { return x && x.status === 'completed'; });
+      var _phDoneNote = '';
+      _phDone.forEach(function (x) {
+        var pp = (appData.lifePhases || []).filter(function (q) { return q && String(q.id) === String(x.id); })[0];
+        if (!pp || !pp.deposit || pp.deposit.state !== 'held' || typeof coinEarn !== 'function') return;
+        var dn = (typeof lifePhaseDoneDays === 'function') ? lifePhaseDoneDays(pp) : 0;
+        if (dn < (Number(pp.deposit.needDays) || 0)) return;
+        var rw = Number(pp.deposit.reward) || 105;
+        coinEarn(rw, 'train', '训练完成返金币：' + (pp.name || '训练'), { phaseId: pp.id });
+        var lg2 = (appData.tree && Array.isArray(appData.tree.coinLog)) ? appData.tree.coinLog : [];
+        var lt2 = lg2.length ? lg2[lg2.length - 1] : null;
+        pp.deposit.state = 'returned';
+        pp.deposit.settleAt = Date.now();
+        pp.deposit.settleTxId = (lt2 && lt2.id) ? lt2.id : null;
+        pp.deposit.settleAmount = rw;
+        _phDoneNote = '，返还 ' + rw + ' 🪙';
+      });
+      if (_phDone.length) UIFX.toast('阶段「' + (_phDone[0].name || '训练') + '」已自动完成' + _phDoneNote);
     }
   }
   UIFX.renderTeamSystem();

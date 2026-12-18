@@ -47,6 +47,10 @@ function mkDays(n) {
   for (let i = 0; i < n; i++) out.push({ day: i + 1, title: '', tasks: [] });
   return out;
 }
+/* 有内容的天（有标题）：不会命中「空白日跨天自动完成」，用来测漏练休息额度 */
+function withContent(days) {
+  return (days || []).map(function (d) { return Object.assign({}, d, { title: '练' + (Number(d && d.day) || 0) }); });
+}
 function logWith(startDate, doneCount, restCount) {
   const log = {};
   let dayNo = 1;
@@ -119,7 +123,7 @@ eq('11. 8 done + 2 rest → 27%（rest 不进分母）', G.lifeGoalProgress(mkGo
 eq('11. lifePhaseRestDays 计 2 天', P.lifePhaseRestDays(p11), 2);
 
 console.log('\n【跨天结算 settlePlan】');
-const p12b = mkPhase({ totalDays: 30, graceDays: 0, startDate: '2026-01-05', log: logWith('2026-01-05', 1) });
+const p12b = mkPhase({ totalDays: 30, graceDays: 0, startDate: '2026-01-05', days: withContent(mkDays(30)), log: logWith('2026-01-05', 1) });
 const s12 = P.lifePhaseSettlePlan(p12b, '2026-01-07');
 eq('12. rest 用尽 → events 是 failed', s12.events[0] && s12.events[0].type, 'failed');
 eq('12. patch 转 closed/failed', [s12.patch.status, s12.patch.closedReason], ['closed', 'failed']);
@@ -239,7 +243,7 @@ eq('26. 全局没有 lifePhasesAll（前提）', typeof global.lifePhasesAll, 'u
 eq('26. ctx 无 phases → plan 降级未测量，不炸',
   G.lifeGoalProgress({ progressSource: 'plan' }, { today: '2026-02-01' }), { pct: null, measured: false, source: 'plan' });
 
-const p27 = mkPhase({ id: 'p27', uid: 'ph_p27', totalDays: 10, graceDays: 5, startDate: '2026-01-05', log: logWith('2026-01-05', 2) });
+const p27 = mkPhase({ id: 'p27', uid: 'ph_p27', totalDays: 10, graceDays: 5, startDate: '2026-01-05', days: withContent(mkDays(10)), log: logWith('2026-01-05', 2) });
 const s27a = P.lifePhaseSettlePlan(p27, '2026-01-08');
 eq('27. 第一次补记 1 天 rest', s27a.events, [{ type: 'rest', date: '2026-01-07' }]);
 const p27b = Object.assign({}, p27, s27a.patch);
@@ -350,14 +354,15 @@ const resRest = P.lifePhaseNextPlan(gRest, [], { source: 'blank', name: '阶段 
 eq('60. 空白骨架：totalDays 是训练天数，休息额度存 graceDays', [resRest.phase.totalDays, resRest.phase.days.length, resRest.phase.graceDays, resRest.phase.restWeekdays], [23, 23, 7, []]);
 eq('61. 影响预告给真实算式 0/23 天', resRest.formula.text.indexOf('0/23 天 = 0%') >= 0, true);
 const pRest = resRest.phase;
+const pRestC = Object.assign({}, pRest, { days: withContent(pRest.days) }); /* 有内容的天：测漏练休息额度 */
 eq('62. 没打卡时每天都是第 1 天（不按日历跳）', [P.lifePhaseSlotOn(pRest, '2026-12-17'), P.lifePhaseSlotOn(pRest, '2026-12-21')], [{ kind: 'day', dayNo: 1 }, { kind: 'day', dayNo: 1 }]);
 const pDone1 = Object.assign({}, pRest, { log: { '2026-12-17': { day: 1, status: 'done', checks: {}, answers: {} } } });
 eq('63. 打完第 1 天，周六 12-19 照样是第 2 天（周六也能练）', P.lifePhaseSlotOn(pDone1, '2026-12-19'), { kind: 'day', dayNo: 2 });
 eq('64. 旧 restWeekdays 字段一律忽略', P.lifePhaseRestWeekdays({ mode: 'sequence', restWeekdays: [6, 7] }), []);
-const pSettle = Object.assign({}, pRest, { graceDays: 1, log: {}, lastSettledDate: '2026-12-17' });
+const pSettle = Object.assign({}, pRestC, { graceDays: 1, log: {}, lastSettledDate: '2026-12-17' });
 const stA = P.lifePhaseSettlePlan(pSettle, '2026-12-20');
 eq('65. 漏练自动算休息：先用 1 天额度，再漏一天判停', [stA.events, stA.patch.status], [[{ type: 'rest', date: '2026-12-18' }, { type: 'failed', date: '2026-12-19' }], 'closed']);
-const pSettleOk = Object.assign({}, pRest, { graceDays: 3, log: {}, lastSettledDate: '2026-12-17' });
+const pSettleOk = Object.assign({}, pRestC, { graceDays: 3, log: {}, lastSettledDate: '2026-12-17' });
 const stB = P.lifePhaseSettlePlan(pSettleOk, '2026-12-20');
 eq('66. 3 天额度：两天漏练都记 rest、不关闭', [stB.events.length, stB.patch.status], [2, undefined]);
 eq('67. 记 rest 后仍停在第 1 天（休息不占内容天数）', P.lifePhaseSlotOn(Object.assign({}, pSettleOk, { log: stB.patch.log }), '2026-12-20'), { kind: 'day', dayNo: 1 });
@@ -390,19 +395,37 @@ eq('78. 删除天对应的打卡一起清掉，其余 day 前移', [Object.keys(
 /* ---- 阶段节奏（不限时）/ 每日结算入口 / 切换与复训 ---- */
 const npFree = P.lifePhaseNextPlan(gRest, [], { source: 'blank', name: '阶段 1', mode: 'sequence', totalDays: 30, graceDays: 0, pace: 'free', today: '2026-12-17' });
 eq('79. 新阶段可设「不限时」pace=free，默认仍是 quota', [npFree.phase.pace, resRest.phase.pace], ['free', 'quota']);
-const pFree = Object.assign({}, npFree.phase, { graceDays: 0, lastSettledDate: '2026-12-17' });
+const pFree = Object.assign({}, npFree.phase, { graceDays: 0, days: withContent(npFree.phase.days), lastSettledDate: '2026-12-17' });
 const stFree = P.lifePhaseSettlePlan(pFree, '2026-12-25');
 eq('80. 不限时阶段漏练不记休息、不判停', [stFree.events.length, stFree.patch.status], [0, undefined]);
 const pExh = Object.assign({}, pShort, { lastSettledDate: '2026-12-18' });
 const stExh = P.lifePhaseSettlePlan(pExh, '2026-12-25');
-eq('81. 内容已打完的阶段不再判停', [stExh.events.length, stExh.patch.status], [0, undefined]);
+eq('81. 内容已打完仍 active → 跨天自动标 completed（不再挂着）', [stExh.events.length, stExh.events[0].type, stExh.patch.status], [1, 'complete', 'completed']);
+
+/* ---- 空白日（没标题没任务）：跨天自动算完成、不扣休息额度、自动跨到下一天 ---- */
+const bp1 = { id: 'bp', goalId: 'g', no: 1, mode: 'sequence', status: 'active', name: '空白', totalDays: 30, graceDays: 7, pace: 'quota',
+  startDate: '2026-12-17', lastSettledDate: '2026-12-16', log: {}, days: mkDays(30) };
+const bs1 = P.lifePhaseSettlePlan(bp1, '2026-12-18');
+eq('82a. 空白日跨天自动算完成（不扣休息额度）', [bs1.events, bs1.patch.log['2026-12-17'].status, bs1.patch.log['2026-12-17'].day, bs1.patch.status],
+  [[{ type: 'auto', date: '2026-12-17', day: 1 }], 'done', 1, undefined]);
+const bp1b = Object.assign({}, bp1, bs1.patch);
+eq('82b. 自动完成后跨到第 2 天', P.lifePhaseSlotOn(bp1b, '2026-12-18'), { kind: 'day', dayNo: 2 });
+const bp2 = Object.assign({}, bp1, { totalDays: 2, days: mkDays(2) });
+const bs2 = P.lifePhaseSettlePlan(bp2, '2026-12-19');
+eq('82c. 空白日走完最后一天 → 阶段自动 completed', [bs2.patch.status, bs2.events.map(function (e) { return e.type; })], ['completed', ['auto', 'auto', 'complete']]);
+const bp3 = Object.assign({}, bp1, { totalDays: 3, days: [mkDays(1)[0], { day: 2, title: '有内容的一天', tasks: [] }, { day: 3, title: '有内容', tasks: [] }], graceDays: 1 });
+const bs3 = P.lifePhaseSettlePlan(bp3, '2026-12-19');
+eq('82d. 空白日自动完成 + 有内容漏练照常记 rest', [bs3.events.map(function (e) { return e.type; }), bs3.patch.log['2026-12-17'].status, bs3.patch.log['2026-12-18'].status], [['auto', 'rest'], 'done', 'rest']);
+const bp4 = Object.assign({}, pRest, { id: 'bp4', graceDays: 1, log: {}, lastSettledDate: '2026-12-17' });
+const bs4 = P.lifePhaseSettlePlan(bp4, '2026-12-20');
+eq('82e. 空白骨架（30 天空白）漏练不再记 rest / 判停，而是自动完成', [bs4.events.map(function (e) { return e.type; }), bs4.patch.status], [['auto', 'auto'], undefined]);
 
 const dData = { lifePhases: [
-  Object.assign({}, pRest, { id: 'pa', graceDays: 1, log: {}, lastSettledDate: '2026-12-17' }),
+  Object.assign({}, pRestC, { id: 'pa', graceDays: 1, log: {}, lastSettledDate: '2026-12-17' }),
   Object.assign({}, pFree, { id: 'pb', lastSettledDate: '2026-12-17' })
 ] };
 const chAll = P.lifePhaseSettleAll(dData, '2026-12-20');
-eq('82. 每日结算只动 quota 阶段：2 天漏练 → 1 天休息 + 判停 closed/failed',
+eq('82f. 每日结算：quota 有内容阶段 2 天漏练 → 1 天休息 + 判停 closed/failed；free 有内容不产生事件',
   [chAll.length, dData.lifePhases[0].status, dData.lifePhases[0].closedReason, chAll[0].events.length, dData.lifePhases[1].log],
   [1, 'closed', 'failed', 2, {}]);
 

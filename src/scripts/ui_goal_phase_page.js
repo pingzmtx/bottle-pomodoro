@@ -356,7 +356,14 @@ function lifePhasePageRestart() {
 function lifePhasePageActivate() {
   if (!_phPage) return;
   const p = _phPageShown();
-  if (p && typeof lifePhaseActivate === 'function') lifePhaseActivate(p.id);
+  if (!p) return;
+  /* 草稿开始会先弹「开始这个阶段」确认 sheet（选押金），先把训练管理页关掉，免得两层叠着 */
+  if (p.status === 'draft' && typeof lifePhaseActivate === 'function') {
+    if (typeof closeLifePhasePage === 'function') closeLifePhasePage();
+    lifePhaseActivate(p.id);
+    return;
+  }
+  if (typeof lifePhaseActivate === 'function') lifePhaseActivate(p.id);
   renderLifePhasePage();
 }
 function lifePhasePageDelete() {
