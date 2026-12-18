@@ -475,6 +475,25 @@
   </div>
 </div>
 
+<!-- 对手排行榜（从统计页「排行榜」子页搬来；入口在段位页头「历史」旁边） -->
+<div class="modal-overlay" id="leaderboardModal">
+  <div class="modal">
+    <h3>🥇 对手排行</h3>
+    <div id="leaderboardModalBody">
+      <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:var(--sp-8)">
+        <span id="lbDateLabel" style="font-size:var(--fs-note); color:var(--text-light)"></span>
+      </div>
+      <div id="lbDesc" style="font-size:var(--fs-body); color:var(--text-light); line-height:1.6; margin-bottom:var(--sp-10); padding:var(--sp-8) var(--sp-10); background:var(--bg); border-radius:var(--radius)">
+        8 位性格各异的「对手」每天都会上星或波动——摆烂的可能突然发力，努力的也可能状态低迷。<b>努力就能登顶，摸鱼就会被反超。</b>
+      </div>
+      <div id="leaderboardList"></div>
+    </div>
+    <div class="modal-buttons">
+      <button class="modal-btn primary" data-act="closeModal" data-act-args='["leaderboardModal"]'>关闭</button>
+    </div>
+  </div>
+</div>
+
 <div data-page-node-id="P1FKFTXGfLxrdHmngkwwpj" class="rank-feedback-toast" id="rankFeedbackToast"></div>
 
 <!-- 回顾（艾宾浩斯遗忘曲线） -->

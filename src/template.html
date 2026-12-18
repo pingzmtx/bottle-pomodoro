@@ -11914,7 +11914,8 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
       <div data-page-node-id="Ak4zh5jXRzia8Ma4jLFeol" class="stats-nav-item" data-tab="tree" data-act="switchStatsSubTab" data-act-args='["tree"]'><!--pnid:kZgEtOjJY2lnyynk7kDO2D-->🌳 种树</div>
       <div data-page-node-id="pZ9ooK2KFQIm7rTqwpTF4R" class="stats-nav-item" data-tab="rank" data-act="switchStatsSubTab" data-act-args='["rank"]'><!--pnid:AHoo3hfvFetzjKvMlYq0b0-->⭐ 段位</div>
       <div data-page-node-id="chCf8RhLABnEYH2mPPn1A2" class="stats-nav-item" data-tab="ach" data-act="switchStatsSubTab" data-act-args='["ach"]'><!--pnid:NCpqewzi68qzlxystLP0R1-->🏆 成就</div>
-      <div data-page-node-id="wNR1XQVZ2wGwWEl9Ak5Vtb" class="stats-nav-item" data-tab="lb" data-act="switchStatsSubTab" data-act-args='["lb"]'><!--pnid:TgAqkFWGB3cc32ZwKxH48x-->🥇 排行榜</div>
+      <!-- 排行榜界面已移进段位页（段位页头「历史」旁边）；这颗按钮保留占位，留给后续新用途 -->
+      <div data-page-node-id="wNR1XQVZ2wGwWEl9Ak5Vtb" class="stats-nav-item" data-act="leaderboardNavReserved"><!--pnid:TgAqkFWGB3cc32ZwKxH48x-->🥇 排行榜</div>
     </div>
     <div data-page-node-id="bJWWCmxuYkq63R2SsK6S8D" id="statsDataView">
 
@@ -12230,6 +12231,7 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
         <h3 data-page-node-id="aHSGLbzfnyZi8PZh6Csq8k"><!--pnid:f1Rvqpbhh7wbC7yALfzEgD-->⭐ 段位系统</h3>
         <div data-page-node-id="79VvNG45wgzNGtZGRJPtbU" style="display:flex; gap:var(--sp-6); align-items:center">
           <span data-page-node-id="FWC3u3rljEEAhqqrL453FH" class="season-tag" id="seasonTag"><!--pnid:2MgfSMb42Fi16y1LwypHWe-->S0</span>
+          <button data-page-node-id="g62UJRWUzYx8BeuM5ICby4" class="history-btn" data-act="openLeaderboardModal" title="看对手排行"><!--pnid:YGd9790EVQtmv8VkiFZRWZ-->🥇 排行榜</button>
           <button data-page-node-id="g62UJRWUzYx8BeuM5ICby4" class="history-btn" data-act="showHistoryPanel"><!--pnid:YGd9790EVQtmv8VkiFZRWZ-->📁 历史</button>
         </div>
       </div>
@@ -12360,20 +12362,6 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
     </div>
     </div>
 
-    <!--pnid:V4sqnEIXTpa4BHV2iKD7S0--><!-- 对手排行榜（去掉"人机"字样；BOTS 名字保留各自人设） -->
-    <div data-page-node-id="pC9V15xfE4PLI6hseZYRif" id="statsLbView" style="display:none">
-      <div data-page-node-id="g3a3keVb1YnWCFDRNtFiA6" class="week-chart" id="leaderboardPanel">
-        <div data-page-node-id="SC3VheU5YltULsPqmddnNO" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--sp-10)">
-          <h3 data-page-node-id="l9ZfxeLqug15HRhAyfxsnK" style="margin:0"><!--pnid:QY1cDP32kPcloIK7bn7emY-->🥇 对手排行</h3>
-          <span data-page-node-id="w2Id8dvZLKAAdmOnhABtHg" id="lbDateLabel" style="font-size:var(--fs-note); color:var(--text-light)"></span>
-        </div>
-        <div data-page-node-id="W0HMAIyjtp8EeX2cdemocL" id="lbDesc" style="font-size:var(--fs-body); color:var(--text-light); line-height:1.6; margin-bottom:var(--sp-10); padding:var(--sp-8) var(--sp-10); background:var(--bg); border-radius:var(--radius)"><!--pnid:GrlqqkqkrpCFZfAbl7cIt3-->
-          8 位性格各异的「对手」每天都会上星或波动——摆烂的可能突然发力，努力的也可能状态低迷。<b data-page-node-id="MpT6J6Cquy43qJ5EBTgVJE"><!--pnid:NCfU5xiPzQfNhpRCjxjTYQ-->努力就能登顶，摸鱼就会被反超。</b>
-        </div>
-        <div data-page-node-id="WbyAa4fr6jOY80BTBBDSA3" id="leaderboardList"></div>
-      </div>
-    </div>
-      
   </section>
 
   <!--pnid:LfGbWguweATUeAfLXIUxsu--><!-- ========== 设置页 ========== -->
@@ -13491,6 +13479,25 @@ body.dark-mode .setting-row { border-bottom-color: var(--border); }
     <div data-page-node-id="IG65gPjcv3oXyCLx8W4eaF" id="historyBody"></div>
     <div data-page-node-id="HRYv8X1jHowmydRA7ABmMM" class="modal-buttons">
       <button data-page-node-id="l1eFh7mY28ArTRRYz8Iw0A" class="modal-btn primary" data-act="closeModal" data-act-args='["historyModal"]'><!--pnid:cLq7xTjTbbtClcXs2G2jM9-->关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 对手排行榜（从统计页「排行榜」子页搬来；入口在段位页头「历史」旁边） -->
+<div class="modal-overlay" id="leaderboardModal">
+  <div class="modal">
+    <h3>🥇 对手排行</h3>
+    <div id="leaderboardModalBody">
+      <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:var(--sp-8)">
+        <span id="lbDateLabel" style="font-size:var(--fs-note); color:var(--text-light)"></span>
+      </div>
+      <div id="lbDesc" style="font-size:var(--fs-body); color:var(--text-light); line-height:1.6; margin-bottom:var(--sp-10); padding:var(--sp-8) var(--sp-10); background:var(--bg); border-radius:var(--radius)">
+        8 位性格各异的「对手」每天都会上星或波动——摆烂的可能突然发力，努力的也可能状态低迷。<b>努力就能登顶，摸鱼就会被反超。</b>
+      </div>
+      <div id="leaderboardList"></div>
+    </div>
+    <div class="modal-buttons">
+      <button class="modal-btn primary" data-act="closeModal" data-act-args='["leaderboardModal"]'>关闭</button>
     </div>
   </div>
 </div>
