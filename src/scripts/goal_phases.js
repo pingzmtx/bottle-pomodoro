@@ -655,13 +655,14 @@ function lifePhaseHealAll(d) {
   }
   return { fixed: fixed };
 }
-/* 训练押金档位（开押时快照）：总跨度=练+休（不限时=总天数）；>30 天且训练日≥21 返 150，其余 105；失败/放弃退 50 */
+/* 训练押金档位（开押时快照）：总跨度=练+休（不限时=总天数）；≥30 天且训练日≥21 返 150，其余 105；失败/放弃退 50
+   （30 天整也算挑战档：建「30 天 · 休 7 天」时存 totalDays=23 + graceDays=7，跨度 30 → 150） */
 function lifePhaseDepositPlan(p) {
   var totalDays = Math.max(1, Number(p && p.totalDays) || 1);
   var graceDays = Math.max(0, Number(p && p.graceDays) || 0);
   var isFree = lifePhasePace(p) === 'free';
   var spanDays = isFree ? totalDays : (totalDays + graceDays);
-  return { fee: 100, refund: 50, reward: (spanDays > 30 && totalDays >= 21) ? 150 : 105,
+  return { fee: 100, refund: 50, reward: (spanDays >= 30 && totalDays >= 21) ? 150 : 105,
     spanDays: spanDays, trainDays: totalDays, needDays: totalDays };
 }
 /* 双通道导出：浏览器 window.TFPhase，Node 单测 require（同 goal_progress.js） */

@@ -8,7 +8,7 @@
      D R4 下一年九宫格可查看/可新增（lifeGridFutureHtml）
      E R8 进度口径多选归一（manual 互斥 / 旧值回退）
      F R6 年度全部目标了结判定
-     G R7 押金档位文案（>30 天且 ≥21 训练日 → 150，否则 105）
+     G R7 押金档位文案（≥30 天且 ≥21 训练日 → 150，否则 105）
    ★ 不写 appData，不改状态；_rv.step 临时改完恢复。
 */
 (function () {
@@ -131,10 +131,13 @@
 
   /* R7 押金档位文案 */
   try {
-    var h150 = (typeof lifePhaseDepositChoiceHtml === 'function') ? lifePhaseDepositChoiceHtml('quota', 35, 0) : '';
-    var h105 = (typeof lifePhaseDepositChoiceHtml === 'function') ? lifePhaseDepositChoiceHtml('quota', 30, 0) : '';
-    ok('R7 押金：总跨度 >30 且训练日 ≥21 返 150，其余返 105', h150.indexOf('完成返 150') >= 0 && h150.indexOf('押 100 🪙') >= 0
-      && h105.indexOf('完成返 105') >= 0 && h105.indexOf('失败或中途放弃退 50') >= 0,
+    /* 30 天整（含 7 天休息 = 练 23 天）也是挑战档 → 150；29 天没有休息 → 105 */
+    var h150 = (typeof lifePhaseDepositChoiceHtml === 'function') ? lifePhaseDepositChoiceHtml('quota', 30, 7) : '';
+    var h105 = (typeof lifePhaseDepositChoiceHtml === 'function') ? lifePhaseDepositChoiceHtml('quota', 29, 0) : '';
+    ok('R7 押金：总跨度 ≥30 且训练日 ≥21 返 150（30 天整也算），其余返 105',
+      h150.indexOf('完成返 150') >= 0 && h150.indexOf('押 100 🪙') >= 0
+      && h105.indexOf('完成返 105') >= 0 && h105.indexOf('失败或中途放弃退 50') >= 0
+      && lifePhaseDepositPlan({ totalDays: 23, graceDays: 7, pace: 'quota' }).reward === 150,
       String(h150).slice(0, 120));
   } catch (e) { ok('R7 押金文案', false, String(e)); }
 
