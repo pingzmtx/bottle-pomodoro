@@ -422,8 +422,7 @@ function lifePhaseNextPlan(goal, phases, input) {
   var pace = (opt.pace === 'free' || opt.pace === 'quota')
     ? opt.pace : ((source === 'copy' && sourcePhase) ? lifePhasePace(sourcePhase) : 'quota');
   if (source === 'copy' && sourcePhase) {
-    mode = sourcePhase.mode === 'weekly' ? 'weekly' : 'sequence';
-    weekdays = _phWeekdaysOf(sourcePhase);
+    /* 复制阶段一律落到按天：按周循环已从界面移除，老阶段只读保留 */
     days = _phCloneDays(sourcePhase.days);
   } else if (source === 'import' && Array.isArray(opt.days)) {
     weekdays = _phNormWeekly(opt.weekdays);

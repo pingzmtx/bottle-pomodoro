@@ -3,7 +3,7 @@
  * 为什么单独拆：ui_goal_phase.js 已经顶到 800 行红线，渲染细节独立成文件；
  * 状态仍读 ui_goal_phase.js 的 _phEdit（同一 script 槽顺序拼接，同一个顶层变量）。
  * 批量添加支持「选天数范围 + 标题 # 编号」；删除支持多选，改的是草稿，点保存才落库。
- * 函数索引（TOC）：_phNewTaskId/_phEditTaskHtml/_phpBatchPanel/renderLifePhaseEditModal/lifePhaseEditName/lifePhaseEditToggleSet/lifePhaseEditDaysStep/lifePhaseEditGraceStep/lifePhaseEditPage/lifePhaseEditShowAll/lifePhaseEditMode/lifePhaseEditPace（+21 更多）
+ * 函数索引（TOC）：_phNewTaskId/_phEditTaskHtml/_phpBatchPanel/renderLifePhaseEditModal/lifePhaseEditName/lifePhaseEditToggleSet/lifePhaseEditDaysStep/lifePhaseEditGraceStep/lifePhaseEditPage/lifePhaseEditShowAll/lifePhaseEditPace/lifePhaseEditDays（+19 更多）
  * ============================================================ */
 function _phNewTaskId() { return 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
@@ -116,12 +116,10 @@ function renderLifePhaseEditModal() {
   const days = (d.days || []);
   let taskCount = 0;
   days.forEach(function (day) { taskCount += (day && Array.isArray(day.tasks)) ? day.tasks.length : 0; });
-  const isWeekly = d.mode === 'weekly';
-  const wdOn = (d.weekdays || []).length;
   const restQuota = Math.max(0, Math.round(Number(d.graceDays) || 0));
   const isFree = d.pace === 'free';
-  const sumLine = (isWeekly ? ('按周循环 · 每周 ' + wdOn + ' 天 · ' + days.length + ' 套')
-    : ('按天 · 练 ' + days.length + ' 天' + (isFree ? ' · 不限时' : (restQuota ? (' · 可休 ' + restQuota + ' 天') : ''))))
+  const sumLine = '按天 · 练 ' + days.length + ' 天'
+    + (isFree ? ' · 不限时' : (restQuota ? (' · 可休 ' + restQuota + ' 天') : ''))
     + ' · 共 ' + taskCount + ' 项任务';
   const selN = Object.keys(d.sel || {}).filter(function (k) { return d.sel[k]; }).length;
 
@@ -138,49 +136,29 @@ function renderLifePhaseEditModal() {
       + '<span class="lg-pm-cnt" id="lgPhEditNameCnt">' + String(d.name || '').length + '/40</span></label>';
     h += '<input class="lg-pm-in" id="lgPhEditName" maxlength="40" value="' + escapeHtml(d.name || '') + '"'
       + ' data-input="lifePhaseEditName" data-input-args=\'["@value"]\'>';
-    h += '<div class="lg-pm-lab lg-pm-lab--mt">推进方式</div>'
-      + _phShell([{ k: 'sequence', label: '按天' }, { k: 'weekly', label: '按周循环' }], d.mode, 'lifePhaseEditMode');
-    if (!isWeekly) {
-      h += '<div class="lg-pm-lab lg-pm-lab--mt">阶段节奏</div>'
-        + _phShell([
-          { k: 'quota', label: '按休息额度' },
-          { k: 'free', label: '不限时 · 无挑战周期' }
-        ], isFree ? 'free' : 'quota', 'lifePhaseEditPace');
-    }
-    if (isWeekly) {
-      h += '<div class="lg-pm-lab lg-pm-lab--mt">每周哪几天</div><div class="lg-pm-wds">';
-      [1, 2, 3, 4, 5, 6, 7].forEach(function (k) {
-        const on = (d.weekdays || []).indexOf(k) >= 0;
-        h += '<button class="lg-pm-wd' + (on ? ' on' : '') + '" data-act="lifePhaseEditWeekday" data-args=\'' + JSON.stringify([k]) + '\''
-          + ' aria-pressed="' + (on ? 'true' : 'false') + '">周' + LIFE_PHASE_WEEK_CN[k] + '</button>';
-      });
-      h += '</div>';
-      h += '<div class="lg-pm-grid2"><div class="lg-pm-box"><span class="lg-pm-lab">内容套数</span>'
-        + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseEditDaysStep" data-args=\'[-1]\' aria-label="少一套">−</button>'
-        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="1" max="365" value="' + (Number(d.totalDays) || 1) + '"'
-        + ' data-change="lifePhaseEditDays" data-change-args=\'["@value"]\'>'
-        + '<button class="lg-pm-stepbtn" data-act="lifePhaseEditDaysStep" data-args=\'[1]\' aria-label="多一套">＋</button></div>'
-        + '<span class="lg-pm-hint">按星期轮着来，不进进度分母</span></div></div>';
-    } else {
-      h += '<div class="lg-pm-grid2">'
-        + '<div class="lg-pm-box"><span class="lg-pm-lab">训练天数</span>'
-        + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseEditDaysStep" data-args=\'[-5]\' aria-label="少 5 天">−</button>'
-        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="1" max="365" value="' + (Number(d.totalDays) || 1) + '"'
-        + ' data-change="lifePhaseEditDays" data-change-args=\'["@value"]\'>'
-        + '<button class="lg-pm-stepbtn" data-act="lifePhaseEditDaysStep" data-args=\'[5]\' aria-label="多 5 天">＋</button></div>'
-        + '<span class="lg-pm-hint">1–365 天</span></div>'
-        + (isFree ? '' : ('<div class="lg-pm-box"><span class="lg-pm-lab">休息天数</span>'
-          + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseEditGraceStep" data-args=\'[-1]\' aria-label="少 1 天">−</button>'
-          + '<input class="lg-pm-num" type="number" inputmode="numeric" min="0" max="365" value="' + restQuota + '"'
-          + ' data-change="lifePhaseEditGrace" data-change-args=\'["@value"]\'>'
-          + '<button class="lg-pm-stepbtn" data-act="lifePhaseEditGraceStep" data-args=\'[1]\' aria-label="多 1 天">＋</button></div>'
-          + '<span class="lg-pm-hint">哪天没练自动抵扣</span></div>'))
-        + '</div>';
-      h += '<div class="lg-pm-hint">' + (isFree
-        ? '不限时：不设挑战周期，哪天有空就练，打完这些天内容就自动算完成，漏练不会停下。'
-        : '休息不用预先挑星期几：哪天没练就自动算休息，周六也能照常练。休息额度用完后再漏一天，阶段会停在这里。')
-        + ' 改小天数不会把进行中的阶段直接判完成；小于已打卡天数会被拒绝。</div>';
-    }
+    h += '<div class="lg-pm-lab lg-pm-lab--mt">阶段节奏</div>'
+      + _phShell([
+        { k: 'quota', label: '按休息额度' },
+        { k: 'free', label: '不限时 · 无挑战周期' }
+      ], isFree ? 'free' : 'quota', 'lifePhaseEditPace');
+    h += '<div class="lg-pm-grid2">'
+      + '<div class="lg-pm-box"><span class="lg-pm-lab">训练天数</span>'
+      + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseEditDaysStep" data-args=\'[-5]\' aria-label="少 5 天">−</button>'
+      + '<input class="lg-pm-num" type="number" inputmode="numeric" min="1" max="365" value="' + (Number(d.totalDays) || 1) + '"'
+      + ' data-change="lifePhaseEditDays" data-change-args=\'["@value"]\'>'
+      + '<button class="lg-pm-stepbtn" data-act="lifePhaseEditDaysStep" data-args=\'[5]\' aria-label="多 5 天">＋</button></div>'
+      + '<span class="lg-pm-hint">1–365 天</span></div>'
+      + (isFree ? '' : ('<div class="lg-pm-box"><span class="lg-pm-lab">休息天数</span>'
+        + '<div class="lg-pm-step"><button class="lg-pm-stepbtn" data-act="lifePhaseEditGraceStep" data-args=\'[-1]\' aria-label="少 1 天">−</button>'
+        + '<input class="lg-pm-num" type="number" inputmode="numeric" min="0" max="365" value="' + restQuota + '"'
+        + ' data-change="lifePhaseEditGrace" data-change-args=\'["@value"]\'>'
+        + '<button class="lg-pm-stepbtn" data-act="lifePhaseEditGraceStep" data-args=\'[1]\' aria-label="多 1 天">＋</button></div>'
+        + '<span class="lg-pm-hint">哪天没练自动抵扣</span></div>'))
+      + '</div>';
+    h += '<div class="lg-pm-hint">' + (isFree
+      ? '不限时：不设挑战周期，哪天有空就练，打完这些天内容就自动算完成，漏练不会停下。'
+      : '休息不用预先挑星期几：哪天没练就自动算休息，周六也能照常练。休息额度用完后再漏一天，阶段会停在这里。')
+      + ' 改小天数不会把进行中的阶段直接判完成；小于已打卡天数会被拒绝。</div>';
     h += '</div>';
   }
   h += '</div>';
@@ -282,7 +260,6 @@ function lifePhaseEditPage(dir) {
   renderLifePhaseEditModal();
 }
 function lifePhaseEditShowAll() { if (!_phEdit) return; _phEdit.showAll = !_phEdit.showAll; renderLifePhaseEditModal(); }
-function lifePhaseEditMode(v) { if (!_phEdit) return; _phEdit.mode = (String(v) === 'weekly') ? 'weekly' : 'sequence'; renderLifePhaseEditModal(); }
 function lifePhaseEditPace(v) { if (!_phEdit) return; _phEdit.pace = (String(v) === 'free') ? 'free' : 'quota'; renderLifePhaseEditModal(); }
 function lifePhaseEditDays(v) {
   if (!_phEdit) return;
@@ -301,17 +278,6 @@ function lifePhaseEditDays(v) {
   renderLifePhaseEditModal();
 }
 function lifePhaseEditGrace(v) { if (!_phEdit) return; _phEdit.graceDays = Math.min(365, Math.max(0, Math.round(Number(v) || 0))); }
-function lifePhaseEditWeekday(dayNo) {
-  if (!_phEdit) return;
-  const k = Math.round(Number(dayNo) || 0);
-  if (k < 1 || k > 7) return;
-  const arr = (_phEdit.weekdays || []).slice();
-  const i = arr.indexOf(k);
-  if (i >= 0) arr.splice(i, 1); else arr.push(k);
-  arr.sort(function (a, b) { return a - b; });
-  _phEdit.weekdays = arr;
-  renderLifePhaseEditModal();
-}
 function lifePhaseEditDayToggle(i) {
   if (!_phEdit) return;
   const idx = Number(i) || 0;
