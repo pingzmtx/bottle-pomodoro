@@ -255,8 +255,21 @@ function lifePhaseDocValidate(doc) {
         api.warn('goal.horizon', 'HORIZON_FIXED', 'horizon 只收 year / month / someday，已改成 year');
         horizon = 'year';
       }
+      var psRaw = Array.isArray(rawGoal.progressSources) ? rawGoal.progressSources : null;
+      var psNorm = [];
+      if (psRaw) {
+        psRaw.forEach(function (x) {
+          var sx = String(x || '');
+          if (PHASE_DOC_SOURCES.indexOf(sx) < 0) {
+            api.err('goal.progressSources', 'BAD_SOURCE', 'progressSources 只能收 milestone / measure / manual / habit / plan', '删掉不认识的项');
+          } else if (psNorm.indexOf(sx) < 0) psNorm.push(sx);
+        });
+        if (psNorm.indexOf('manual') >= 0) psNorm = ['manual'];
+        if (psNorm.length) source = psNorm[0];
+      }
       goalNorm = { title: String(rawGoal.title || '').trim(), why: String(rawGoal.why || ''),
         areaId: String(rawGoal.areaId || ''), horizon: horizon, progressSource: source,
+        progressSources: psNorm.length ? psNorm : [source],
         milestones: _phDocMilestones(rawGoal.milestones, 'goal.milestones', api),
         measure: rawGoal.measure && typeof rawGoal.measure === 'object' ? rawGoal.measure : { items: [] },
         targetDate: String(rawGoal.targetDate || '').slice(0, 10) };

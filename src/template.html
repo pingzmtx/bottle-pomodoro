@@ -4367,6 +4367,8 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
   padding: var(--sp-12) var(--sp-14) var(--sp-10);
 }
 .lw-head-l { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.lw-when { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-6); }
+.lw-today { color: var(--text-light); font-size: var(--fs-micro); font-variant-numeric: tabular-nums; opacity: .8; }
 .lw-title {
   color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-semibold);
 }
@@ -5136,6 +5138,8 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
   font-variant-numeric: tabular-nums;
 }
 .lgrid-p.ok { color: var(--green-ink); }
+.lgrid-done { padding: var(--sp-6) var(--sp-2) 0; color: var(--text-light); font-size: var(--fs-note); font-weight: var(--fw-semibold); }
+.lgrid-add { margin-left: auto; flex: 0 0 auto; border: 0; background: transparent; color: var(--text-light); font-size: var(--fs-note); line-height: 1; padding: var(--sp-2) var(--sp-6); }
 /* 只读的往年页：整块降一点对比度，和「今年 · 计划」区分开 */
 .lgrid-theme-v, .lgrid-note-v {
   font-size: var(--fs-note); line-height: 1.65; color: var(--text);
@@ -6132,6 +6136,9 @@ body.dark-mode .lg-seg-item.on { background: var(--surface-hover); }
 .lg-pe-bseg { align-self: stretch; }
 .lg-pe-bseg .lg-seg-item { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 .lg-pe-btypes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-6); }
+.lg-pe-brule { display: flex; flex-direction: column; gap: var(--sp-8); }
+.lg-pe-wds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-4); flex: 1 1 auto; }
+.lg-pe-brule .lg-btn:disabled { opacity: .5; }
 .lg-pe-btn.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .lg-pe-bin { width: 100%; box-sizing: border-box; }
 .lg-pe-brow { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; font-size: var(--fs-caption); }
@@ -6207,6 +6214,53 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .lg-pp-banner b { font-size: var(--fs-caption); color: var(--text); line-height: 1.5; }
 .lg-pp-banner > span { font-size: var(--fs-micro); color: var(--text-light); line-height: 1.6; }
 .lg-pp-banner-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-top: var(--sp-4); }
+
+/* R8 进度口径多选：编辑弹层 chips + 卡片分块 */
+.lg-src-chips { display: flex; flex-wrap: wrap; gap: var(--sp-6); flex: 1 1 auto; }
+.lg-src-chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: var(--radius-full); padding: var(--sp-4) var(--sp-10); font-size: var(--fs-caption); }
+.lg-src-chip.on { background: var(--text); color: var(--card); border-color: var(--text); }
+.lg-src-head { margin-top: var(--sp-8); color: var(--text-light); font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
+.lg-src-blk { margin-top: var(--sp-8); padding: var(--sp-10) var(--sp-12); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.lg-src-blk-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-caption); color: var(--text-light); }
+.lg-src-blk-v { color: var(--text); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+
+/* 年度全目标奖励领取条 */
+.lg-yreward { margin: var(--sp-8) 0 0; padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); text-align: center; font-size: var(--fs-caption); color: var(--text); }
+.lg-yreward.done { color: var(--text-light); }
+.lg-yreward-btn { width: 100%; border: 0; background: transparent; color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-semibold); padding: 0; }
+
+/* 训练押金：开始弹层选项 + 阶段卡标签 */
+.lg-pm-dep { margin-top: var(--sp-8); }
+.lg-pm-depbtn { width: 100%; margin-top: var(--sp-6); padding: var(--sp-8) var(--sp-10); border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: var(--fs-caption); }
+.lg-pm-depbtn.on { border-color: var(--text); font-weight: var(--fw-semibold); }
+.lg-pm-depbtn:disabled { opacity: .5; }
+.lg-dep-tag { display: inline-block; margin-top: var(--sp-4); padding: var(--sp-2) var(--sp-8); border-radius: var(--radius-full); background: var(--surface-2); color: var(--text-light); font-size: var(--fs-micro); }
+
+/* R2 复盘记录聚合块 + R3 年复盘六屏 */
+.rec-block { margin: var(--sp-12) 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); padding: var(--sp-8) var(--sp-12); }
+.rec-block > summary { cursor: pointer; font-size: var(--fs-caption); color: var(--text-light); font-weight: var(--fw-semibold); }
+.rec-empty { padding: var(--sp-8) 0; color: var(--text-light); font-size: var(--fs-caption); }
+.rec-months { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: var(--sp-8) 0; }
+.rec-month { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: var(--radius-full); padding: var(--sp-4) var(--sp-10); font-size: var(--fs-caption); }
+.rec-month.on { background: var(--text); color: var(--card); border-color: var(--text); }
+.rec-day { padding: var(--sp-8) 0; border-top: 1px solid var(--border); }
+.rec-day-h { display: flex; align-items: center; gap: var(--sp-6); border: 0; background: transparent; color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-semibold); padding: 0; }
+.rec-day-go { margin-left: auto; color: var(--text-light); font-size: var(--fs-micro); font-weight: normal; }
+.rec-row { display: flex; gap: var(--sp-8); padding: var(--sp-4) 0; font-size: var(--fs-caption); }
+.rec-k { flex: 0 0 auto; color: var(--text-light); }
+.rec-v { flex: 1 1 auto; color: var(--text); word-break: break-word; }
+.rec-tl { display: flex; flex-direction: column; gap: var(--sp-6); }
+.rec-tl-row { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-caption); }
+.rec-tl-m { flex: 0 0 auto; font-weight: var(--fw-semibold); }
+.rec-tl-n { flex: 1 1 auto; color: var(--text-light); }
+.rec-tl-go { border: 0; background: transparent; color: var(--text); font-size: var(--fs-caption); padding: var(--sp-2) var(--sp-6); }
+.rv-goals { display: flex; flex-direction: column; gap: var(--sp-8); }
+.rv-goal { padding: var(--sp-10); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.rv-goal.done { border-color: var(--green-ink); }
+.rv-goal-t { font-size: var(--fs-note); margin-bottom: var(--sp-6); }
+.rv-goal-b { display: flex; gap: var(--sp-6); flex-wrap: wrap; }
+.rv-vbtn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: var(--radius-full); padding: var(--sp-4) var(--sp-10); font-size: var(--fs-caption); }
+.rv-vbtn.on { background: var(--text); color: var(--card); border-color: var(--text); }
 /* ---------- 6. 二级 Tab 条：日志 / 计划 / 统计三页共用同一套语言 ----------
    改前这三页各写一套：日志=1.5px 边 + 硬阴影 + 胶囊圆角，统计=1px 边 + 8px 圆角 +
    条状底边。三个页面来回切，同一个控件跳两种形态。

@@ -64,16 +64,28 @@ function lifePhaseUndoNow() {
   _phUndo = null;
   if (u.kind === 'delete') {
     if (!Array.isArray(appData.lifePhases)) appData.lifePhases = [];
+    const oldDep = u.phase && u.phase.deposit ? JSON.parse(JSON.stringify(u.phase.deposit)) : null;
     appData.lifePhases.splice(Math.min(Math.max(0, u.idx), appData.lifePhases.length), 0, u.phase);
     if (typeof untombstone === 'function') untombstone(u.phase.uid);
     if (typeof touchRecord === 'function') touchRecord(u.phase);
+    if (u.depPrev && typeof lifePhaseDepositUndoSettle === 'function') {
+      if (!lifePhaseDepositUndoSettle(u.phase.id, u.depPrev, u.depSettleTx || null)) { showToast('金币不够，撤销不了这一步'); return; }
+    }
   } else if (u.kind === 'next') {
     const arr = appData.lifePhases || [];
     const i = arr.findIndex(function (p) { return p && idEq(p.id, u.newId); });
-    if (i >= 0) arr.splice(i, 1);
+    if (i >= 0) {
+      if (typeof lifePhaseDepositRollbackStart === 'function') { if (!lifePhaseDepositRollbackStart(u.newId)) { showToast('金币不够，撤销不了这一步'); return; } }
+      arr.splice(i, 1);
+    }
     if (u.old) {
       const op = lifePhaseById(u.old.id);
-      if (op) { op.status = u.old.status; op.closedReason = u.old.closedReason; op.endedAt = u.old.endedAt; touchRecord(op); }
+      if (op) {
+        if (u.oldDepPrev && typeof lifePhaseDepositUndoSettle === 'function') {
+          if (!lifePhaseDepositUndoSettle(op.id, u.oldDepPrev, u.oldSettleTx)) { showToast('金币不够，撤销不了这一步'); return; }
+        }
+        op.status = u.old.status; op.closedReason = u.old.closedReason; op.endedAt = u.old.endedAt; touchRecord(op);
+      }
     }
   } else if (u.kind === 'goalNew') {
     /* 导入为新目标之后的撤销：整条目标 + 它的阶段一起摘掉（不留孤儿阶段）；同样补墓碑 */
@@ -105,6 +117,9 @@ function lifePhaseUndoNow() {
         tp.closedReason = u.phasePrev.closedReason;
         tp.endedAt = u.phasePrev.endedAt;
       }
+      if (u.depPrev && typeof lifePhaseDepositUndoSettle === 'function') {
+        if (!lifePhaseDepositUndoSettle(tp.id, u.depPrev, u.depSettleTx || null)) { showToast('金币不够，撤销不了这一步'); return; }
+      }
       touchRecord(tp);
     }
   } else if (u.kind === 'switch') {
@@ -118,6 +133,9 @@ function lifePhaseUndoNow() {
     if (u.old) {
       const op = lifePhaseById(u.old.id);
       if (op) {
+        if (u.old.depPrev && typeof lifePhaseDepositUndoSettle === 'function') {
+          if (!lifePhaseDepositUndoSettle(op.id, u.old.depPrev, u.old.depSettleTx || null)) { showToast('金币不够，撤销不了这一步'); return; }
+        }
         op.status = u.old.status; op.closedReason = u.old.closedReason; op.endedAt = u.old.endedAt;
         touchRecord(op);
       }
@@ -128,6 +146,9 @@ function lifePhaseUndoNow() {
       p.days = u.snap.days; p.log = u.snap.log; p.lastSettledDate = u.snap.lastSettledDate;
       touchRecord(p);
     } else if (p && (u.kind === 'end' || u.kind === 'reopen')) {
+      if (u.prev && u.prev.depPrev && typeof lifePhaseDepositUndoSettle === 'function') {
+        if (!lifePhaseDepositUndoSettle(p.id, u.prev.depPrev, u.prev.depSettleTx || null)) { showToast('金币不够，撤销不了这一步'); return; }
+      }
       p.status = u.prev.status; p.closedReason = u.prev.closedReason; p.endedAt = u.prev.endedAt;
       if (u.prev.startDate !== undefined) p.startDate = u.prev.startDate;
       if (u.prev.lastSettledDate !== undefined) p.lastSettledDate = u.prev.lastSettledDate;
@@ -150,7 +171,7 @@ function openLifePhaseModal(kind, goalId, phaseId) {
     kind: String(kind || 'next'), goalId: g.id, phaseId: ph ? ph.id : null,
     src: ph ? 'copy' : 'blank', name: '',
     totalDays: 30, graceDays: 7, pace: 'quota',
-    clearReset: false, endKind: 'closed', dayNo: 1
+    clearReset: false, endKind: 'closed', dayNo: 1, deposit: false
   };
   if (_phUi.kind === 'next') {
     _phUi.name = '阶段 ' + lifePhaseNoOf(list);
@@ -272,6 +293,9 @@ function renderLifePhaseModal() {
       h += '<div class="lg-pm-hint">休息额度用完后再漏一天，这个阶段会自动停在这里（已打的卡仍计入进度）。</div>';
     }
     h += '</div>';
+    if (typeof lifePhaseDepositChoiceHtml === 'function') {
+      h += lifePhaseDepositChoiceHtml((u.pace === 'free') ? 'free' : 'quota', spanDays, (u.pace === 'free') ? 0 : Math.min(spanDays - 1, Math.max(0, Math.round(Number(u.graceDays) || 0))));
+    }
 
     /* 影响预告：走 lifePhaseNextPlan 的 formula，不在这里另算一份 */
     if (typeof lifePhaseNextPlan === 'function') {
@@ -399,7 +423,7 @@ function lifePhaseStartNext() {
   ph.uid = newUid('ph');
   ph.createdAt = Date.now(); ph.updatedAt = Date.now();
   if (!Array.isArray(appData.lifePhases)) appData.lifePhases = [];
-  let oldBackup = null;
+  let oldBackup = null, oldDepPrev = null, oldSettleTx = null;
   const old = (res.patchOld && res.patchOld.id) ? lifePhaseById(res.patchOld.id) : null;
   if (old) {
     oldBackup = { id: old.id, status: old.status, closedReason: old.closedReason, endedAt: old.endedAt };
@@ -407,13 +431,20 @@ function lifePhaseStartNext() {
     old.closedReason = res.patchOld.closedReason;
     old.endedAt = res.patchOld.endedAt;
     touchRecord(old);
+    if (old.deposit && old.deposit.state === 'held' && typeof lifePhaseDepositSettle === 'function') {
+      oldDepPrev = JSON.parse(JSON.stringify(old.deposit));
+      lifePhaseDepositSettle(old.id, old.status === 'completed' ? 'done' : 'quit');
+      oldSettleTx = old.deposit.settleTxId || null;
+    }
   }
   appData.lifePhases.push(ph);
   touchRecord(ph);
+  let depOk = false;
+  if (u.deposit === true && typeof lifePhaseDepositOnStart === 'function') depOk = lifePhaseDepositOnStart(ph);
   saveData();
   closeLifePhaseModal();
   lifePhaseRefresh();
-  lifePhaseArmUndo({ kind: 'next', newId: ph.id, old: oldBackup }, '已开始「' + (lifePhaseTitle(ph)) + '」');
+  lifePhaseArmUndo({ kind: 'next', newId: ph.id, old: oldBackup, oldDepPrev: oldDepPrev, oldSettleTx: oldSettleTx }, '已开始「' + (lifePhaseTitle(ph)) + '」' + (depOk ? ' · 已押 100 🪙' : ''));
 }
 
 function lifePhaseClearPick(v) { if (!_phUi) return; _phUi.clearReset = String(v) === '1'; renderLifePhaseModal(); }
@@ -449,11 +480,16 @@ function lifePhaseEndDo() {
     ? lifePhaseCanAct(p, g, wantCompleted ? 'complete' : 'close', { today: lifePhaseToday() })
     : { ok: true };
   if (!can.ok) { showToast(can.message || '现在不能结束这个阶段'); return; }
-  const prev = { status: p.status, closedReason: p.closedReason, endedAt: p.endedAt };
+  const prev = { status: p.status, closedReason: p.closedReason, endedAt: p.endedAt,
+    depPrev: (p.deposit ? JSON.parse(JSON.stringify(p.deposit)) : null), depSettleTx: null };
   p.status = wantCompleted ? 'completed' : 'closed';
   p.closedReason = wantCompleted ? null : 'stopped';
   p.endedAt = lifePhaseToday();
   touchRecord(p);
+  if (p.deposit && p.deposit.state === 'held' && typeof lifePhaseDepositSettle === 'function') {
+    lifePhaseDepositSettle(p.id, wantCompleted ? 'done' : 'quit');
+    prev.depSettleTx = p.deposit.settleTxId || null;
+  }
   saveData();
   closeLifePhaseModal();
   lifePhaseRefresh();
@@ -520,7 +556,8 @@ function lifePhaseSwitchTo(phaseId, opts) {
   const plan = (typeof lifePhaseSwitchPlan === 'function') ? lifePhaseSwitchPlan(all, p.id, today, { restart: !!o.restart }) : null;
   if (!plan) { showToast('现在不能切换到这个阶段'); return; }
   const old = plan.patchOld ? lifePhaseById(plan.patchOld.id) : null;
-  const prevOld = old ? { id: old.id, status: old.status, closedReason: old.closedReason, endedAt: old.endedAt } : null;
+  const prevOld = old ? { id: old.id, status: old.status, closedReason: old.closedReason, endedAt: old.endedAt,
+    depPrev: (old.deposit ? JSON.parse(JSON.stringify(old.deposit)) : null) } : null;
   const prevTarget = { id: p.id, status: p.status, closedReason: p.closedReason, endedAt: p.endedAt,
     startDate: p.startDate, lastSettledDate: p.lastSettledDate,
     log: JSON.parse(JSON.stringify(p.log || {})) };
@@ -529,6 +566,10 @@ function lifePhaseSwitchTo(phaseId, opts) {
     old.closedReason = plan.patchOld.closedReason;
     old.endedAt = plan.patchOld.endedAt;
     touchRecord(old);
+    if (old.deposit && old.deposit.state === 'held' && typeof lifePhaseDepositSettle === 'function') {
+      lifePhaseDepositSettle(old.id, old.status === 'completed' ? 'done' : 'quit');
+      prevOld.depSettleTx = old.deposit.settleTxId || null;
+    }
   }
   p.status = plan.patchTarget.status;
   p.closedReason = plan.patchTarget.closedReason;
@@ -551,12 +592,17 @@ function lifePhaseDelete(phaseId) {
   if (!Array.isArray(appData.lifePhases)) return;
   const idx = appData.lifePhases.findIndex(function (x) { return x && idEq(x.id, p.id); });
   if (idx < 0) return;
+  let depPrev = (p.deposit ? JSON.parse(JSON.stringify(p.deposit)) : null), depSettleTx = null;
+  if (p.deposit && p.deposit.state === 'held' && typeof lifePhaseDepositSettle === 'function') {
+    lifePhaseDepositSettle(p.id, 'quit');
+    depSettleTx = p.deposit.settleTxId || null;
+  }
   appData.lifePhases.splice(idx, 1);
   if (p.uid && typeof tombstone === 'function') tombstone(p.uid, 'ph');
   if (_phEdit && idEq(_phEdit.id, p.id)) closeLifePhaseEditModal();
   saveData();
   lifePhaseRefresh();
-  lifePhaseArmUndo({ kind: 'delete', phase: p, idx: idx }, '阶段已删除');
+  lifePhaseArmUndo({ kind: 'delete', phase: p, idx: idx, depPrev: depPrev, depSettleTx: depSettleTx }, '阶段已删除');
 }
 
 /* ---------- 阶段编辑（名称 / 模式 / 天数 / 周循环 / 宽限 + 按天折叠的任务） ---------- */
@@ -571,12 +617,13 @@ function openLifePhaseEdit(phaseId) {
     id: p.id, name: String(p.name || ''), mode: 'sequence',
     totalDays: total, graceDays: Math.max(0, Number(p.graceDays) || 0),
     pace: (typeof lifePhasePace === 'function') ? lifePhasePace(p) : 'quota',
+    startDate: String(p.startDate || '').slice(0, 10),
     days: days, openDay: days.length ? 0 : -1,
     setOpen: false, page: 0, showAll: false,
     selectMode: false, sel: {},
     batchOpen: false,
     batch: { mode: 'new', type: 'focus', title: '', text: '', prompt: '', minutes: 25, url: '', required: true,
-      from: 1, to: Math.min(days.length, 5), startNo: 1, step: 1, srcDay: 1 }
+      rule: { mode: 'daily', weekdays: [], interval: 2 }, ruleFrom: 1, startNo: 1, step: 1, srcDay: 1 }
   };
   renderLifePhaseEditModal();
   showModal('lifePhaseEditModal');
@@ -612,6 +659,15 @@ function lifePhaseSaveEdit() {
     };
   });
   const maxLen = (typeof PHASE_NAME_MAX === 'number') ? PHASE_NAME_MAX : 40;
+  if (p.deposit && p.deposit.state === 'held') {
+    const daysN = (d.days || []).length;
+    const paceNew = (d.pace === 'free') ? 'free' : 'quota';
+    if (daysN !== (Number(p.totalDays) || 0) || Math.round(Number(d.graceDays) || 0) !== (Number(p.graceDays) || 0)
+        || paceNew !== (typeof lifePhasePace === 'function' ? lifePhasePace(p) : 'quota')) {
+      showToast('押金期间不能改天数或节奏');
+      return;
+    }
+  }
   p.name = String(d.name || '').trim().slice(0, maxLen) || lifePhaseTitle(p);
   p.mode = 'sequence';
   p.weekdays = [];

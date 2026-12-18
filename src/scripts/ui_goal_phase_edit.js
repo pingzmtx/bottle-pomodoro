@@ -3,7 +3,7 @@
  * 为什么单独拆：ui_goal_phase.js 已经顶到 800 行红线，渲染细节独立成文件；
  * 状态仍读 ui_goal_phase.js 的 _phEdit（同一 script 槽顺序拼接，同一个顶层变量）。
  * 批量添加支持「选天数范围 + 标题 # 编号」；删除支持多选，改的是草稿，点保存才落库。
- * 函数索引（TOC）：_phNewTaskId/_phEditTaskHtml/_phpBatchPanel/renderLifePhaseEditModal/lifePhaseEditName/lifePhaseEditToggleSet/lifePhaseEditDaysStep/lifePhaseEditGraceStep/lifePhaseEditPage/lifePhaseEditShowAll/lifePhaseEditPace/lifePhaseEditDays（+19 更多）
+ * 函数索引（TOC）：_phNewTaskId/_phEditTaskHtml/_phBatchAnchor/_phBatchRuleOf/_phBatchPick/_phBatchDaysText/_phpBatchPanel/renderLifePhaseEditModal/lifePhaseEditName/lifePhaseEditToggleSet/lifePhaseEditDaysStep/lifePhaseEditGraceStep（+27 更多）
  * ============================================================ */
 function _phNewTaskId() { return 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
@@ -39,14 +39,42 @@ function _phEditTaskHtml(i, j, t) {
   return h;
 }
 
-/* 批量面板：新建任务（标题模板 # 编号）/ 复制某一天 → 选第 A 天到第 B 天 */
+/* 批量面板：新建任务（标题模板 # 编号）/ 复制某一天 → 按重复规则选天（R9 复用 pure_core 规则运算） */
+function _phBatchAnchor() {
+  const sd = (_phEdit && _phEdit.startDate) ? String(_phEdit.startDate).slice(0, 10) : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(sd) ? sd : ((typeof getTodayStr === 'function') ? getTodayStr() : '');
+}
+function _phBatchRuleOf(b) {
+  const r = (b && b.rule) || {};
+  const mode = ['daily', 'weekdays', 'weekly', 'interval'].indexOf(r.mode) >= 0 ? r.mode : 'daily';
+  const out = { mode: mode };
+  if (mode === 'weekly') out.weekdays = Array.isArray(r.weekdays) ? r.weekdays.slice() : [];
+  if (mode === 'interval') out.interval = Math.min(365, Math.max(1, Math.round(Number(r.interval) || 2)));
+  return out;
+}
+/* 面板规则 → 命中的训练日序号（1 起）；间隔模式的起点换算成 anchor 偏移 */
+function _phBatchPick(b) {
+  const n = Math.max(1, ((_phEdit && _phEdit.days) || []).length);
+  const rule = _phBatchRuleOf(b);
+  const base = _phBatchAnchor();
+  let eff = rule;
+  if (rule.mode === 'interval') {
+    const from = Math.min(n, Math.max(1, Math.round(Number(b && b.ruleFrom) || 1)));
+    eff = Object.assign({}, rule, { anchor: (typeof addDaysStr === 'function') ? addDaysStr(base, from - 1) : base });
+  }
+  return (typeof lifeBatchPickDays === 'function') ? lifeBatchPickDays(eff, n, base) : [];
+}
+function _phBatchDaysText(picked) {
+  const head = picked.slice(0, 6).join('、');
+  return picked.length > 6 ? (head + ' … 共 ' + picked.length + ' 天') : head;
+}
 function _phpBatchPanel(d) {
   const b = d.batch || {};
   const days = d.days || [];
   const n = Math.max(1, days.length);
   const clampD = function (v) { return Math.min(n, Math.max(1, Math.round(Number(v) || 1))); };
-  const from = clampD(b.from), to = clampD(b.to);
-  const lo = Math.min(from, to), hi = Math.max(from, to);
+  const r = _phBatchRuleOf(b);
+  const picked = _phBatchPick(b);
   let h = '<div class="lg-pe-bp">';
   h += '<div class="lg-seg-group lg-pe-bseg">'
     + '<button class="lg-seg-item' + (b.mode !== 'copy' ? ' on' : '') + '" data-act="lifePhaseEditBatchMode" data-args=\'["new"]\'>新建任务</button>'
@@ -85,22 +113,40 @@ function _phpBatchPanel(d) {
       + '<input class="lg-pm-num lg-pe-bnum" type="number" inputmode="numeric" min="0" max="9999" value="' + sn + '"'
       + ' data-change="lifePhaseEditBatchNum" data-change-args=\'["startNo","@value"]\'>'
       + '<span class="lg-pm-hint">' + (hasHash
-        ? ('第 ' + lo + ' 天 = ' + sn + '，第 ' + hi + ' 天 = ' + (sn + (hi - lo)) + '（每天 +1）')
+        ? (picked.length ? ('第 ' + picked[0] + ' 天 = ' + sn + '，按命中顺序每天 +1') : '这个规则还没命中任何一天')
         : '标题里写 # 才会自动编号') + '</span></div>';
   }
-  h += '<div class="lg-pe-brow"><span class="lg-pm-lab">加到第</span>'
-    + '<input class="lg-pm-num lg-pe-bnum" type="number" inputmode="numeric" min="1" max="' + n + '" value="' + from + '"'
-    + ' data-change="lifePhaseEditBatchNum" data-change-args=\'["from","@value"]\'>'
-    + '<span class="lg-pm-lab">天 到第</span>'
-    + '<input class="lg-pm-num lg-pe-bnum" type="number" inputmode="numeric" min="1" max="' + n + '" value="' + to + '"'
-    + ' data-change="lifePhaseEditBatchNum" data-change-args=\'["to","@value"]\'>'
-    + '<span class="lg-pm-lab">天</span></div>';
-  h += '<div class="lg-pe-bquick">'
-    + '<button class="lg-linkbtn" data-act="lifePhaseEditBatchRange" data-args=\'["all"]\'>全部 ' + n + ' 天</button>'
-    + '<button class="lg-linkbtn" data-act="lifePhaseEditBatchRange" data-args=\'["first5"]\'>前 5 天</button>'
-    + '<span class="lg-pm-hint">将写入第 ' + lo + '–' + hi + ' 天（共 ' + (hi - lo + 1) + ' 天）</span></div>';
-  h += '<button class="lg-btn primary lg-pe-bapply" data-act="lifePhaseEditBatchApply">'
-    + (b.mode === 'copy' ? ('复制到第 ' + lo + '–' + hi + ' 天') : ('添加到第 ' + lo + '–' + hi + ' 天')) + '</button>';
+  h += '<div class="lg-pe-brule">';
+  h += '<div class="lg-pe-btypes">';
+  [['daily', '每天'], ['weekdays', '工作日'], ['weekly', '每周几'], ['interval', '每隔 N 天']].forEach(function (it) {
+    h += '<button class="lg-pe-btn' + (r.mode === it[0] ? ' on' : '') + '" data-act="lifePhaseEditBatchRuleMode" data-args=\'[' + JSON.stringify(it[0]) + ']\'>' + it[1] + '</button>';
+  });
+  h += '</div>';
+  if (r.mode === 'weekly') {
+    h += '<div class="lg-pe-brow"><span class="lg-pm-lab">星期</span><div class="lg-pe-wds">';
+    for (let i = 1; i <= 7; i++) {
+      h += '<button class="lg-pe-btn' + (r.weekdays.indexOf(i) >= 0 ? ' on' : '') + '" data-act="lifePhaseEditBatchRuleWd" data-args=\'[' + i + ']\'>'
+        + REPEAT_WEEK_CN[i - 1] + '</button>';
+    }
+    h += '</div></div>';
+  } else if (r.mode === 'interval') {
+    h += '<div class="lg-pe-brow"><span class="lg-pm-lab">从第</span>'
+      + '<input class="lg-pm-num lg-pe-bnum" type="number" inputmode="numeric" min="1" max="' + n + '" value="' + clampD(b.ruleFrom) + '"'
+      + ' data-change="lifePhaseEditBatchRuleFrom" data-change-args=\'["@value"]\'>'
+      + '<span class="lg-pm-lab">天起，每隔</span>'
+      + '<input class="lg-pm-num lg-pe-bnum" type="number" inputmode="numeric" min="1" max="365" value="' + r.interval + '"'
+      + ' data-change="lifePhaseEditBatchRuleIv" data-change-args=\'["@value"]\'>'
+      + '<span class="lg-pm-lab">天</span></div>';
+  }
+  h += '<div class="lg-pe-bquick"><span class="lg-pm-hint">' + (picked.length
+    ? ('将写入第 ' + _phBatchDaysText(picked) + ' 天（共 ' + picked.length + ' 天）')
+    : ('这 ' + n + ' 天里一天也没命中' + (r.mode === 'weekly' ? '，先勾上星期几' : ''))) + '</span></div>';
+  h += '<div class="lg-pe-bquick"><span class="lg-pm-hint">星期按阶段开始日换算；漏练顺延后，序号对应的星期会跟着挪</span></div>';
+  h += '</div>';
+  h += picked.length
+    ? '<button class="lg-btn primary lg-pe-bapply" data-act="lifePhaseEditBatchApply">'
+      + (b.mode === 'copy' ? ('复制到第 ' + _phBatchDaysText(picked) + ' 天（共 ' + picked.length + ' 天）') : ('添加到第 ' + _phBatchDaysText(picked) + ' 天（共 ' + picked.length + ' 天）')) + '</button>'
+    : '<button class="lg-btn primary lg-pe-bapply" disabled>' + (b.mode === 'copy' ? '复制' : '添加') + '（先选天）</button>';
   h += '</div>';
   return h;
 }
@@ -358,16 +404,45 @@ function lifePhaseEditBatchNum(key, v) {
   const b = _phEdit.batch;
   const n = Math.max(1, (_phEdit.days || []).length);
   const num = Math.round(Number(v) || 0);
-  if (key === 'from' || key === 'to' || key === 'srcDay') b[key] = Math.min(n, Math.max(1, num || 1));
+  if (key === 'srcDay') b[key] = Math.min(n, Math.max(1, num || 1));
   else if (key === 'startNo') b.startNo = Math.min(9999, Math.max(0, num));
   else if (key === 'minutes') b.minutes = Math.min(180, Math.max(5, num || 25));
   renderLifePhaseEditModal();
 }
-function lifePhaseEditBatchRange(kind) {
+function _phBatchRule() {
+  if (!_phEdit.batch.rule || typeof _phEdit.batch.rule !== 'object') _phEdit.batch.rule = { mode: 'daily', weekdays: [], interval: 2 };
+  return _phEdit.batch.rule;
+}
+function lifePhaseEditBatchRuleMode(v) {
+  if (!_phEdit) return;
+  const r = _phBatchRule();
+  const m = ['daily', 'weekdays', 'weekly', 'interval'].indexOf(String(v)) >= 0 ? String(v) : 'daily';
+  r.mode = m;
+  if (m === 'weekly') { if (!Array.isArray(r.weekdays)) r.weekdays = []; }
+  if (m === 'interval') r.interval = Math.min(365, Math.max(1, Math.round(Number(r.interval) || 2)));
+  renderLifePhaseEditModal();
+}
+function lifePhaseEditBatchRuleWd(w) {
+  if (!_phEdit) return;
+  const r = _phBatchRule();
+  const n = Math.round(Number(w) || 0);
+  if (n < 1 || n > 7) return;
+  if (!Array.isArray(r.weekdays)) r.weekdays = [];
+  const i = r.weekdays.indexOf(n);
+  if (i >= 0) r.weekdays.splice(i, 1); else r.weekdays.push(n);
+  r.weekdays.sort(function (a, b) { return a - b; });
+  renderLifePhaseEditModal();
+}
+function lifePhaseEditBatchRuleIv(v) {
+  if (!_phEdit) return;
+  const r = _phBatchRule();
+  r.interval = Math.min(365, Math.max(1, Math.round(Number(v) || 2)));
+  renderLifePhaseEditModal();
+}
+function lifePhaseEditBatchRuleFrom(v) {
   if (!_phEdit) return;
   const n = Math.max(1, (_phEdit.days || []).length);
-  if (String(kind) === 'all') { _phEdit.batch.from = 1; _phEdit.batch.to = n; }
-  else { _phEdit.batch.from = 1; _phEdit.batch.to = Math.min(n, 5); }
+  _phEdit.batch.ruleFrom = Math.min(n, Math.max(1, Math.round(Number(v) || 1)));
   renderLifePhaseEditModal();
 }
 function lifePhaseEditBatchApply() {
@@ -376,17 +451,16 @@ function lifePhaseEditBatchApply() {
   const days = _phEdit.days || [];
   if (!days.length) return;
   const n = days.length;
-  let from = Math.min(n, Math.max(1, Math.round(Number(b.from) || 1)));
-  let to = Math.min(n, Math.max(1, Math.round(Number(b.to) || 1)));
-  if (from > to) { const tmp = from; from = to; to = tmp; }
-  const idxs = [];
-  for (let i = from - 1; i <= to - 1; i++) idxs.push(i);
+  const picked = _phBatchPick(b);
+  if (!picked.length) { showToast('这个规则还没命中任何一天'); return; }
+  const idxs = picked.map(function (k) { return k - 1; });
   if (b.mode === 'copy') {
     const sIdx = Math.min(n, Math.max(1, Math.round(Number(b.srcDay) || 1))) - 1;
     const src = days[sIdx] || {};
     const srcTasks = Array.isArray(src.tasks) ? src.tasks : [];
     if (!srcTasks.length && !String(src.title || '').trim()) { showToast('第 ' + (sIdx + 1) + ' 天还没有内容'); return; }
     idxs.forEach(function (i) {
+      if (i === sIdx) return;
       const day = days[i];
       if (!Array.isArray(day.tasks)) day.tasks = [];
       srcTasks.forEach(function (t) {
@@ -395,9 +469,9 @@ function lifePhaseEditBatchApply() {
       if (!String(day.title || '').trim() && src.title) day.title = src.title;
     });
     _phEdit.batchOpen = false;
-    _phEdit.openDay = from - 1;
+    _phEdit.openDay = idxs[0];
     renderLifePhaseEditModal();
-    showToast('已把第 ' + (sIdx + 1) + ' 天复制到第 ' + from + '–' + to + ' 天');
+    showToast('已把第 ' + (sIdx + 1) + ' 天复制到第 ' + _phBatchDaysText(picked) + ' 天（共 ' + picked.length + ' 天）');
     return;
   }
   const ty = ['text', 'write', 'focus', 'link'].indexOf(String(b.type)) >= 0 ? String(b.type) : 'focus';
@@ -416,9 +490,9 @@ function lifePhaseEditBatchApply() {
     });
   });
   _phEdit.batchOpen = false;
-  _phEdit.openDay = from - 1;
+  _phEdit.openDay = idxs[0];
   renderLifePhaseEditModal();
-  showToast('已添加到第 ' + from + '–' + to + ' 天（共 ' + idxs.length + ' 天）');
+  showToast('已添加到第 ' + _phBatchDaysText(picked) + ' 天（共 ' + picked.length + ' 天）');
 }
 /* ---------- 多选删除天数（改草稿，保存后生效；log 一并重排） ---------- */
 function lifePhaseEditSelectToggle() {

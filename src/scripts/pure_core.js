@@ -86,7 +86,9 @@ const COIN_TX_TYPES = {
   redeem: '奖励兑换',
   undo: '撤销回滚',
   migrate: '数据迁移',
-  misc: '其他'
+  misc: '其他',
+  goal: '目标奖励',
+  train: '训练挑战'
 };
 function coinTxTypeLabel(type) {
   return COIN_TX_TYPES[String(type)] || String(type || '其他');
@@ -3603,7 +3605,6 @@ function outboxMerge(list, uid, kind, op, at, cap) {
     diaryOverviewParts: diaryOverviewParts,
     DIARY_FIELD_SPEC: DIARY_FIELD_SPEC,
     getTodayStr: getTodayStr,
-    getTodayStr: getTodayStr,
     fmtTime: fmtTime,
     getDateStr: getDateStr,
     calcPomos: calcPomos,
@@ -3770,7 +3771,6 @@ function outboxMerge(list, uid, kind, op, at, cap) {
     fmtTomatoNum: fmtTomatoNum,
     pomosToMinutes: pomosToMinutes,
     fmtHM: fmtHM,
-    fmtTime: fmtTime,
     fmtClockHM: fmtClockHM,
     clockHour12: clockHour12,
     setHour12: setHour12,
@@ -3848,8 +3848,7 @@ function outboxMerge(list, uid, kind, op, at, cap) {
     mergeSetMap: mergeSetMap,
     _canon: _canon,
     _tiePick: _tiePick,
-    DIARY_NON_TEXT_KEYS: DIARY_NON_TEXT_KEYS,
-    diaryOverviewParts: diaryOverviewParts
+    DIARY_NON_TEXT_KEYS: DIARY_NON_TEXT_KEYS
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

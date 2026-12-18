@@ -23,13 +23,13 @@ function lifeGoalCardPlanInfo(g, ctx, TF, prog) {
 /* 元信息行尾标：非训练口径保持「待衡量」；训练口径换成「训练进度」，还没开始就写「待开始训练」 */
 function lifeGoalCardMetaTail(g, ctx, TF, prog, opts) {
   const o = opts || {};
-  if (g.progressSource === 'plan') {
+  if ((TF && TF.lifeGoalHasSource) ? TF.lifeGoalHasSource(g, 'plan') : g.progressSource === 'plan') {
     const info = lifeGoalCardPlanInfo(g, ctx, TF, prog);
     let h = '<span class="lg-need">训练进度</span>';
     if (!info.active && !info.counted) h += '<span class="lg-need">待开始训练</span>';
     return h;
   }
-  if (g.progressSource === 'habit') return '';
+  if ((TF && TF.lifeGoalHasSource) ? TF.lifeGoalHasSource(g, 'habit') : g.progressSource === 'habit') return '';
   if (o.needMeasure) {
     return '<span class="lg-need" title="点开目标，设一个衡量方式（里程碑 / 数值 / 习惯），才有进度可看">待衡量</span>';
   }

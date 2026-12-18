@@ -337,6 +337,7 @@ function renderLifeGoals() {
   html += '<button class="lg-add" data-act="openLifeGoalModal" data-args=\'["__new__"]\' title="新建目标">＋</button>';
   html += '</div>';
   html += '</div>';
+  if (typeof lifeYearRewardHtml === 'function') html += lifeYearRewardHtml();
 
   /* --- 手账四页：放在页顶的 #lifeHub，不在这里 ---
      ★ 同一个坑踩了三次：
@@ -670,8 +671,16 @@ function toggleLifeDone() {
 function lifeGoalCardHtml(g, ctx, TF) {
   const prog = TF ? TF.lifeGoalProgress(g, ctx) : { pct: null, measured: false };
   /* 训练目标整卡走方案 A（白卡 + 进度条 + 内嵌今日任务），不再套普通目标卡壳子 */
-  if (g.progressSource === 'plan' && typeof lifeGoalPlanCardHtml === 'function') {
-    return lifeGoalPlanCardHtml(g, ctx, TF, prog);
+  if (((TF && TF.lifeGoalHasSource) ? TF.lifeGoalHasSource(g, 'plan') : g.progressSource === 'plan') && typeof lifeGoalPlanCardHtml === 'function') {
+    var _pw = lifeGoalPlanCardHtml(g, ctx, TF, prog);
+    var _sr2 = (window.TFGoal && TFGoal.lifeGoalSources) ? TFGoal.lifeGoalSources(g) : ['plan'];
+    if (_sr2.length > 1 && typeof lifeGoalSourceBlockHtml === 'function') {
+      var _ex = '';
+      _sr2.forEach(function (sk) { if (sk !== 'plan') _ex += lifeGoalSourceBlockHtml(g, ctx, sk); });
+      var _ci = _pw.lastIndexOf('</div>');
+      if (_ci >= 0) _pw = _pw.slice(0, _ci) + _ex + _pw.slice(_ci);
+    }
+    return _pw;
   }
   const timePct = TF ? TF.lifeGoalTimePct(g, ctx) : null;
   const pace = TF ? TF.lifeGoalPace(prog, timePct) : null;
@@ -699,7 +708,7 @@ function lifeGoalCardHtml(g, ctx, TF) {
      原来各占一行 —— 领域一行、空一行、卡片结束，三张未测量的目标就是六行
      同样的灰字，整屏读下来只有「事业」「健康」「成长」三个词。
      现在一张卡两行：标题、领域 + 状态。 */
-  const needMeasure = !isSomeday && !isPast && !prog.measured && g.progressSource !== 'habit' && (!g.status || g.status === 'active');
+  const needMeasure = !isSomeday && !isPast && !prog.measured && !((TF && TF.lifeGoalHasSource) ? TF.lifeGoalHasSource(g, 'habit') : g.progressSource === 'habit') && (!g.status || g.status === 'active');
   const _mt = lifeGoalCardMetaTail(g, ctx, TF, prog, { needMeasure: needMeasure });
   if (area || _mt) {
     h += '<div class="lg-metarow">';
@@ -712,8 +721,10 @@ function lifeGoalCardHtml(g, ctx, TF) {
      ★ 「已达成」徽章旁边跟一条 50% 的进度条，两个数字互相打脸：
        要么是还没做完（那就不该标达成），要么是达成了而里程碑没勾全（那这句 50% 是假的）。
        卡片这里说「做成了」，进度留给往年的展厅去交代。 */
-  if (!isSomeday && g.status !== 'achieved') {
-    if (g.progressSource === 'habit') {
+  const _multi = (window.TFGoal && TFGoal.lifeGoalSources) ? TFGoal.lifeGoalSources(g) : [g.progressSource || 'milestone'];
+  const _msOnly = _multi.length === 1 && _multi[0] === 'milestone';
+  if (!isSomeday && g.status !== 'achieved' && _multi.length === 1) {
+    if (_multi[0] === 'habit') {
       h += (typeof lifeHabitCountHtml === 'function') ? lifeHabitCountHtml(prog) : '';
     } else if (prog.measured) {
       h += '<div class="lg-track">';
@@ -776,7 +787,7 @@ function lifeGoalCardHtml(g, ctx, TF) {
       }
       /* 里程碑直接摊在卡片上、就地可勾 —— 像子任务那样。
          原来必须点进弹窗才能打勾，等于把最常用的动作藏进了二级页面。 */
-      if ((g.progressSource || 'milestone') === 'milestone') {
+      if (_msOnly) {
         const msAll = (g.milestones || []).filter(function (m) { return m && typeof m === 'object'; });
         const undone = msAll.filter(function (m) { return !m.done; });
         const _expanded = !!_lgMsExpand[g.id];
@@ -865,6 +876,12 @@ function lifeGoalCardHtml(g, ctx, TF) {
   /* 「为什么做这件事」沉到卡片底部：
      它是给「动摇的时候」看的，不是每次打开都要读的一行。放标题下面会和白占一行，
      而且抢走进度条的注意力。 */
+  if (_multi.length > 1 && typeof lifeGoalSourceBlockHtml === 'function') {
+    _multi.forEach(function (sk) {
+      if (sk === _multi[0]) return;
+      h += lifeGoalSourceBlockHtml(g, ctx, sk);
+    });
+  }
   if (g.why) h += '<div class="lg-why">' + escapeHtml(g.why) + '</div>';
   if (_lgSortMode) {
     h += '<span class="lg-sort-handle" title="按住拖动排序"><i></i><i></i><i></i></span>';
@@ -886,6 +903,10 @@ function openLifeGoalModal(id, presetArea, presetTitle) {
   if (id === '__new__') {
     _lifeGoalEditing = '__new__';
     const today = getTodayStr();
+    /* 未来年九宫格（_lifeGridYear 是下一年）里新建目标：起止日期落到那一年 */
+    const _fy = (typeof _lifeGridYear !== 'undefined' && _lifeGridYear) ? String(_lifeGridYear) : '';
+    const _frange = (/^\d{4}$/.test(_fy) && Number(_fy) > Number(today.slice(0, 4)))
+      ? { start: _fy + '-01-01', end: _fy + '-12-31' } : { start: today, end: today.slice(0, 4) + '-12-31' };
     _lifeGoalDraft = {
       id: null,
       title: presetTitle || '',
@@ -897,9 +918,10 @@ function openLifeGoalModal(id, presetArea, presetTitle) {
         || (appData.lifeAreas[0] && appData.lifeAreas[0].id) || 'area_health',
       horizon: 'year',
       status: 'active',
-      startDate: today,
-      targetDate: today.slice(0, 4) + '-12-31',
+      startDate: _frange.start,
+      targetDate: _frange.end,
       progressSource: 'milestone',
+      progressSources: ['milestone'],
       milestones: [],
       measure: { items: [] },
       habitId: null,
@@ -912,6 +934,9 @@ function openLifeGoalModal(id, presetArea, presetTitle) {
     _lifeGoalEditing = g.id;
     _lifeGoalDraft = JSON.parse(JSON.stringify(g));
     if (!_lifeGoalDraft.measure) _lifeGoalDraft.measure = { items: [] };
+    if (!Array.isArray(_lifeGoalDraft.progressSources)) {
+      _lifeGoalDraft.progressSources = (window.TFGoal && TFGoal.lifeGoalSources) ? TFGoal.lifeGoalSources(_lifeGoalDraft) : [_lifeGoalDraft.progressSource || 'milestone'];
+    }
     if (!Array.isArray(_lifeGoalDraft.milestones)) _lifeGoalDraft.milestones = [];
   }
   renderLifeGoalModal();
@@ -1032,93 +1057,7 @@ function renderLifeGoalModal() {
     h += '<div class="lg-help lg-help--pad">人生愿望不画进度条 —— 它只有「还没实现 / 已实现」两种状态。</div>';
   } else {
     h += '<div class="lg-form">';
-    h += '<div class="lg-row"><span class="lg-row-k">怎么算</span>'
-      + segGroup([
-        { key: 'progressSource', k: 'milestone', label: '里程碑' },
-        { key: 'progressSource', k: 'measure', label: '数值' },
-        { key: 'progressSource', k: 'habit', label: '习惯' },
-        { key: 'progressSource', k: 'plan', label: '训练' },
-        { key: 'progressSource', k: 'manual', label: '手动' }
-      ], d.progressSource || 'milestone', 'lifeGoalDraftSet')
-      + '</div>';
-
-    if (d.progressSource === 'milestone') {
-      (d.milestones || []).forEach(function (m, i) {
-        h += '<div class="lg-row lg-row--tight">'
-          + '<button class="lg-tick' + (m.done ? ' on' : '') + '" data-act="lifeGoalDraftToggleMs" data-args=\'' + JSON.stringify([i]) + '\'>'
-          + (m.done ? '✓' : '') + '</button>'
-          + '<span class="lg-row-v lg-row-v--left">' + escapeHtml(m.text || '') + '</span>'
-          + '<button class="lg-x" data-act="lifeGoalDraftDelMs" data-args=\'' + JSON.stringify([i]) + '\'>×</button>'
-          + '</div>';
-      });
-      h += '<div class="lg-row">'
-        + '<input class="lg-row-v lg-row-v--left lg-inline" id="lgNewMs" placeholder="加一条，例如：连续 20 天健身"'
-        + ' data-keydown="lifeGoalDraftAddMs" data-keys="Enter">'
-        + '<button class="lg-mini" data-act="lifeGoalDraftAddMs">加</button>'
-        + '</div>';
-    } else if (d.progressSource === 'measure') {
-      (d.measure.items || []).forEach(function (m, i) {
-        h += '<div class="lg-row lg-row--stack">'
-          + '<div class="lg-measure-top">'
-          + '<input class="lg-row-in lg-measure-name" value="' + escapeHtml(m.name || '') + '" placeholder="指标名（体脂率）"'
-          + ' data-input="lifeGoalDraftMeasure" data-input-args=\'' + JSON.stringify([i, 'name', '@value']) + '\'>'
-          + '<button class="lg-x" data-act="lifeGoalDraftDelMeasure" data-args=\'' + JSON.stringify([i]) + '\'>×</button>'
-          + '</div>'
-          + '<div class="lg-measure-nums">'
-          + '<label class="lg-measure-cell"><span>起</span><input type="number" step="any" value="' + (m.from === null || m.from === undefined ? '' : m.from) + '" placeholder="—"'
-          + ' data-input="lifeGoalDraftMeasure" data-input-args=\'' + JSON.stringify([i, 'from', '@value']) + '\'></label>'
-          + '<label class="lg-measure-cell"><span>当前</span><input type="number" step="any" value="' + (m.current === null || m.current === undefined ? '' : m.current) + '" placeholder="—"'
-          + ' data-input="lifeGoalDraftMeasure" data-input-args=\'' + JSON.stringify([i, 'current', '@value']) + '\'></label>'
-          + '<label class="lg-measure-cell"><span>目标</span><input type="number" step="any" value="' + (m.to === null || m.to === undefined ? '' : m.to) + '" placeholder="—"'
-          + ' data-input="lifeGoalDraftMeasure" data-input-args=\'' + JSON.stringify([i, 'to', '@value']) + '\'></label>'
-          + '</div></div>';
-      });
-      h += '<div class="lg-row"><button class="lg-mini" data-act="lifeGoalDraftAddMeasure">＋ 加一项指标</button></div>';
-    } else if (d.progressSource === 'habit') {
-      const habits = appData.habits || [];
-      if (!habits.length) {
-        h += '<div class="lg-row"><span class="lg-row-v lg-row-v--left lg-row-v--muted">还没有习惯，先去「习惯」页建一个</span></div>';
-      } else {
-        /* ★ 原来这里只有一行「关联 [不习惯 ▾]」+ 一句「按每周 N 次折算，和习惯页一致」。
-           用户看不懂：关联是什么？折算是谁算、算出来多少？
-           现在选完直接把算式摆出来 —— 哪一段、多少次、打了几次、几%。
-           说不清的东西，就别只用一句话带过。 */
-        h += '<div class="lg-row"><span class="lg-row-k">跟哪个习惯走</span>'
-          + '<select class="lg-row-v lg-select" data-change="lifeGoalDraftSelectHabit" data-change-args=\'["@value"]\'>'
-          + '<option value="">不关联</option>';
-        habits.forEach(function (hb) {
-          const sel = String(d.habitId) === String(hb.id) ? ' selected' : '';
-          h += '<option value="' + escapeHtml(String(hb.id)) + '"' + sel + '>' + escapeHtml(hb.name || '') + '</option>';
-        });
-        h += '</select></div>';
-        h += habitLinkPreviewHtml(d, habits);
-      }
-    } else if (d.progressSource === 'plan') {
-      /* 训练口径：进度 = 阶段打卡天数 ÷ 阶段计划天数（公式在 goal_phases/plan 分支，这里只说明）。
-         0 阶段也允许保存 —— 阶段在详情里的「开始训练」开，不在这里预填 30 天空壳。 */
-      h += '<div class="lg-row"><span class="lg-row-v lg-row-v--left">进度 = 阶段打卡 ÷ 阶段计划</span></div>';
-    } else {
-      h += '<div class="lg-row lg-row--stack">'
-        + '<input class="lg-range" type="range" min="0" max="100" step="5" value="' + (Number(d.manualPct) || 0) + '"'
-        + ' data-input="lifeGoalDraftInput" data-input-args=\'["manualPct","@value"]\'>'
-        + '<div class="lg-range-num"><span id="lgManualNum">' + (Number(d.manualPct) || 0) + '%</span></div>'
-        + '</div>';
-    }
-    h += '</div>';
-
-    /* 说明文案放在表单外，iOS 用 footnote 解释 */
-    if (d.progressSource === 'milestone' && !(d.milestones || []).length) {
-      h += '<div class="lg-help lg-help--pad">至少加一条，否则显示「未测量」</div>';
-    } else if (d.progressSource === 'measure') {
-      h += '<div class="lg-help lg-help--pad">留空 = 还没测，不算 0%</div>';
-    } else if (d.progressSource === 'habit') {
-      /* 说明已经在 select 下面用算式说过了（habitLinkPreviewHtml），
-         这里不再补一句「按每周 N 次折算」—— 一句没有数字的解释等于没解释。 */
-    } else if (d.progressSource === 'manual') {
-      h += '<div class="lg-help lg-help--pad">自己估个进度</div>';
-    } else if (d.progressSource === 'plan') {
-      h += '<div class="lg-help lg-help--pad">进度 = 已打卡天数 ÷ 计划天数。保存后可以直接开始第一阶段。</div>';
-    }
+    h += lifeGoalSourceEditHtml(d);
 
     /* 季度检查点：只有年度目标有，放在表单最底部（它是三个月看一次的东西，
        不该占住「每天都要改的进度」上面那块位置）。由 01eF 渲染，
@@ -1330,7 +1269,9 @@ function saveLifeGoal() {
   g.status = d.status || 'active';
   g.startDate = d.startDate || getTodayStr();
   g.targetDate = g.horizon === 'someday' ? null : (d.targetDate || null);
-  g.progressSource = d.progressSource || 'milestone';
+  const _gs = (window.TFGoal && TFGoal.lifeGoalSources) ? TFGoal.lifeGoalSources(d) : [d.progressSource || 'milestone'];
+  g.progressSources = _gs;
+  g.progressSource = _gs[0];
   /* 里程碑 / 指标只存当前方式需要的，避免三种数据互相干扰 */
   g.milestones = (d.milestones || []).filter(function (m) { return m && String(m.text || '').trim(); });
   g.measure = { items: ((d.measure && d.measure.items) || []).filter(function (m) {
@@ -1541,7 +1482,7 @@ function setTodoLifeGoal(todoId, goalId) {
  *      本来就不该按 20 条结算 —— 那是一次补录，不是 20 次完成。
  *   ③ 树没种就不给：coinEarn 自己会挡，这里不重复判断。
  */
-const LIFE_MS_COIN = 3;
+const LIFE_MS_COIN = 10;
 const LIFE_MS_COIN_DAILY_MAX = 4;
 
 function lifeMilestoneCoin(g, m) {
@@ -1651,9 +1592,13 @@ function settleLifeGoal(id, status) {
   if (!g) return;
   const prev = g.status || 'active';
   if (prev === status) { showToast('它已经是这个状态了'); return; }
-  g.status = status;
-  g.settledAt = Date.now();
-  g.updatedAt = Date.now();
+  if (typeof lifeGoalSetVerdict === 'function') {
+    lifeGoalSetVerdict(id, status === 'achieved' ? 'achieved' : (status === 'dropped' ? 'dropped' : 'active'), { from: 'settle' });
+  } else {
+    g.status = status;
+    g.settledAt = Date.now();
+    g.updatedAt = Date.now();
+  }
   /* 了结后这条目标会从三段里搬进折叠条 —— 如果折叠条是收着的，
      用户眼前只是「卡片凭空没了」。所以主动展开一次：让结果落在看得见的地方，
      比弹个 toast 说「已收进已达成」有用得多。 */

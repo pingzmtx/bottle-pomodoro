@@ -1,0 +1,124 @@
+/* C146 —— 1.7 目标体系升级（R1–R9）的渲染与纯逻辑冒烟
+
+   只做「能跑通 + 关键文案/口径在」的窄断言，详细口径由 node 单测
+   （check_life_phases.js 的 lifeBatchPickDays、unit_pure 的 cnWeekdayOf）钉住。
+     A R1 本周重点头部「今天 M/D 周X」
+     B R2 记录聚合（只列有记录的天、倒序、partial 不计、备忘归天）+ 记录块可渲染
+     C R3 年复盘总步数 8 且六屏都能渲染
+     D R4 下一年九宫格可查看/可新增（lifeGridFutureHtml）
+     E R8 进度口径多选归一（manual 互斥 / 旧值回退）
+     F R6 年度全部目标了结判定
+     G R7 押金档位文案（>30 天且 ≥21 训练日 → 150，否则 105）
+   ★ 不写 appData，不改状态；_rv.step 临时改完恢复。
+*/
+(function () {
+  var R = [];
+  function ok(name, cond, detail) {
+    R.push([name, !!cond, detail === undefined ? '' : String(detail)]);
+  }
+
+  /* R1 本周重点旁「今天」 */
+  try {
+    var today = getTodayStr();
+    var wk = (typeof cnWeekdayOf === 'function') ? cnWeekdayOf(today) : '';
+    var wHtml = (typeof renderLifeWeekHtml === 'function') ? renderLifeWeekHtml() : '';
+    var md = Number(today.slice(5, 7)) + '/' + Number(today.slice(8, 10));
+    ok('R1 本周重点头部显示「今天 M/D 周X」', !!wk && wHtml.indexOf('lw-today') >= 0 && wHtml.indexOf('今天 ' + md + ' ' + wk) >= 0,
+      (wHtml || '').slice(0, 160));
+  } catch (e) { ok('R1 本周重点头部显示「今天 M/D 周X」', false, String(e)); }
+
+  /* R2 记录聚合纯函数 */
+  try {
+    var TFRecall = window.TFRecall || (window.TFGoal && TFGoal.lifeRecallBuild ? TFGoal : null);
+    var rec = {
+      diaries: { '2026-05-03': { review: { progress: '复习了数学' } } },
+      records: [{ startTime: new Date(2026, 4, 2, 10, 0, 0).getTime(), effectiveSeconds: 1500, type: 'full', pomos: 1, taskName: '读书' }],
+      todoDoneLog: { '2026-05-01': [{ title: '交作业', partial: false }, { title: '半截', partial: true }] },
+      memos: [{ text: '买牛奶', ts: new Date(2026, 4, 1, 9, 0, 0).getTime() }],
+      todos: [], today: '2026-05-09'
+    };
+    var built = (TFRecall && typeof TFRecall.lifeRecallBuild === 'function')
+      ? TFRecall.lifeRecallBuild(rec, 'month', '2026-05') : [];
+    ok('R2 只列有记录的天、倒序、partial 不计、备忘归天', built.length === 3
+      && built[0].day === '2026-05-03' && built[1].day === '2026-05-02' && built[2].day === '2026-05-01'
+      && built[1].focus.minutes === 25 && built[1].focus.pomo === 1
+      && built[2].doneTodos.length === 1 && built[2].doneTodos[0] === '交作业'
+      && built[2].memos.length === 1 && built[2].memos[0] === '买牛奶'
+      && built[0].diary.length >= 1,
+      JSON.stringify(built).slice(0, 300));
+    var cb = (typeof lifeRecallBlockHtml === 'function') ? lifeRecallBlockHtml('month', '2026-05') : '';
+    ok('R2 月复盘记录块是可折叠 details', cb.indexOf('<details class="rec-block"') >= 0
+      && cb.indexOf('这段时间的记录 · ') >= 0 && cb.indexOf('</details>') >= 0, String(cb).slice(0, 140));
+  } catch (e) { ok('R2 记录聚合', false, String(e)); }
+
+  /* R3 年复盘：8 步 + 六屏渲染 */
+  try {
+    var total = (typeof _rvTotal === 'function') ? _rvTotal({ cadence: 'year' }) : -1;
+    ok('R3 年复盘总步数 = 8', total === 8, total);
+    var bakStep = _rv.step;
+    var seen = {};
+    for (var st = 1; st <= 6; st++) {
+      _rv.step = st;
+      try {
+        var h = rvYearStepHtml({ period: '2026', year: { kiss: {} } });
+        seen[st] = (typeof h === 'string' && h.indexOf('<div class="rv-step">') >= 0) ? h : '';
+      } catch (e1) { seen[st] = ''; }
+    }
+    _rv.step = bakStep;
+    var allSix = true;
+    for (var k = 1; k <= 6; k++) if (!seen[k]) allSix = false;
+    ok('R3 年复盘六屏（关键词/目标结局/记录/时间线/KISS/明年计划）都能渲染', allSix
+      && seen[1].indexOf('关键词') >= 0 && seen[2].indexOf('目标与结局') >= 0
+      && seen[3].indexOf('rec-block') >= 0 && seen[4].indexOf('时间线') >= 0
+      && seen[5].indexOf('KISS') >= 0 && seen[6].indexOf('2027') >= 0,
+      [1, 2, 3, 4, 5, 6].map(function (i) { return (seen[i] || '').length; }).join(','));
+  } catch (e) { ok('R3 年复盘六屏', false, String(e)); }
+
+  /* R4 下一年九宫格可看可加 */
+  try {
+    var fy = String(Number(getTodayStr().slice(0, 4)) + 1);
+    var fh = (typeof lifeGridFutureHtml === 'function') ? lifeGridFutureHtml(fy) : '';
+    ok('R4 下一年九宫格：关键词/寄语可编辑 + 未开始文案', fh.indexOf(fy + ' 年的关键词') >= 0
+      && fh.indexOf('lgridThemeIn') >= 0 && fh.indexOf('data-input="lifeGridNote"') >= 0
+      && fh.indexOf(fy + ' 年 · 还没开始') >= 0, String(fh).slice(0, 160));
+  } catch (e) { ok('R4 下一年九宫格', false, String(e)); }
+
+  /* R8 进度口径多选归一 */
+  try {
+    var TFG = window.TFGoal;
+    var s1 = TFG.lifeGoalSources({ progressSources: ['milestone', 'habit'] });
+    var s2 = TFG.lifeGoalSources({ progressSources: ['milestone', 'manual'] });
+    var s3 = TFG.lifeGoalSources({ progressSource: 'plan' });
+    var s4 = TFG.lifeGoalSources({ progressSources: ['measure', 'measure', 'bad'] });
+    ok('R8 多选保留多项 / manual 互斥 / 旧单值回退', JSON.stringify(s1) === '["milestone","habit"]'
+      && JSON.stringify(s2) === '["manual"]' && JSON.stringify(s3) === '["plan"]'
+      && JSON.stringify(s4) === '["measure"]',
+      JSON.stringify([s1, s2, s3, s4]));
+    ok('R8 lifeGoalHasSource 与归一结果一致', TFG.lifeGoalHasSource({ progressSources: ['milestone', 'habit'] }, 'habit') === true
+      && TFG.lifeGoalHasSource({ progressSources: ['milestone', 'habit'] }, 'plan') === false);
+  } catch (e) { ok('R8 多选口径', false, String(e)); }
+
+  /* R6 年度目标全部了结判定 */
+  try {
+    var TFG2 = window.TFGoal;
+    var y = getTodayStr().slice(0, 4);
+    var done = { lifeGoals: [{ horizon: 'year', status: 'achieved', startDate: y + '-01-01' }] };
+    var half = { lifeGoals: [{ horizon: 'year', status: 'achieved', startDate: y + '-01-01' }, { horizon: 'year', status: 'active', startDate: y + '-01-01' }] };
+    var none = { lifeGoals: [] };
+    ok('R6 全部年度目标了结（无 active 且至少 1 件做成）才可领奖',
+      TFG2.lifeYearAllDone(done, y, getTodayStr()) === true
+      && TFG2.lifeYearAllDone(half, y, getTodayStr()) === false
+      && TFG2.lifeYearAllDone(none, y, getTodayStr()) === false);
+  } catch (e) { ok('R6 年度奖励判定', false, String(e)); }
+
+  /* R7 押金档位文案 */
+  try {
+    var h150 = (typeof lifePhaseDepositChoiceHtml === 'function') ? lifePhaseDepositChoiceHtml('quota', 35, 0) : '';
+    var h105 = (typeof lifePhaseDepositChoiceHtml === 'function') ? lifePhaseDepositChoiceHtml('quota', 30, 0) : '';
+    ok('R7 押金：总跨度 >30 且训练日 ≥21 返 150，其余返 105', h150.indexOf('完成返 150') >= 0 && h150.indexOf('押 100 🪙') >= 0
+      && h105.indexOf('完成返 105') >= 0 && h105.indexOf('失败或中途放弃退 50') >= 0,
+      String(h150).slice(0, 120));
+  } catch (e) { ok('R7 押金文案', false, String(e)); }
+
+  return JSON.stringify(R);
+})();

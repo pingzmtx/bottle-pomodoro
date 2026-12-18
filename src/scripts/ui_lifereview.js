@@ -98,10 +98,17 @@ function rvDraftHasContent() {
   if (!d) return false;
   if (String(d.focus || '').trim()) return true;
   const notes = d.notes || {};
-  return Object.keys(notes).some(function (k) {
+  if (Object.keys(notes).some(function (k) {
     const n = notes[k] || {};
     return String(n.reflection || '').trim() || String(n.next || '').trim();
-  });
+  })) return true;
+  if (d.year && d.year.kiss && typeof d.year.kiss === 'object') {
+    return ['keep', 'improve', 'start', 'stop'].some(function (k) { return String(d.year.kiss[k] || '').trim(); });
+  }
+  if (d.month && typeof d.month === 'object') {
+    return ['keep', 'improve', 'start', 'stop'].some(function (k) { return String(d.month[k] || '').trim(); });
+  }
+  return false;
 }
 
 /* ---------- KISS 四象限（周 / 月共用）----------
@@ -191,6 +198,8 @@ function _rvExtraScreens(d) {
 }
 
 function _rvTotal(d) {
+  /* 年复盘固定 8 步：选周期 + 六屏（关键词寄语/目标结局/记录/时间线/KISS/下一年）+ 汇总 */
+  if (d && d.cadence === 'year') return 8;
   return _rv.areaIds.length + 2 + _rvExtraScreens(d);
 }
 
@@ -462,51 +471,13 @@ function rvEditHtml() {
     const mk = String(d.period || '').slice(0, 7);
     h += rvLogGoNote('想不起来就翻翻日记 —— 这个月记了什么、写了什么，都在那儿。', mk);
     h += rvKissEditHtml(m, 'rvSetField', 'month.');
+    if (typeof lifeRecallBlockHtml === 'function') h += lifeRecallBlockHtml('month', d.period);
     h += '</div>';
     return h;
   }
 
-  const yearStep = (d.cadence === 'year');
-  if (yearStep && _rv.step === 1) {
-    const y = d.year || {};
-    const hs = y.highlights || {};
-    const sat = (y.sat === 0 || y.sat) ? Number(y.sat) : null;
-    let h = '<div class="rv-step">';
-    /* 年初写了什么，年末先看一眼再说。
-       ★ 复盘最容易变成「凭印象给这一年打分」—— 把年初的关键词和「今年不做什么」
-         摆在最上面，是让人对着自己当初下的注评卷，而不是对着记忆。
-         只读：要改就回年计划改，同一句话两处可编辑早晚不一致。 */
-    h += rvYearStartHtml(d.period);
-    h += '<div class="rv-q">' + escapeHtml(String(d.period || '')) + ' 这一年</div>';
-    h += '<div class="rv-meta">这一年的整体感觉，10 分是最满意</div>';
-    h += '<div class="rv-sat">';
-    for (let i = 0; i <= 10; i++) {
-      h += '<button class="rv-sat-b' + (sat === i ? ' on' : '') + '" data-act="rvSetYear"'
-        + ' data-args=\'' + JSON.stringify(['sat', i]) + '\'>' + i + '</button>';
-    }
-    h += '</div>';
-    h += '<div class="rv-q" style="margin-top:var(--sp-16)">每个月记得住的一件事</div>';
-    /* ★ 原来是「想不起来的就空着。空着比硬凑一句真。」—— 说得很对，但没给出口：
-       用户想不起来的时候需要的不是被安慰，而是一眼看到那周都干了什么。
-       这句话本来就是个按钮，只是画成了灰字。 */
-    h += rvLogGoNote('想不起来就翻翻日记 —— 这一年干了什么、写了什么，都在那儿。', '');
-    const MN = ['1 月', '2 月', '3 月', '4 月', '5 月', '6 月',
-      '7 月', '8 月', '9 月', '10 月', '11 月', '12 月'];
-    h += '<div class="rv-months">';
-    for (let m = 1; m <= 12; m++) {
-      h += '<div class="rv-mrow"><span class="rv-mk">' + MN[m - 1] + '</span>'
-        + '<input class="rv-input rv-mv" type="text" maxlength="80" data-input="rvSetHighlight"'
-        + ' data-input-args=\'["' + m + '","@value"]\''
-        + ' value="' + escapeHtml(hs[m] || '') + '" placeholder=""></div>';
-    }
-    h += '</div>';
-    h += '<div class="rv-q" style="margin-top:var(--sp-16)">这一年最深刻的一个教训</div>';
-    h += '<textarea class="rv-input" rows="3" maxlength="500" data-input="rvSetField"'
-      + ' data-input-args=\'["year.lesson","@value"]\''
-      + ' placeholder="不必总结，写那句让你停了一下的话">' + escapeHtml(y.lesson || '') + '</textarea>';
-    h += '</div>';
-    return h;
-  }
+  /* 年复盘六屏（step1..6）由 ui_lifereview_year.js 渲染；step7 是汇总 */
+  if (d.cadence === 'year' && _rv.step >= 1 && _rv.step <= 6) return rvYearStepHtml(d);
 
   /* 最后一步：汇总 */
   if (_rv.step === total - 1) {
@@ -597,6 +568,8 @@ function rvViewHtml() {
   }
   h += rvMonthHtml(r.month);
   h += rvYearHtml(r.year);
+  if (r.year && r.year.kiss) h += rvKissHtml(r.year.kiss);
+  if (typeof lifeRecallBlockHtml === 'function') h += lifeRecallBlockHtml(r.cadence, r.period);
   ids.forEach(function (aid) {
     const a = rvAreaOf(aid);
     const s = snap[aid] || {};
@@ -961,6 +934,8 @@ function rvStartAt(cadence, period) {
   if (kept) {
     _rv.draft.focus = kept.focus || '';
     _rv.draft.notes = JSON.parse(JSON.stringify(kept.notes || {}));
+    if (kept.year) _rv.draft.year = JSON.parse(JSON.stringify(kept.year));
+    if (kept.month) _rv.draft.month = JSON.parse(JSON.stringify(kept.month));
     _rv.draft._loaded = true;
   }
   renderLifeReview();
@@ -995,6 +970,8 @@ function _rvRebuildAreas() {
   if (prev) {
     d.focus = prev.focus || '';
     d.notes = JSON.parse(JSON.stringify(prev.notes || {}));
+    if (prev.year) d.year = JSON.parse(JSON.stringify(prev.year));
+    if (prev.month) d.month = JSON.parse(JSON.stringify(prev.month));
     d._loaded = true;
   }
 }
@@ -1008,7 +985,8 @@ function rvPickPeriod(val) {
   if (!_rv.draft) return;
   const d = _rv.draft;
   const oldKey = d.cadence + '|' + d.period;
-  _rv.cache[oldKey] = { focus: d.focus || '', notes: JSON.parse(JSON.stringify(d.notes || {})) };
+  _rv.cache[oldKey] = { focus: d.focus || '', notes: JSON.parse(JSON.stringify(d.notes || {})),
+    year: d.year ? JSON.parse(JSON.stringify(d.year)) : null, month: d.month ? JSON.parse(JSON.stringify(d.month)) : null };
 
   d.cadence = parts[0];
   d.period = parts[1];
@@ -1023,6 +1001,8 @@ function rvPickPeriod(val) {
   if (cached) {
     d.focus = cached.focus;
     d.notes = cached.notes;
+    if (cached.year) d.year = JSON.parse(JSON.stringify(cached.year));
+    if (cached.month) d.month = JSON.parse(JSON.stringify(cached.month));
   }
   renderLifeReview();
 }
@@ -1041,6 +1021,12 @@ function rvSetField(path, val) {
   if (seg[0] === 'year' && seg[1] === 'lesson') {
     if (!d.year) d.year = { sat: null, highlights: {}, lesson: '' };
     d.year.lesson = val;
+    return;
+  }
+  if (seg[0] === 'year' && seg[1] === 'kiss') {
+    if (!d.year) d.year = { sat: null, highlights: {}, lesson: '' };
+    if (!d.year.kiss || typeof d.year.kiss !== 'object') d.year.kiss = { keep: '', improve: '', start: '', stop: '' };
+    d.year.kiss[seg[2]] = val;
     return;
   }
   if (seg[0] === 'note' && seg.length === 3) {
@@ -1120,15 +1106,24 @@ function rvSave() {
      全空就不写这个字段 —— 存一个 {sat:null, highlights:{»}, lesson:''} 进库，
      回看会以为「当时答了但都是空」，和「当时没答」是两件事。 */
   let year = null;
-  if (d.cadence === 'year' && d.year) {
+  if (d.cadence === 'year') {
+    /* 旧字段（sat/highlights/lesson）保留：打开旧年复盘再保存不能丢 */
+    const srcY = Object.assign({}, (existing && existing.year) ? existing.year : {}, d.year || {});
     const hs = {};
-    Object.keys(d.year.highlights || {}).forEach(function (k) {
-      const v = String(d.year.highlights[k] == null ? '' : d.year.highlights[k]).trim();
+    Object.keys(srcY.highlights || {}).forEach(function (k) {
+      const v = String(srcY.highlights[k] == null ? '' : srcY.highlights[k]).trim();
       if (v) hs[k] = v;
     });
-    const lesson = String(d.year.lesson || '').trim();
-    const sat = (d.year.sat === 0 || d.year.sat) ? Number(d.year.sat) : null;
-    if (sat !== null || lesson || Object.keys(hs).length) year = { sat: sat, highlights: hs, lesson: lesson };
+    const lesson = String(srcY.lesson || '').trim();
+    const sat = (srcY.sat === 0 || srcY.sat) ? Number(srcY.sat) : null;
+    const srcK = (srcY.kiss && typeof srcY.kiss === 'object') ? srcY.kiss : {};
+    const kiss = {};
+    ['keep', 'improve', 'start', 'stop'].forEach(function (k) { kiss[k] = String(srcK[k] || '').trim(); });
+    const hasKiss = Object.keys(kiss).some(function (k) { return !!kiss[k]; });
+    if (sat !== null || lesson || Object.keys(hs).length || hasKiss) {
+      year = { sat: sat, highlights: hs, lesson: lesson };
+      if (hasKiss) year.kiss = kiss;
+    }
   }
 
   /* 月复盘特有：主题 / 5 件优先 / KISS 四栏。全空不落库（同 year 的理由）。 */
@@ -1150,7 +1145,8 @@ function rvSave() {
     if (any) month = obj;
   }
 
-  if (!Object.keys(notes).length && !String(d.focus || '').trim() && !year && !month) {
+  /* 年复盘打开旧盘点直接保存也合法（旧字段已合并进 year）；月/周仍要求至少写一句 */
+  if (!Object.keys(notes).length && !String(d.focus || '').trim() && !year && !month && !(d.cadence === 'year' && existing)) {
     showToast('至少写一句');
     return;
   }

@@ -143,12 +143,13 @@ function renderLifeGoalDetail() {
   const ctx = _lgDetailCtx();
   const prog = TF ? TF.lifeGoalProgress(g, ctx) : { pct: null, measured: false };
   const timePct = TF ? TF.lifeGoalTimePct(g, ctx) : null;
-  const sums = (g.progressSource === 'plan' && typeof lifePhasePlanSums === 'function')
+  const sums = (((TF && TF.lifeGoalHasSource) ? TF.lifeGoalHasSource(g, 'plan') : g.progressSource === 'plan') && typeof lifePhasePlanSums === 'function')
     ? lifePhasePlanSums(g, ctx.phases, { today: ctx.today }) : null;
   const areas = appData.lifeAreas || [];
   const area = areas.filter(function (a) { return a.id === g.areaId; })[0];
   const isSomeday = (g.horizon || 'year') === 'someday';
-  const isPlan = g.progressSource === 'plan';
+  const isPlan = (TF && TF.lifeGoalHasSource) ? TF.lifeGoalHasSource(g, 'plan') : g.progressSource === 'plan';
+  const _dSrcs = (typeof TFGoal !== 'undefined' && TFGoal.lifeGoalSources) ? TFGoal.lifeGoalSources(g) : [String(g.progressSource || 'milestone')];
   const hasPct = prog.measured && prog.pct !== null && prog.pct !== undefined;
   if (titleEl) titleEl.textContent = String(g.title || '目标');
 
@@ -167,7 +168,7 @@ function renderLifeGoalDetail() {
   /* ② 进度摘要：百分比 / 进度条 / 时间进度 / 一行辅助量 / 起止日期 */
   if (!isSomeday) {
     h += '<div class="lg-dt-prog">';
-    if (g.progressSource === 'habit') {
+    if (_dSrcs.length === 1 && _dSrcs[0] === 'habit') {
       h += '<div class="lg-dt-sum"><div class="lg-habitcard-b"><span class="lg-habitcard-n">'
         + ((prog.doneAll === null || prog.doneAll === undefined) ? 0 : prog.doneAll) + '<small>次</small></span>'
         + '<span class="lg-habitcard-s">累计打卡 · 本周 ' + ((prog.weekCount === undefined || prog.weekCount === null) ? 0 : prog.weekCount) + ' 次</span></div></div>';
@@ -187,7 +188,7 @@ function renderLifeGoalDetail() {
         h += '<div class="lg-dt-line">累计 ' + prog.doneDays + '/' + prog.plannedDays + ' 天</div>';
       } else if (prog.filled !== undefined && prog.total !== undefined) {
         h += '<div class="lg-dt-line">基于 ' + prog.filled + '/' + prog.total + ' 项</div>';
-      } else if (g.progressSource === 'manual') {
+      } else if (_dSrcs.length === 1 && _dSrcs[0] === 'manual') {
         h += '<div class="lg-dt-line">自己估的进度：' + (Number(g.manualPct) || 0) + '%</div>';
       }
       h += '</div>';
@@ -211,7 +212,7 @@ function renderLifeGoalDetail() {
   /* ⑤ 进度口径：默认只一行，点开才给五格分段 */
   if (!isSomeday) {
     const src = String(g.progressSource || 'milestone');
-    const label = LIFE_DETAIL_SRC_LABEL[src] || '里程碑';
+    const label = _dSrcs.map(function (x) { return LIFE_DETAIL_SRC_LABEL[x] || x; }).join(' + ') || '里程碑';
     h += '<div class="lg-dt-sec">';
     h += '<button class="lg-dt-srcbtn" data-act="lifeGoalDetailToggleSrc" aria-expanded="' + (_lgDetailSrcOpen ? 'true' : 'false') + '">'
       + '<span>怎么算进度 · 当前：' + escapeHtml(label) + '</span>'
@@ -219,7 +220,7 @@ function renderLifeGoalDetail() {
     if (_lgDetailSrcOpen) {
       h += '<div class="lg-seg-group lg-seg-group--wrap">';
       [['milestone', '里程碑'], ['measure', '数值'], ['habit', '习惯'], ['plan', '训练'], ['manual', '手动']].forEach(function (it) {
-        const on = src === it[0];
+        const on = _dSrcs.indexOf(it[0]) >= 0;
         h += '<button class="lg-seg-item' + (on ? ' on' : '') + '" data-act="lifeGoalDetailSource" data-args=\''
           + JSON.stringify([g.id, it[0]]) + '\'>' + escapeHtml(it[1]) + '</button>';
       });
@@ -231,7 +232,7 @@ function renderLifeGoalDetail() {
 
   /* ⑥ 里程碑：任何口径都能看/加（非里程碑口径时只记着，不计入进度） */
   if (!isSomeday) {
-    const byMs = (g.progressSource || 'milestone') === 'milestone';
+    const byMs = _dSrcs.length === 1 && _dSrcs[0] === 'milestone';
     const ms = (g.milestones || []).filter(function (m) { return m && typeof m === 'object'; });
     h += '<div class="lg-dt-sec">';
     h += '<div class="lg-dt-sech">里程碑'
@@ -317,8 +318,20 @@ function lifeGoalDetailSource(goalId, key) {
   if (!g) return;
   const next = String(key || 'milestone');
   if (['milestone', 'measure', 'habit', 'plan', 'manual'].indexOf(next) < 0) return;
-  if (String(g.progressSource || 'milestone') === next) return;
-  g.progressSource = next;
+  let cur = (window.TFGoal && TFGoal.lifeGoalSources) ? TFGoal.lifeGoalSources(g) : [String(g.progressSource || 'milestone')];
+  if (next === 'manual') cur = ['manual'];
+  else {
+    cur = cur.filter(function (x) { return x !== 'manual'; });
+    const at = cur.indexOf(next);
+    if (at >= 0) { if (cur.length <= 1) return; cur.splice(at, 1); }
+    else {
+      cur.push(next);
+      const order = ['milestone', 'measure', 'habit', 'plan'];
+      cur.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    }
+  }
+  g.progressSources = cur;
+  g.progressSource = cur[0];
   g.updatedAt = Date.now();
   touchRecord(g);
   saveData();

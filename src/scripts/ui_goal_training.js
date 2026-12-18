@@ -155,11 +155,18 @@ function lifeTrainConfirmDone(goalId, phaseId, dateKey) {
   }
   touchRecord(p);
   saveData();
+  let depPrev = null, depSettleTx = null;
+  if (phaseDone && p.deposit && p.deposit.state === 'held' && typeof lifePhaseDepositSettle === 'function') {
+    depPrev = JSON.parse(JSON.stringify(p.deposit));
+    lifePhaseDepositSettle(p.id, 'done');
+    depSettleTx = p.deposit.settleTxId || null;
+  }
   if (typeof closeLifePhaseModal === 'function') closeLifePhaseModal();
   lifeTrainRefresh();
   const doneMsg = phaseDone ? ('阶段完成 · 共 ' + (Number(p.totalDays) || 0) + ' 天') : ('第 ' + dayNo + ' 天完成');
   if (typeof lifePhaseArmUndo === 'function') {
-    lifePhaseArmUndo({ kind: 'train', id: p.id, date: date, prev: prev, phasePrev: phaseDone ? phasePrev : null }, doneMsg);
+    lifePhaseArmUndo({ kind: 'train', id: p.id, date: date, prev: prev, phasePrev: phaseDone ? phasePrev : null,
+      depPrev: depPrev, depSettleTx: depSettleTx }, doneMsg);
   } else {
     showToast(doneMsg);
   }

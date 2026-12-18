@@ -693,7 +693,8 @@ test('fp-all-constant', function () {
      这条断言的意义是「同一份代码在两端算出同一个值」——常量必须跟着算法改，
      否则它测的就不是一致性，而是「代码没动过」。 */
   /* 4.0：FP_ARRAYS 纳入 lifePhases（训练阶段），整包哈希随之变化。 */
-  eq('fp-all-constant 逐字等于写死的常量', r.once, '3eebfd79');
+  /* 1.7：P2P_OBJECT_KEYS 纳入 lifeYearReward（目标年终奖励记录），整包哈希随之变化。 */
+  eq('fp-all-constant 逐字等于写死的常量', r.once, '057d0e09');
 });
 
 test('fp-no-uid-excluded', function () {

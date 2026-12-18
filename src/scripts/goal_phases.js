@@ -7,7 +7,7 @@
  *   Node 可直测（tools/check_life_phases.js）。
  * 日期与重复规则一律调 00_pure_core（isoWeekday/addDaysStr/daysBetweenStr/
  *   isDateStrOk/normTodoRepeat/todoRepeatMatchesNorm），不写第二份。
- * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phRestQuota/_phRestLeft/lifePhasePace/lifePhaseRestWeekdays/_phCapPct/_phLog/_phCountStatus（+30 更多）
+ * 函数索引（TOC）：_phArr/_phDateOk/_phAdd/_phIsoW/_phNormWeekly/_phRestQuota/_phRestLeft/lifePhasePace/lifePhaseRestWeekdays/_phCapPct/_phLog/_phCountStatus（+31 更多）
  * ========================================================================== */
 var PHASE_STATUS = ['draft', 'active', 'completed', 'closed'];
 var PHASE_NAME_MAX = 40;
@@ -388,7 +388,8 @@ function lifePhaseSwitchPlan(phases, targetId, today, opts) {
 }
 /* 下一阶段开始前给用户看的那句「进度怎么变」 */
 function _phNextFormula(goal, oldActive, before, after, unit, today) {
-  if (!goal || goal.progressSource !== 'plan') return { text: '你的进度由数值 / 里程碑 / 手动 / 打卡决定，不受阶段影响', before: null, after: null };
+  var _isPlan = goal && ((typeof TFGoal !== 'undefined' && TFGoal.lifeGoalHasSource) ? TFGoal.lifeGoalHasSource(goal, 'plan') : goal.progressSource === 'plan');
+  if (!_isPlan) return { text: '你的进度由数值 / 里程碑 / 手动 / 打卡决定，不受阶段影响', before: null, after: null };
   if (!after.plannedDays) return { text: '这个阶段还进不了主进度：按周循环要先给目标写截止日期', before: null, after: null };
   var beforePct = before.plannedDays > 0 ? _phCapPct((before.doneDays / before.plannedDays) * 100) : null;
   var afterPct = _phCapPct((after.doneDays / after.plannedDays) * 100);
@@ -654,6 +655,15 @@ function lifePhaseHealAll(d) {
   }
   return { fixed: fixed };
 }
+/* 训练押金档位（开押时快照）：总跨度=练+休（不限时=总天数）；>30 天且训练日≥21 返 150，其余 105；失败/放弃退 50 */
+function lifePhaseDepositPlan(p) {
+  var totalDays = Math.max(1, Number(p && p.totalDays) || 1);
+  var graceDays = Math.max(0, Number(p && p.graceDays) || 0);
+  var isFree = lifePhasePace(p) === 'free';
+  var spanDays = isFree ? totalDays : (totalDays + graceDays);
+  return { fee: 100, refund: 50, reward: (spanDays > 30 && totalDays >= 21) ? 150 : 105,
+    spanDays: spanDays, trainDays: totalDays, needDays: totalDays };
+}
 /* 双通道导出：浏览器 window.TFPhase，Node 单测 require（同 goal_progress.js） */
 (function (g) {
   var api = {
@@ -670,7 +680,7 @@ function lifePhaseHealAll(d) {
     lifePhaseTitle: lifePhaseTitle,
     lifePhaseRestWeekdays: lifePhaseRestWeekdays,
     lifePhasePace: lifePhasePace, lifePhaseSettleAll: lifePhaseSettleAll, lifePhaseSwitchPlan: lifePhaseSwitchPlan,
-    lifePhaseBatchTitles: lifePhaseBatchTitles, lifePhaseRemoveDays: lifePhaseRemoveDays,
+    lifePhaseBatchTitles: lifePhaseBatchTitles, lifePhaseRemoveDays: lifePhaseRemoveDays, lifePhaseDepositPlan: lifePhaseDepositPlan,
     _docInternals: { taskTypes: PHASE_DOC_TASK_TYPES, nameMax: PHASE_NAME_MAX, normWeekly: _phNormWeekly }
   };
   if (typeof lifePhaseDocValidate === 'function') api.lifePhaseDocValidate = lifePhaseDocValidate;

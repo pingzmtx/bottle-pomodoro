@@ -69,6 +69,7 @@ function lifePhaseIoMakeDoc(goalId, onlyPhaseId) {
     goal: {
       title: String(g.title || ''), why: String(g.why || ''), areaId: g.areaId || '',
       horizon: g.horizon || 'year', progressSource: g.progressSource || 'plan',
+      progressSources: (Array.isArray(g.progressSources) && g.progressSources.length) ? g.progressSources.slice() : [g.progressSource || 'plan'],
       targetDate: String(g.targetDate || '').slice(0, 10), milestones: []
     },
     phases: pick.map(slim)

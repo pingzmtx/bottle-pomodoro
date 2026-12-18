@@ -268,21 +268,24 @@
         "ui_lifegoal",
         "ui_goal_io",
         "ui_goal_detail",
-        "ui_goal_training"
+        "ui_goal_training",
+        "engine_day_rollover"
       ],
       "note": "训练阶段表（v4.0）。非 draft 阶段进 plan 分母、draft 不进；log 是唯一打卡账本，doneDays/restDays/currentDayNo 等派生量不存、由 goal_phases.js 现算。 写入者：ui_goal_phase（阶段开/停/清空/编辑）、ui_goal_io（导入落库）、ui_lifegoal（删目标的级联与撤销）、ui_goal_detail / ui_goal_training（打卡账本）。"
     },
     "lifeYearNotes": {
       "owner": "engine_data",
       "writers": [
-        "ui_lifecycle"
+        "ui_lifecycle_grid",
+        "ui_lifereview_year"
       ],
       "note": "年初寄语 { '2026': '……' }，在九向弹层底部编辑，只在目标页出现，不参与任何统计。"
     },
     "lifeYearTheme": {
       "owner": "engine_data",
       "writers": [
-        "ui_lifecycle"
+        "ui_lifecycle_grid",
+        "ui_lifereview_year"
       ],
       "note": "年度关键词 { '2026': '收窄' }，写在年计划最上面的一行字。和 lifeYearNotes 分开：关键词是姿态（一年之始写），寄语是话（写给年尾的自己）。"
     },
@@ -614,6 +617,13 @@
         "ui_worry"
       ],
       "note": "烦恼瓶：{balls:[{rot,dx,dy}], sealed:[{n,t}], sound}。只存纸团的视觉参数，从不存用户写的文字 —— 这是它相对日记的全部价值，不要在这里加 text/content 字段。"
+    },
+    "lifeYearReward": {
+      "owner": "ui_goal_verdict",
+      "writers": [
+        "ui_goal_verdict"
+      ],
+      "note": "年度全部目标完成奖励领取记录 { '2026': { at, txId } }，每年只发一次"
     }
   }
 }

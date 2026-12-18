@@ -1675,7 +1675,7 @@ var P2P_OBJECT_KEYS = [
   'lifeGoalOrder', 'lifeYearNotes', 'lifeYearTheme',
   'mustDoRewarded', 'todoDoneLog', 'todoSchedLog',
   'biographies', 'bioTriggered', 'bioBackfillDone',
-  'reviewStages', 'usedTags'
+  'reviewStages', 'usedTags', 'lifeYearReward'
 ];
 var _objSig = Object.create(null);
 var _objSigReady = false;
