@@ -1,6 +1,6 @@
 // @layer: L1
 /* ===== 模块: ui_goal_deposit.js | 职责: 训练阶段金币押金（入场 100 · 完成返 150/105 · 失败/放弃退 50）| 分组: ui =====
- * 规则：有挑战周期 span>30 且训练日≥21 → 完成返 150，其余（含不限时）返 105；失败/放弃/切走退 50。
+ * 规则：有挑战周期 span≥30 且训练日≥21 → 完成返 150，其余（含不限时）返 105；失败/放弃/切走退 50。
  * 开押时快照档位（reward/needDays/spanDays）之后不再随改天数漂移；押金期间锁天数。
  * 结算幂等（state 从 held 变 returned/refunded 只发生一次），全部走 coinEarn/coinSpend。
  * 函数索引（TOC）：lifePhaseDepositPlanOf/_lgDepLastTx/lifePhaseDepositChoiceHtml/lifePhaseStartDeposit/lifePhaseDepositOnStart/lifePhaseDepositSettle/lifePhaseDepositUndoSettle/lifePhaseDepositRollbackStart/lifePhaseDepositTagHtml
@@ -11,7 +11,7 @@ function lifePhaseDepositPlanOf(p) {
   const graceDays = Math.max(0, Number(p && p.graceDays) || 0);
   const isFree = (typeof lifePhasePace === 'function' ? lifePhasePace(p) : (p && p.pace)) === 'free';
   const spanDays = isFree ? totalDays : (totalDays + graceDays);
-  return { fee: 100, refund: 50, reward: (spanDays > 30 && totalDays >= 21) ? 150 : 105, spanDays: spanDays, trainDays: totalDays, needDays: totalDays };
+  return { fee: 100, refund: 50, reward: (spanDays >= 30 && totalDays >= 21) ? 150 : 105, spanDays: spanDays, trainDays: totalDays, needDays: totalDays };
 }
 function _lgDepLastTx() {
   const log = (appData.tree && Array.isArray(appData.tree.coinLog)) ? appData.tree.coinLog : null;
