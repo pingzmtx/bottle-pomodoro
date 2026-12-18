@@ -75,12 +75,14 @@ function rvYearRecallHtml(d) {
 /* 跳到日志页「🍅 日志」并按月筛选（focus 标签） */
 function rvJumpLogFilter(ym) {
   const ds = /^\d{4}-\d{2}$/.test(String(ym || '')) ? String(ym) : getTodayStr().slice(0, 7);
+  if (typeof stashLifeReviewDraft === 'function') stashLifeReviewDraft();
   closeModal('lifeReviewModal');
   if (typeof switchView === 'function') switchView('log');
   setTimeout(function () {
     try {
       if (typeof switchLogTab === 'function') switchLogTab('focus');
       if (typeof pickLogDate === 'function') pickLogDate(ds);
+      if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar();
       window.scrollTo(0, 0);
     } catch (e) { window.scrollTo(0, 0); }
   }, 60);
@@ -112,12 +114,12 @@ function rvGoalVerdict(gid, verdict) {
 function rvGoalUndo(gid) { /* 兼容占位：撤销由 toast 回调处理 */ }
 
 function rvGoNextYearPlan(year) {
+  /* 不丢草稿：看完九宫格还能从恢复条 / 复盘入口回到刚才那一步 */
+  if (typeof stashLifeReviewDraft === 'function') stashLifeReviewDraft();
   closeModal('lifeReviewModal');
-  _rv.mode = 'list';
-  _rv.draft = null;
-  if (typeof renderLifeReview === 'function') renderLifeReview();
   if (typeof openLifeGrid === 'function') openLifeGrid();
   if (typeof lifeGridPickYear === 'function') lifeGridPickYear(String(year));
+  if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar();
 }
 
 /* 年复盘专屏（由 ui_lifereview.js 分发；领域屏仍走通用分支） */

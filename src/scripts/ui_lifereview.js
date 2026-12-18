@@ -23,7 +23,7 @@ let _rv = {
   step: 0,
   draft: null,       /* { cadence, period, focus, notes:{areaId:{reflection,next}} } */
   areaIds: [],
-  viewId: null,
+  viewId: null, stash: false,  /* 跳去看日记/日志时暂存的草稿：底部恢复条 */
   /* 回看：只读，看的是日记原文，不预填进任何输入框。
      不复用 draft —— 回看和复盘是两件事，混在一起早晚会把回看的内容当成草稿存进去。 */
   recallCadence: 'month',
@@ -61,6 +61,8 @@ function rvCtx() {
 
 /* ---------- 打开 / 关闭 ---------- */
 function openLifeReview(id) {
+  /* 跳去看日记/日志后草稿还在（stash）：点复盘入口直接回原来那一步，不重新写 */
+  if (!id && _rv.stash && typeof rvDraftPending === 'function' && rvDraftPending()) { _rv.stash = false; renderLifeReview(); showModal('lifeReviewModal'); if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar(); return; }
   _rv.mode = id ? 'view' : 'list';
   _rv.viewId = id || null;
   _rv.step = 0;
@@ -74,9 +76,9 @@ function closeLifeReview() {
     const doClose = function () {
       closeModal('lifeReviewModal');
       _rv.mode = 'list';
-      _rv.draft = null;
+      _rv.draft = null; _rv.stash = false;
       _rv.viewId = null;
-      renderLifeReview();
+      renderLifeReview(); if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar();
     };
     if (typeof window.rsConfirm === 'function') {
       window.rsConfirm('这次写的内容还没保存，确定丢掉？').then(function (ok) { if (ok) doClose(); });
@@ -87,9 +89,9 @@ function closeLifeReview() {
   }
   closeModal('lifeReviewModal');
   _rv.mode = 'list';
-  _rv.draft = null;
+  _rv.draft = null; _rv.stash = false;
   _rv.viewId = null;
-  renderLifeReview();      /* 关掉后入口那条要更新（可能刚写完） */
+  renderLifeReview(); if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar();      /* 关掉后入口那条要更新（可能刚写完） */
 }
 
 /* 草稿里有没有「值得挽留」的内容：focus 或任一领域的反思/下一步 */
@@ -923,8 +925,7 @@ function rvStartAt(cadence, period) {
   /* ★ 这里原来写的是 `_rv.cache = {}`（「新开一份，别把上一次编辑的残留带进来」）。
      但缓存是按 `cadence|period` 存键的，本来就不会串期 —— 一刀清空的实际效果是
      「从月切到周再切回来，刚才写的字全没了」。现在只保留本次目标周期的缓存。 */
-  _rv.mode = 'edit';
-  _rv.step = 0;
+  _rv.mode = 'edit'; _rv.step = 0; _rv.stash = false;
   _rv.draft = {
     cadence: cadence || 'month',
     period: p,
@@ -1187,11 +1188,12 @@ function rvSave() {
 
   saveData();
   _rv.mode = 'list';
-  _rv.draft = null;
+  _rv.draft = null; _rv.stash = false;
   _rv.step = 0;
   renderLifeReview();
   if (typeof renderLifeWeek === 'function') renderLifeWeek();
   if (typeof renderLifeGoals === 'function') renderLifeGoals();
+  if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar();
   showToast(existing ? '已更新这份复盘' : '复盘已存下');
 }
 
@@ -1332,16 +1334,16 @@ function rvLogGoNote(tip, anchor) {
 }
 
 function rvJumpToLog(dateStr) {
+  if (typeof stashLifeReviewDraft === 'function') stashLifeReviewDraft();
   closeModal('lifeReviewModal');
   if (typeof switchView === 'function') switchView('log');
-  /* 落到「📖 传记」里按天/按月筛好的日记列表：
-     'YYYY-MM-DD' 只看那天、'YYYY-MM' 只看整月、''（今天）。 */
-  let ds = (typeof dateStr === 'string') ? dateStr : '';
-  if (!/^\d{4}-\d{2}(-\d{2})?$/.test(ds)) ds = getTodayStr();
+  /* 落到「📖 传记」里按天/按月筛好的日记列表：'YYYY-MM-DD' 只看那天、'YYYY-MM' 只看整月、''（今天）。 */
+  let ds = (typeof dateStr === 'string') ? dateStr : ''; if (!/^\d{4}-\d{2}(-\d{2})?$/.test(ds)) ds = getTodayStr();
   setTimeout(function () {
     try {
       if (typeof switchLogTab === 'function') switchLogTab('bio');
       if (typeof setBioRange === 'function') setBioRange(ds);
+      if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar();
       window.scrollTo(0, 0);
     } catch (e) { window.scrollTo(0, 0); }
   }, 60);

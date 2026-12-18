@@ -83,7 +83,9 @@
     ok('R3 复盘「日记 ›」跳传记并带范围筛选', String(rvJumpToLog).indexOf("switchLogTab('bio')") >= 0
       && String(rvJumpToLog).indexOf('setBioRange') >= 0);
     ok('R3 传记「看整月」与总览月份筛选入口在', typeof bioCalMonth === 'function'
-      && typeof changeOverviewDiaryMonth === 'function' && !!document.getElementById('overviewMonthSel'));
+      && typeof changeOverviewDiaryMonth === 'function' && typeof toggleOverviewAllJump === 'function'
+      && !!document.getElementById('overviewAllJump') && !!document.getElementById('ovAllJumpBtn')
+      && !document.getElementById('overviewMonthSel'));
   } catch (e) { ok('R3 年复盘屏', false, String(e)); }
 
   /* R4 下一年九宫格可看可加 */
@@ -131,6 +133,63 @@
       && h105.indexOf('完成返 105') >= 0 && h105.indexOf('失败或中途放弃退 50') >= 0,
       String(h150).slice(0, 120));
   } catch (e) { ok('R7 押金文案', false, String(e)); }
+
+  /* 总览「全部日记」月份筛选 = cal-jump 面板（年 ‹ › + 12 个月 + 全部），不是下拉框 */
+  try {
+    overviewMonthFilter = '';
+    overviewAllJumpOpen = false;
+    overviewAllJumpYear = Number(getTodayStr().slice(0, 4));
+    toggleOverviewAllJump();
+    var jbox = document.getElementById('overviewAllJump');
+    ok('总览月份筛选：点开 cal-jump 面板（年 + 1..12 月 + 全部）',
+      !!jbox && jbox.style.display === 'block' && jbox.innerHTML.indexOf('cal-jump-line') >= 0
+      && jbox.innerHTML.indexOf('overviewAllPickMonth(1)') >= 0 && jbox.innerHTML.indexOf('overviewAllPickMonth(12)') >= 0
+      && jbox.innerHTML.indexOf('overviewAllPickAll()') >= 0 && jbox.innerHTML.indexOf('上年') >= 0,
+      jbox ? jbox.innerHTML.slice(0, 140) : 'no-box');
+    overviewAllPickMonth(10);
+    ok('总览月份筛选：选 10 月后筛选值 = YYYY-10，按钮文案跟着变，面板收起',
+      overviewMonthFilter === (overviewAllJumpYear + '-10') && overviewAllJumpOpen === false
+      && document.getElementById('ovAllJumpLbl').textContent === (overviewAllJumpYear + '年10月')
+      && document.getElementById('overviewAllJump').style.display === 'none',
+      overviewMonthFilter + ' / ' + document.getElementById('ovAllJumpLbl').textContent);
+    overviewAllPickAll();
+    ok('总览月份筛选：点「全部」回到全部月份', overviewMonthFilter === ''
+      && document.getElementById('ovAllJumpLbl').textContent === '全部月份');
+  } catch (e) { ok('总览月份筛选（cal-jump）', false, String(e)); }
+
+  /* 复盘编辑态跳去看日记/日志：草稿保留，底部恢复条可回原步骤继续写 */
+  try {
+    _rv.mode = 'edit';
+    _rv.step = 1;
+    _rv.draft = { cadence: 'year', period: getTodayStr().slice(0, 4), focus: '写到一半的草稿', notes: {}, snapshot: {} };
+    _rv.stash = false;
+    stashLifeReviewDraft();
+    var rbar = document.getElementById('rvResumeBar');
+    ok('复盘草稿暂存：底部出现「继续写」恢复条并带步数',
+      !!rbar && rbar.classList.contains('show')
+      && String(document.getElementById('rvResumeText').textContent).indexOf('还没保存') >= 0
+      && String(document.getElementById('rvResumeText').textContent).indexOf('第 2/') >= 0,
+      rbar ? String(document.getElementById('rvResumeText').textContent) : 'no-bar');
+    closeModal('lifeReviewModal');
+    resumeLifeReview();
+    ok('复盘草稿恢复：点恢复条回原步骤，草稿字还在、恢复条收起',
+      _rv.mode === 'edit' && _rv.step === 1 && _rv.draft && _rv.draft.focus === '写到一半的草稿'
+      && _rv.stash === false && document.getElementById('lifeReviewModal').classList.contains('show')
+      && !document.getElementById('rvResumeBar').classList.contains('show'),
+      _rv.step + ' / ' + (_rv.draft && _rv.draft.focus));
+    closeModal('lifeReviewModal');
+    stashLifeReviewDraft();
+    openLifeReview();
+    ok('复盘草稿恢复：从目标页再点复盘入口也回到原步骤（不从头写）',
+      _rv.mode === 'edit' && _rv.step === 1 && _rv.draft && _rv.draft.focus === '写到一半的草稿'
+      && document.getElementById('lifeReviewModal').classList.contains('show'));
+  } catch (e) { ok('复盘草稿暂存恢复', false, String(e)); }
+  try {
+    closeModal('lifeReviewModal');
+    _rv.mode = 'list'; _rv.draft = null; _rv.step = 0; _rv.stash = false;
+    renderLifeReview();
+    renderLifeReviewResumeBar();
+  } catch (e2) {}
 
   return JSON.stringify(R);
 })();

@@ -4,7 +4,7 @@
  * 职责：月历、翻页、按年跳转、日期跳转
  * 症状：日记月历翻不动 · 找不到某一天
  * 归位：2026-11-14 由 engine_ui.js 按域拆出（拆分前同一文件，行为未变）
- * 函数索引（TOC）：togglePh/renderDiaryOverviewPage/renderAllDiaryBrowser/changeOverviewDiaryMonth/changeAllDiaryPage/jumpAllDiaryPage/renderOverviewCalendar/renderOverviewJump/toggleOverviewJump/changeOverviewYear/overviewJumpMonth/changeOverviewMonth（+23 更多）
+ * 函数索引（TOC）：togglePh/renderDiaryOverviewPage/renderAllDiaryBrowser/_ovAllJumpLabel/renderOverviewAllJump/toggleOverviewAllJump/changeOverviewAllYear/overviewAllPickMonth/overviewAllPickAll/changeOverviewDiaryMonth/changeAllDiaryPage/jumpAllDiaryPage（+29 更多）
  * ============================================================ */
 
 function togglePh(btn, descId) {
@@ -44,19 +44,6 @@ function renderAllDiaryBrowser() {
   const pagEl = document.getElementById('allDiaryPagination');
   if (!container) return;
   let dates = Object.keys(appData.diaries).sort().reverse();
-  const _allMonths = [];
-  dates.forEach(function (d) {
-    const m = String(d).slice(0, 7);
-    if (m && _allMonths.indexOf(m) < 0) _allMonths.push(m);
-  });
-  const _sel = document.getElementById('overviewMonthSel');
-  if (_sel) {
-    _sel.innerHTML = '<option value="">全部月份</option>' + _allMonths.map(function (m) {
-      return '<option value="' + m + '"' + (m === overviewMonthFilter ? ' selected' : '') + '>' +
-        m.slice(0, 4) + '年' + Number(m.slice(5, 7)) + '月</option>';
-    }).join('');
-    _sel.value = overviewMonthFilter;
-  }
   if (overviewMonthFilter) dates = dates.filter(function (d) { return String(d).slice(0, 7) === overviewMonthFilter; });
   const totalPages = Math.max(1, Math.ceil(dates.length / ALL_DIARY_PAGE_SIZE));
   if (allDiaryPage > totalPages) allDiaryPage = totalPages;
@@ -69,6 +56,7 @@ function renderAllDiaryBrowser() {
         : '') +
       (overviewMonthFilter ? '' : '<div style="text-align:center;color:var(--text-light);padding:var(--sp-20) var(--sp-16);font-size:var(--fs-title);line-height:1.6">📖 还没有日记<br><span style="display:block;font-size:var(--fs-note);margin-top:var(--sp-8);color:var(--text-light)">今天有什么感悟？哪怕一句话，未来的你会感谢现在的记录</span></div>');
     if (pagEl) pagEl.innerHTML = '';
+    renderOverviewAllJump();
     return;
   }
   /* 条目正文**不再在这里手写字段**：一律走 00_pure_core 的 diaryOverviewParts()。
@@ -106,13 +94,50 @@ function renderAllDiaryBrowser() {
     pHtml += `<button class="btn-small" ${allDiaryPage >= totalPages ? 'disabled style="opacity:0.4;"' : ''} onclick="changeAllDiaryPage(1)">下一页 ›</button>`;
     pagEl.innerHTML = pHtml;
   }
+  renderOverviewAllJump();
 }
 
-function changeOverviewDiaryMonth(v) {
-  overviewMonthFilter = String(v || '');
-  allDiaryPage = 1;
+/* 总览「全部日记」的月份筛选：仿照上方总览日历那套 cal-jump 面板（年 ‹ 2026 › + 12 个月 + 全部）。筛选和日历各管各的年份。 */
+let overviewAllJumpOpen = false, overviewAllJumpYear = 0;
+function _ovAllJumpLabel() {
+  return overviewMonthFilter ? (overviewMonthFilter.slice(0, 4) + '年' + Number(overviewMonthFilter.slice(5, 7)) + '月') : '全部月份';
+}
+function renderOverviewAllJump() {
+  const lbl = document.getElementById('ovAllJumpLbl');
+  if (lbl) lbl.textContent = _ovAllJumpLabel();
+  const btn = document.getElementById('ovAllJumpBtn');
+  if (btn && btn.classList) btn.classList.toggle('on', !!overviewMonthFilter);
+  const box = document.getElementById('overviewAllJump');
+  if (!box) return;
+  box.style.display = overviewAllJumpOpen ? 'block' : 'none';
+  if (!overviewAllJumpOpen) return;
+  const cy = overviewCalYear || new Date().getFullYear();
+  if (!overviewAllJumpYear) overviewAllJumpYear = overviewMonthFilter ? (Number(overviewMonthFilter.slice(0, 4)) || cy) : cy;
+  let mh = '<span class="cal-jump-lbl">月</span>';
+  for (let m = 1; m <= 12; m++) {
+    const on = overviewMonthFilter === (overviewAllJumpYear + '-' + String(m).padStart(2, '0')) ? ' on' : '';
+    mh += '<button class="cal-jump-m' + on + '" onclick="overviewAllPickMonth(' + m + ')">' + m + '</button>';
+  }
+  box.innerHTML = '<div class="cal-jump-line"><span class="cal-jump-lbl">年</span>'
+    + '<button class="cal-jump-btn" onclick="changeOverviewAllYear(-1)">‹ 上年</button>'
+    + '<span class="cal-jump-val">' + overviewAllJumpYear + '</span>'
+    + '<button class="cal-jump-btn" onclick="changeOverviewAllYear(1)">下年 ›</button></div>'
+    + '<div class="cal-jump-line">' + mh
+    + '<button class="cal-jump-m' + (overviewMonthFilter ? '' : ' on') + '" onclick="overviewAllPickAll()">全部</button></div>';
+}
+function toggleOverviewAllJump() {
+  overviewAllJumpOpen = !overviewAllJumpOpen;
+  if (overviewAllJumpOpen) overviewAllJumpYear = overviewMonthFilter ? (Number(overviewMonthFilter.slice(0, 4)) || overviewCalYear) : overviewCalYear;
+  renderOverviewAllJump();
+}
+function changeOverviewAllYear(delta) { overviewAllJumpYear += Number(delta) || 0; renderOverviewAllJump(); }
+function overviewAllPickMonth(m) {
+  overviewMonthFilter = overviewAllJumpYear + '-' + String(m).padStart(2, '0');
+  overviewAllJumpOpen = false; allDiaryPage = 1;
   renderAllDiaryBrowser();
 }
+function overviewAllPickAll() { overviewMonthFilter = ''; overviewAllJumpOpen = false; allDiaryPage = 1; renderAllDiaryBrowser(); }
+function changeOverviewDiaryMonth(v) { overviewMonthFilter = String(v || ''); allDiaryPage = 1; renderAllDiaryBrowser(); }
 function changeAllDiaryPage(delta) {
   const dates = Object.keys(appData.diaries);
   const totalPages = Math.max(1, Math.ceil(dates.length / ALL_DIARY_PAGE_SIZE));

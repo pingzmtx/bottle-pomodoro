@@ -3341,6 +3341,11 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .rv-ag-name { color: var(--text); font-weight: var(--fw-semibold); }
 .rv-ag-p { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-caption); }
 .rv-ag-p.done { color: var(--green-ink); }
+.rv-resume-bar { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 150; display: none; align-items: center; gap: var(--sp-8); width: calc(100% - 32px); max-width: 448px; padding: var(--sp-10) var(--sp-14); border-radius: var(--radius-full); background: var(--text); color: var(--card); box-shadow: 0 8px 24px rgba(var(--shadow-rgb),.22); font-size: var(--fs-note); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rv-resume-bar.show { display: flex; }
+.rv-resume-ic { flex: 0 0 auto; }
+.rv-resume-txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.rv-resume-go { flex: 0 0 auto; font-weight: 800; opacity: .92; }
 .rv-goals { display: flex; flex-direction: column; gap: var(--sp-8); }
 .rv-goal { padding: var(--sp-10); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
 .rv-goal.done { border-color: var(--green-ink); }
