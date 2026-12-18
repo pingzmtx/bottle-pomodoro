@@ -80,8 +80,12 @@
     ok('R3 回看不再拆成两屏（无独立时间线渲染函数）', typeof rvYearTimelineHtml === 'undefined');
     ok('R3 领域目标清单有渲染入口（rvAreaGoalsHtml）', typeof rvAreaGoalsHtml === 'function'
       && String(rvAreaGoalsHtml).indexOf('rv-ag') >= 0);
-    ok('R3 复盘「日记 ›」跳传记并带范围筛选', String(rvJumpToLog).indexOf("switchLogTab('bio')") >= 0
-      && String(rvJumpToLog).indexOf('setBioRange') >= 0);
+    ok('R3 复盘「日记 › / 日志 ›」改为弹窗内预览（不关窗、不跳日志页）',
+      String(rvJumpToLog).indexOf("rvPeekOpen('diary'") >= 0
+      && String(rvJumpLogFilter).indexOf("rvPeekOpen('log'") >= 0
+      && String(rvOpenLogRange).indexOf("rvPeekOpen('log'") >= 0
+      && String(rvJumpToLog).indexOf('switchView') < 0
+      && String(rvJumpLogFilter).indexOf('closeModal') < 0);
     ok('R3 传记「看整月」与总览月份筛选入口在', typeof bioCalMonth === 'function'
       && typeof changeOverviewDiaryMonth === 'function' && typeof toggleOverviewAllJump === 'function'
       && !!document.getElementById('overviewAllJump') && !!document.getElementById('ovAllJumpBtn')
@@ -190,6 +194,30 @@
     renderLifeReview();
     renderLifeReviewResumeBar();
   } catch (e2) {}
+
+  /* 复盘内嵌预览：日记 / 日志在当前弹窗里看、可换月换天换视图、可返回 */
+  try {
+    var pk = document.getElementById('rvPeek');
+    rvPeekOpen('diary', '2026-10');
+    var pt1 = document.getElementById('rvPeekTitle').textContent;
+    rvPeekOpen('log', '2026-10-12');
+    var pt2 = document.getElementById('rvPeekTitle').textContent;
+    rvPeekWholeMonth();
+    var pt3 = document.getElementById('rvPeekTitle').textContent;
+    rvPeekShift(-1);
+    var pt4 = document.getElementById('rvPeekTitle').textContent;
+    rvPeekKind();
+    var pt5 = document.getElementById('rvPeekTitle').textContent;
+    var shown = pk.style.display === 'flex' && String(document.getElementById('rvPeekBody').innerHTML).length > 0;
+    rvPeekClose();
+    ok('复盘内嵌预览：日记/日志盖在复盘弹窗里，能看整月/换月/切视图/返回',
+      !!pk && pt1.indexOf('📔 日记') >= 0 && pt2.indexOf('🍅 日志') >= 0
+      && pt2.indexOf('10 月 12 日') >= 0 && pt3.indexOf('10 月') >= 0
+      && pt4.indexOf('9 月') >= 0 && pt5.indexOf('📔 日记') >= 0
+      && shown && pk.style.display === 'none' && pk.classList.contains('show') === false,
+      [pt1, pt2, pt3, pt4, pt5].join(' | '));
+  } catch (e) { ok('复盘内嵌预览', false, String(e)); }
+  try { _rv.mode = 'list'; _rv.draft = null; _rv.step = 0; _rv.stash = false; renderLifeReview(); renderLifeReviewResumeBar(); } catch (e3) {}
 
   return JSON.stringify(R);
 })();

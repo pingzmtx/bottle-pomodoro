@@ -210,6 +210,7 @@ function renderLifeReview() {
   const foot = document.getElementById('lifeReviewFoot');
   const title = document.getElementById('lifeReviewTitle');
   if (!body) return;
+  if (typeof rvPeekReset === 'function') rvPeekReset();
 
   if (_rv.mode === 'edit') {
     const total = _rvTotal(_rv.draft);
@@ -272,20 +273,14 @@ function _weekKeyMonday(key) {
 }
 
 function rvOpenLogRange(cadence, period) {
-  /* 周期 → 日志页认的日期前缀。周没有「前缀」这回事（跨月、跨年），
-     退到那周的周一那一天：日志按天翻，箭头就是逐天前后翻页。 */
+  /* 周期 → 预览范围：年 'YYYY' / 月 'YYYY-MM' / 周取那周周一那一天。
+     不跳日志页了，就在复盘弹窗里看（周没有前缀这回事，按天前后翻即可）。 */
   let range = '';
   const p = String(period || '');
   if (cadence === 'year') range = p.slice(0, 4);
   else if (cadence === 'month') range = p.slice(0, 7);
   else range = _weekKeyMonday(p) || p;
-  closeModal('lifeReviewModal');
-  _rv.mode = 'list';
-  _rv.draft = null;
-  switchView('log');
-  if (typeof setLogRange === 'function') setLogRange(range);
-  const main = document.querySelector('.main');
-  if (main) main.scrollTop = 0;
+  if (typeof rvPeekOpen === 'function') rvPeekOpen('log', range);
 }
 /* ---------- 列表态 ---------- */
 function rvListHtml() {
@@ -1334,19 +1329,11 @@ function rvLogGoNote(tip, anchor) {
 }
 
 function rvJumpToLog(dateStr) {
-  if (typeof stashLifeReviewDraft === 'function') stashLifeReviewDraft();
-  closeModal('lifeReviewModal');
-  if (typeof switchView === 'function') switchView('log');
-  /* 落到「📖 传记」里按天/按月筛好的日记列表：'YYYY-MM-DD' 只看那天、'YYYY-MM' 只看整月、''（今天）。 */
-  let ds = (typeof dateStr === 'string') ? dateStr : ''; if (!/^\d{4}-\d{2}(-\d{2})?$/.test(ds)) ds = getTodayStr();
-  setTimeout(function () {
-    try {
-      if (typeof switchLogTab === 'function') switchLogTab('bio');
-      if (typeof setBioRange === 'function') setBioRange(ds);
-      if (typeof renderLifeReviewResumeBar === 'function') renderLifeReviewResumeBar();
-      window.scrollTo(0, 0);
-    } catch (e) { window.scrollTo(0, 0); }
-  }, 60);
+  /* 不关窗、不跳页：直接在复盘弹窗里盖一层日记预览，写了一半的字原样还在。
+     'YYYY-MM-DD' 看那天、'YYYY-MM' 看整月、''（或不合法）看今天。 */
+  let ds = (typeof dateStr === 'string') ? dateStr : '';
+  if (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(ds)) ds = (typeof getTodayStr === 'function') ? getTodayStr() : '';
+  if (typeof rvPeekOpen === 'function') rvPeekOpen('diary', ds);
 }
 
 function rvJump(cadence, period) {
