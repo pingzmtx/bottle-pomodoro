@@ -192,7 +192,8 @@ function checkWeekHabitReq(weekStartStr, habitReq) {
   today.setHours(0, 0, 0, 0);
   let passedDays = 0,
     checkedDays = 0,
-    allDays = 0;
+    allDays = 0,
+    checkCount = 0;
   for (let i = 0; i < 7; i++) {
     const d = new Date(ws);
     d.setDate(d.getDate() + i);
@@ -200,24 +201,26 @@ function checkWeekHabitReq(weekStartStr, habitReq) {
     passedDays++;
     const dateStr = getDateStr(d);
     const c = appData.habits.filter(h => (appData.habitLogs[h.id] || []).includes(dateStr)).length;
+    checkCount += c;
     if (c >= 1) checkedDays++;
     if (c >= totalHabits) allDays++;
   }
   if (habitReq === 'king') return checkedDays >= 5;
-  /* 王者：本周至少5天打卡（可缺2天） */ if (habitReq === 'glory') return passedDays > 0 && allDays >= passedDays;
-  /* 荣耀：每天全部习惯都打卡，不留容错 */ return true;
+  /* 王者：本周至少5天打卡（可缺2天） */ if (habitReq === 'glory') return checkCount >= 3;
+  /* 荣耀（独孤求败）：一周内习惯打卡 ≥3 次（同天多个习惯各算 1 次） */ return true;
 }
 /* 本周至今还差几天才能满足习惯条件（用于界面提示） */
 function weekHabitMissingDays(habitReq) {
   if (!habitReq) return 0;
-  if (!appData.habits.length) return 7;
+  if (!appData.habits.length) return habitReq === 'king' ? 7 : 3;
   const totalHabits = appData.habits.length;
   const ws = new Date(getWeekStartStr() + 'T00:00:00');
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   let passedDays = 0,
     checkedDays = 0,
-    allDays = 0;
+    allDays = 0,
+    checkCount = 0;
   for (let i = 0; i < 7; i++) {
     const d = new Date(ws);
     d.setDate(d.getDate() + i);
@@ -225,11 +228,12 @@ function weekHabitMissingDays(habitReq) {
     passedDays++;
     const dateStr = getDateStr(d);
     const c = appData.habits.filter(h => (appData.habitLogs[h.id] || []).includes(dateStr)).length;
+    checkCount += c;
     if (c >= 1) checkedDays++;
     if (c >= totalHabits) allDays++;
   }
   if (habitReq === 'king') return Math.max(0, 5 - checkedDays);
-  if (habitReq === 'glory') return passedDays - allDays;
+  if (habitReq === 'glory') return Math.max(0, 3 - checkCount);
   return 0;
 }
 /* 上一自然周的起始日（战标延续判定用），入参为 YYYY-MM-DD 的周起始日 */

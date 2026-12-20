@@ -22,6 +22,7 @@
     "22_view_plan.html",
     "23_view_log.html",
     "24_view_stats.html",
+    "24b_view_archive.html",
     "25_view_settings.html",
     "30_overlays.html",
     "31_modals.html",

@@ -58,7 +58,7 @@ git remote set-url origin "$REPO" 2>/dev/null || git remote add origin "$REPO"
 git add -u
 # `sfx` 是 0.7 新增的音效目录（AOSP 通知音，网页端播放用）。原来漏在列表外 ——
 # `git add -u` 只收已跟踪文件，新目录会整块留在工作区，push 后线上音效全是 404。
-for p in src tools assets icons fonts sfx index.html config.js sw.js manifest.webmanifest 上线.sh; do
+for p in src tools assets icons fonts sfx index.html config.js sw.js manifest.webmanifest update.json 上线.sh; do
   [ -e "$p" ] && git add -- "$p"
 done
 if git diff --cached --quiet; then

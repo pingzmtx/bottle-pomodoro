@@ -21,7 +21,7 @@
  * 函数索引（TOC）：__set__saveCtx/_dataScale/healAppArrays/bioListRef/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry（+72 更多）
  * ============================================================ */
 
-const STORAGE_KEY = 'tomato_focus_v3';
+const STORAGE_KEY = 'tomato_focus_v3'; const DIARY_TAG_DEFAULTS = ['#专注', '#日常', '#学习', '#运动', '#小确幸']; /* 日记标签库初始候选（日记页「＋ 标签」可管理） */
 /* 备份文件格式版本：数据结构变更时 +1，导入时兼容旧版本 */
 const DATA_VERSION = '4.0';
 /* ===== 导出结构 schema 版本（独立于数据版本号）
@@ -119,7 +119,7 @@ function healAppArrays(app) {
   if (!app || typeof app !== 'object') return [];
   const fields = ['todos', 'records', 'memos', 'selfRewards', 'biographies', 'wishes',
     'lifeGoals', 'lifePhases', 'weekFocus', 'reviews', 'habits', 'countdowns', 'habitCats',
-    'unlockedAchievements', 'pendingAchRewards', 'usedTags', 'lifeGoalOrder'];
+    'unlockedAchievements', 'pendingAchRewards', 'usedTags', 'diaryTags', 'lifeGoalOrder'];
   const fixed = [];
   for (let i = 0; i < fields.length; i++) {
     const k = fields[i];
@@ -316,7 +316,7 @@ const WEEKLY_BADGES = [
     bg: '#FFF3E0',
     glow: true,
     habitReq: 'glory',
-    habitReqDesc: '每日全部习惯打卡'
+    habitReqDesc: '一周内习惯打卡 ≥3 次'
   }
 ];
 /* ===== 段位系统常量 ===== */
@@ -396,7 +396,7 @@ function createDefaultAppData() {
     settings: {},
     /* 输入过的标签（补全用）。老版本只在 loadData 里兜底补一个 []，
        没有默认值 → 导出里有、新建账号里没有；现在收进默认结构，也让对象块同步能覆盖它。 */
-    usedTags: [],
+    usedTags: [], diaryTags: DIARY_TAG_DEFAULTS.slice(), /* 日记标签库（「＋ 标签」可管理；与任务 usedTags 分开） */
     todos: [],
     mustDos: {},
     mustDoUI: { collapse: {}, open: {} },
@@ -1161,7 +1161,7 @@ async function loadData() {
         }
       }
       /* 人机排行榜：老数据补默认 */ if (!appData.botLeaderboard) appData.botLeaderboard = { lastDate: null, bots: [] };
-      if (!Array.isArray(appData.usedTags)) appData.usedTags = [];
+      if (!Array.isArray(appData.usedTags)) appData.usedTags = []; if (!Array.isArray(appData.diaryTags)) appData.diaryTags = DIARY_TAG_DEFAULTS.slice();
       if (!Array.isArray(appData.botLeaderboard.bots)) appData.botLeaderboard.bots = [];
       if (typeof appData.botLeaderboard.chaseMode === 'undefined') {
         appData.botLeaderboard.chaseMode = false;
@@ -1675,7 +1675,7 @@ var P2P_OBJECT_KEYS = [
   'lifeGoalOrder', 'lifeYearNotes', 'lifeYearTheme',
   'mustDoRewarded', 'todoDoneLog', 'todoSchedLog',
   'biographies', 'bioTriggered', 'bioBackfillDone',
-  'reviewStages', 'usedTags', 'lifeYearReward'
+  'reviewStages', 'usedTags', 'diaryTags', 'lifeYearReward', 'archive'
 ];
 var _objSig = Object.create(null);
 var _objSigReady = false;

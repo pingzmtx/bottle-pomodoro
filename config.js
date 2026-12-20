@@ -2,6 +2,6 @@
 window.TF_CONFIG = window.TF_CONFIG || {
   apiBase: '',
   analytics: { provider: '', id: '' },
-  version: '3f4acd604b39',
+  version: 'f26286b479a8',
   features: { sync: false, community: false }
 };

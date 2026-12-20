@@ -4,7 +4,7 @@
  * 职责：补记弹窗的时间/计划/子任务选项、保存、自动保存提示
  * 症状：补记保存不了 · 时间选不了 · 关联计划下拉是空的
  * 归位：2026-11-14 由 engine_ui.js 按域拆出（拆分前同一文件，行为未变）
- * 函数索引（TOC）：fillAddRecordTimeOptions/updateAddRecordEnd/openAddRecordModal/fillAddRecordPlanOptions/onAddRecordPlanChange/fillAddRecordSubOptions/findTodoByIdStr/saveAddRecord/showAutoSaveHint/ensureDiary/cleanupEmptyDiaries/renderDiary（+24 更多）
+ * 函数索引（TOC）：fillAddRecordTimeOptions/updateAddRecordEnd/openAddRecordModal/fillAddRecordPlanOptions/onAddRecordPlanChange/fillAddRecordSubOptions/findTodoByIdStr/saveAddRecord/showAutoSaveHint/ensureDiary/cleanupEmptyDiaries/renderDiary（+22 更多）
  * ============================================================ */
 
 function fillAddRecordTimeOptions(now) {
@@ -226,26 +226,23 @@ function ensureDiary(date) {
     if (!d.feedback) d.feedback = { sleepTime: '', wakeTime: '', sleepQuality: '', mentalState: '', sleepDay: 'prev' };
     if (d.feedback && !d.feedback.sleepDay) d.feedback.sleepDay = 'prev';
     if (d.planSnapshot === undefined) d.planSnapshot = [];
-    return d;
+    return diaryTodayEnsure(d);
   }
   return {
     plan: '',
     planSnapshot: [],
     review: { progress: '', shortcomings: '', improvements: '', stop: '', other: '' },
-    feedback: { sleepTime: '', wakeTime: '', sleepQuality: '', mentalState: '', sleepDay: 'prev' }
+    feedback: { sleepTime: '', wakeTime: '', sleepQuality: '', mentalState: '', sleepDay: 'prev' },
+    mood: 0, tags: [], entries: []
   };
 }
 function cleanupEmptyDiaries() {
   let changed = false;
   for (const date of Object.keys(appData.diaries)) {
     const d = appData.diaries[date];
-    const hasContent =
-      d.plan ||
-      (d.review && (d.review.progress || d.review.shortcomings || d.review.improvements || d.review.other)) ||
-      (d.gratitude && Array.isArray(d.gratitude.items) && d.gratitude.items.length) ||
-      (d.feedback &&
-        (d.feedback.sleepTime || d.feedback.wakeTime || d.feedback.sleepQuality || d.feedback.mentalState));
-    if (!hasContent) {
+    /* 判据只一份：diaryHasContent 同时算上 mood / tags / entries ——
+       只写了心情或只写了一条日记的日子，不能当成空日记清掉。 */
+    if (!diaryHasContent(d)) {
       delete appData.diaries[date];
       changed = true;
     }
@@ -278,105 +275,6 @@ function toggleDiaryFoldHead(head) {
   body.style.display = open ? 'block' : 'none';
   head.classList.toggle('open', open);
   if (open) diaryAutoGrowAll('single', currentDiaryDate);
-}
-function buildDiaryForm(date, prefix) {
-  const d = ensureDiary(date);
-  let countdownHtml = '';
-  const sorted = [...appData.countdowns].sort(_cdSort);
-  if (sorted.length > 0) {
-/* 与计划页共用同一套规则。
-   下拉若固定列前 5 条、顺序还和专区不一致 —— 加了 10 个倒数日的人
-   在复盘页永远看不到后 5 个。现在下拉列全部且与专区同序。 */
-    const pins = sorted.filter(_isPinned);
-    /* 与计划页同规则：复盘区也只自动显示勾选过的。
-       一条都没勾时不再顶「最近 1 条」—— 「没添加到计划页的，它也自己
-       出现在复盘页里」。此时只留一行可展开的入口，点开照旧能看到全部。 */
-    const nearest = pins.length ? pins[0] : null;
-    const days = nearest ? getDaysUntil(nearest.date) : 0;
-    /* title/icon 为用户自由输入（备份导入路径亦可控），拼 innerHTML 前必须转义 */
-    const text = nearest
-      ? days === 0
-        ? `今天就是'${escapeHtml(nearest.title)}'！`
-        : `距离'${escapeHtml(nearest.title)}'还有 ${days} 天`
-      : '';
-    const color = days === 0 ? 'var(--danger)' : 'var(--text-light)';
-    const dropdownItems = sorted
-      .map(c => {
-        const cd = getDaysUntil(c.date);
-        const ct = cd === 0 ? `今天就是'${escapeHtml(c.title)}'！` : `距离'${escapeHtml(c.title)}'还有 ${cd} 天`;
-        return `<div style="padding:var(--sp-8) var(--sp-12);border-bottom:1px solid var(--border);cursor:pointer;font-size:var(--fs-title);" onclick="event.stopPropagation();openCountdownDetail(${idArg(c.id)});document.getElementById('diaryCountdownDropdown').style.display='none';">${escapeHtml(c.icon || '📌')} ${ct}${_isPinned(c) ? ' <span style="font-size:var(--fs-caption);color:var(--text-light);">📌</span>' : ''}</div>`;
-      })
-      .join('');
-    const cdHeadLine = nearest
-      ? `<div style="background:var(--bg);border:1px dashed var(--yellow);border-radius:var(--radius-sm);padding:var(--sp-8) var(--sp-12);font-size:var(--fs-title);color:${color};font-weight:600;cursor:pointer;" onclick="toggleDiaryCountdown()">${escapeHtml(nearest.icon || '📌')} ${text} <span style="float:right;">▾</span></div>`
-      : `<div style="background:var(--bg);border:1px solid var(--hairline);border-radius:var(--radius-sm);padding:var(--sp-8) var(--sp-12);font-size:var(--fs-title);color:var(--text-light);cursor:pointer;" onclick="toggleDiaryCountdown()">📌 倒数日 · 全部 ${sorted.length} 个 <span style="float:right;">▾</span></div>`;
-    countdownHtml = `<div style="margin-bottom:var(--sp-12);">${cdHeadLine}<div id="diaryCountdownDropdown" style="display:none;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);margin-top:var(--sp-4);overflow:hidden;">${dropdownItems}</div></div>`;
-  }
-  // 昨日待改进自动带入
-  const yd = new Date(date + 'T00:00:00');
-  yd.setDate(yd.getDate() - 1);
-  const yds = getDateStr(yd);
-  const yesterdayImprove = ((appData.diaries[yds] && appData.diaries[yds].review && appData.diaries[yds].review.improvements) || '');
-  const yesterdayHtml = yesterdayImprove
-    ? `<div class="settings-group" style="margin-bottom:var(--sp-10);background:var(--bg);border:3px solid var(--border);"><h3 style="color:var(--blue-dark);">📌 昨日待改进</h3><div style="font-size:var(--fs-title);color:var(--text);padding:var(--sp-8);background:var(--card);border-radius:var(--radius-xs);line-height:1.6;">${escapeHtml(yesterdayImprove)}</div></div>`
-    : '';
-  /* 今日反馈的摘要：收起时也看得见「睡 7h · 精神 8」，不用展开就知道填过没 */
-  const _fb = d.feedback || {};
-  const _fbBits = [];
-  if (_fb.sleepTime) _fbBits.push('睡 ' + escapeHtml(_fb.sleepTime));
-  if (_fb.wakeTime) _fbBits.push('醒 ' + escapeHtml(_fb.wakeTime));
-  if (_fb.sleepQuality) _fbBits.push('睡眠 ' + escapeHtml(String(_fb.sleepQuality)));
-  if (_fb.mentalState) _fbBits.push('精神 ' + escapeHtml(String(_fb.mentalState)));
-  const fbSummary = _fbBits.length ? _fbBits.join(' · ') : '还没填';
-  /* 感恩日记：一天 1~3 条短句（三件好事练习）。读法容忍老日记没有这个字段。 */
-  const _gr = (d.gratitude && Array.isArray(d.gratitude.items)) ? d.gratitude.items : [];
-  let gratitudeGroup = '';
-  for (let gi = 0; gi < 3; gi++) {
-    gratitudeGroup +=
-      '<div class="gratitude-row"><span class="gr-i">' + (gi + 1) + '</span>' +
-      '<input type="text" id="' + prefix + '_gr_' + gi + '_' + date + '" maxlength="200"' +
-      ' placeholder="第 ' + (gi + 1) + ' 件…" value="' + escapeHtml(_gr[gi] || '') + '"' +
-      ' oninput="scheduleDiaryAutoSave(\'' + date + '\')"></div>';
-  }
-  gratitudeGroup =
-    '<div class="settings-group" style="margin-bottom:var(--sp-10);"><h3>🙏 感恩日记</h3>' +
-    '<div style="font-size:var(--fs-note);color:var(--text-light);margin-bottom:var(--sp-8);">今天有哪几件小事值得感谢？写不满也没关系，一件就够。</div>' +
-    gratitudeGroup +
-    '</div>';
-  /* 复盘四栏：前三个常驻，第四个「其他记录」默认收起 —— 它最少用，
-     却和另三个一样各占一屏高度，正是"每天要滑很久"的主要来源。
-     填过内容就默认展开（不然用户看不到自己写过的东西）。 */
-  const _roOpen = !!(d.review.other && String(d.review.other).trim());
-  const _revFields =
-    `<div class="diary-field"><label>今天进步</label><textarea id="${prefix}_rp_${date}" placeholder="写一件做成的、哪怕很小的事" oninput="scheduleDiaryAutoSave('${date}');diaryAutoGrow(this)">${escapeHtml(d.review.progress || '')}</textarea></div>` +
-    `<div class="diary-field"><label>今天不足</label><textarea id="${prefix}_rs_${date}" placeholder="今天卡在哪、被打断了几次" oninput="scheduleDiaryAutoSave('${date}');diaryAutoGrow(this)">${escapeHtml(d.review.shortcomings || '')}</textarea></div>` +
-    `<div class="diary-field"><label>明天改进</label><textarea id="${prefix}_ri_${date}" placeholder="明天只改一件" oninput="scheduleDiaryAutoSave('${date}');diaryAutoGrow(this)">${escapeHtml(d.review.improvements || '')}</textarea></div>` +
-    /* 「该停止」和「今天不足」不是一回事：不足是「没做好」，停止是「就不该做」。
-       合成一格时「刷了两小时短视频」会被写进不足里，而它真正需要的是被停掉，
-       不是被改进。用单行而不是 textarea —— 这件事越短越有用。 */
-    `<div class="diary-field"><label>该停止</label><input type="text" id="${prefix}_rst_${date}" maxlength="120" placeholder="今天最该戒掉的一件事（可选）" oninput="scheduleDiaryAutoSave('${date}')" value="${escapeHtml(d.review.stop || '')}"></div>` +
-    `<div class="diary-subfold"><div class="diary-fold-head${_roOpen ? ' open' : ''}" onclick="toggleDiaryFoldHead(this)"><span>其他记录</span><span class="dfh-arrow">▸</span></div><div class="diary-fold-body" style="display:${_roOpen ? 'block' : 'none'}"><div class="diary-field"><textarea id="${prefix}_ro_${date}" placeholder="想记的杂事、情绪、想法…" oninput="scheduleDiaryAutoSave('${date}');diaryAutoGrow(this)">${escapeHtml(d.review.other || '')}</textarea></div></div></div>`;
-  /* 今日反馈：**默认展开**——
-     收起改为纯用户动作，不再由"填过没"自动决定；条目多时用户可自行点收起。 */
-  const _fbOpen = true;
-  return `${countdownHtml}${yesterdayHtml}<div class="settings-group" style="margin-bottom:var(--sp-10);"><h3>🔍 每日复盘</h3>${_revFields}</div>${gratitudeGroup}<div class="settings-group" style="margin-bottom:var(--sp-10);"><div class="diary-fold-head${_fbOpen ? ' open' : ''}" onclick="toggleDiaryFoldHead(this)"><h3 style="margin:0">😴 今日反馈<span style="font-size:var(--fs-caption);font-weight:400;color:var(--text-light);margin-left:var(--sp-6)">${fbSummary}</span></h3><span class="dfh-arrow">▸</span></div><div class="diary-fold-body" style="display:${_fbOpen ? 'block' : 'none'}"><div class="diary-row"><div class="diary-field"><label>昨晚入睡</label><div style="display:flex;gap:var(--sp-6);align-items:center;"><select id="${prefix}_fsd_${date}" onchange="scheduleDiaryAutoSave('${date}')" style="flex:1;min-width:0;padding:var(--sp-8);border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-size:var(--fs-body);background:var(--card);color:var(--text);"><option value="prev" ${(d.feedback.sleepDay || 'prev') === 'prev' ? 'selected' : ''}>昨晚</option><option value="today" ${(d.feedback.sleepDay || 'prev') === 'today' ? 'selected' : ''}>今天凌晨</option></select><input type="time" id="${prefix}_fs_${date}" value="${d.feedback.sleepTime || ''}" onchange="scheduleDiaryAutoSave('${date}')" style="flex:1.2;min-width:0;"></div><div style="font-size:var(--fs-tiny);color:var(--text-light);margin-top:var(--sp-2);">昨晚 23:30 睡选「昨晚」；拖到凌晨 1 点才睡选「今天凌晨」</div></div><div class="diary-field"><label>起床时间</label><input type="time" id="${prefix}_fw_${date}" value="${d.feedback.wakeTime || ''}" onchange="scheduleDiaryAutoSave('${date}')"></div></div><div class="diary-field"><label>睡眠质量</label><div class="grid-picker" id="${prefix}_fq_${date}_grid"></div><span id="${prefix}_fq_${date}_label" style="margin-left:var(--sp-8);font-size:var(--fs-body);font-weight:800;color:var(--blue-dark);"></span></div><div class="diary-field"><label>精神状态</label><div class="grid-picker" id="${prefix}_fe_${date}_grid"></div><span id="${prefix}_fe_${date}_label" style="margin-left:var(--sp-8);font-size:var(--fs-body);font-weight:800;color: var(--yellow-ink);"></span></div></div></div><button class="save-btn" onclick="forceSaveDiary('${date}');showToast('✅保存成功')">💾 立即保存</button>`;
-}
-function renderDiarySingle() {
-  const view = document.getElementById('diarySingleView');
-  const today = getTodayStr();
-  if (!currentDiaryDate) __set_currentDiaryDate(today);
-  const isToday = currentDiaryDate === today;
-  /* 复盘提醒条挂在日记页顶部：它看的是日期和 reviews，跟记录集无关，
-     所以不能塞进 renderLogs 的脏检查里（记录没变就跳过 → 跨过零点也不刷新）。 */
-  try {
-    if (typeof renderLogReviewBar === 'function') renderLogReviewBar();
-  } catch (e) { if (window.__silent) window.__silent(e, '01e:reviewBar'); }
-  renderDailyFocusSummary(currentDiaryDate);
-  renderBioSection();
-  view.innerHTML = `<div class="diary-current-date">📅 ${currentDiaryDate}${isToday ? '（今天）' : ''}<button class="btn-small" style="margin-left:var(--sp-8);" onclick="openCalendarModal()">选择日期</button></div>${buildDiaryForm(currentDiaryDate, 'single')}`;
-  initDiaryGrids('single', currentDiaryDate);
-  /* 文本框按内容定高（要等元素进了 DOM 才量得到 scrollHeight） */
-  diaryAutoGrowAll('single', currentDiaryDate);
 }
 function initDiaryGrids(prefix, date) {
   const fq = document.getElementById(prefix + '_fq_' + date + '_grid');
@@ -425,8 +323,8 @@ function forceSaveDiary(date) {
   if (ri) d.review.improvements = ri.value;
   const rst = document.getElementById('single_rst_' + date);
   if (rst) d.review.stop = rst.value;
-  const ro = document.getElementById('single_ro_' + date);
-  if (ro) d.review.other = ro.value;
+  /* 「其他记录」输入框已取消（内容改由 📔 今日日记 承载）：这里**不再写 review.other** ——
+     老数据原样留着、不迁移不清空；双写会让人在同一天看到新旧两条。 */
   const fs = document.getElementById('single_fs_' + date);
   if (fs) d.feedback.sleepTime = fs.value;
   const fsd = document.getElementById('single_fsd_' + date);
@@ -448,17 +346,7 @@ function forceSaveDiary(date) {
   }
   if (grItems.length) d.gratitude = { items: grItems };
   else delete d.gratitude;
-  const hasContent =
-    d.plan ||
-    d.review.progress ||
-    d.review.shortcomings ||
-    d.review.improvements ||
-    d.review.other ||
-    d.feedback.sleepTime ||
-    d.feedback.wakeTime ||
-    d.feedback.sleepQuality ||
-    d.feedback.mentalState ||
-    grItems.length;
+  const hasContent = diaryHasContent(d);
   if (hasContent) {
     /* 日记在同步里是「按天 LWW」的映射集合：每天必须自带 uid + updatedAt，
        否则另一端拿不到「这天改过」的依据（uid 就是 diary_<date>，跨设备天然一致）。 */
@@ -617,9 +505,7 @@ function searchDiaries(keyword) {
   const matches = [];
   Object.keys(appData.diaries).forEach(date => {
     const d = appData.diaries[date];
-    const text = [d.plan, d.review && d.review.progress, d.review && d.review.shortcomings, d.review && d.review.improvements, d.review && d.review.other]
-      .join(' ')
-      .toLowerCase();
+    const text = diarySearchText(d).toLowerCase();
     if (text.includes(kw)) {
       const snippet = ((d.review && d.review.progress) || d.plan || '').substring(0, 40);
       matches.push({ date, snippet });
@@ -654,22 +540,26 @@ function renderWeeklyBadges() {
     const habitMet = !b.habitReq || checkWeekHabitReq(getWeekStartStr(), b.habitReq);
     const state = getBadgeState(b);
     const lit = state !== 'off';
-    let progressHint = '';
-    if (!lit) {
-      if (b.habitReq && currentWeekCount >= b.goal) {
-        const miss = weekHabitMissingDays(b.habitReq);
-        progressHint = '还差 习惯打卡（' + (miss > 0 ? miss + '天' : '') + '）';
-      } else if (currentWeekCount < b.goal) {
-        progressHint = '还差 ' + Math.max(1, Math.ceil(b.goal - currentWeekCount)) + ' 🍅';
-      }
-    }
-    const gloryClass = b.glow && lit ? ' badge-glory' : '';
+    const pct = lit ? 100 : Math.min(100, Math.round((currentWeekCount / b.goal) * 100));
+    let st = '';
+    if (state === 'this') st = '✅ 本周达成';
+    else if (state === 'carry') st = '⏳ 延续中 · 本周需再达成';
+    else if (b.habitReq && currentWeekCount >= b.goal) {
+      const miss = weekHabitMissingDays(b.habitReq);
+      st = '还差 习惯打卡（' + (miss > 0 ? miss + (b.habitReq === 'king' ? ' 天' : ' 次') : '') + '）';
+    } else st = '还差 ' + Math.max(1, Math.ceil(b.goal - currentWeekCount)) + ' 个';
+    if (cumulative > 0) st += ' · 累计 ' + cumulative + ' 次';
+    const cls = lit ? ('lit ' + state) : 'dim';
+    const bc = b.color || 'var(--rank-space-gold)';
     const habitHtml = b.habitReq
-      ? `<div style="font-size:var(--fs-title);color:${habitMet ? 'var(--green)' : 'var(--primary)'};margin-top:var(--sp-2);">🌿${b.habitReqDesc}</div>`
+      ? '<div class="a-tierc-habit' + (habitMet ? ' ok' : '') + '">🌿 ' + b.habitReqDesc + '</div>'
       : '';
-    const stateText = state === 'this' ? '✅ 本周达成' : state === 'carry' ? '⏳ 延续中·本周需再达成' : '熄灭';
-    const stateColor = state === 'this' ? 'var(--green)' : state === 'carry' ? 'var(--yellow-dark)' : '#999';
-    return `<div class="badge-card${gloryClass}" style="text-align:center;padding:var(--sp-10) var(--sp-6);width:82px;border:2px solid ${lit ? b.color : '#ddd'};border-radius:var(--radius);background:${lit ? b.bg : '#f9f9f9'};opacity:${lit || cumulative > 0 ? '1' : '0.5'};${lit ? 'box-shadow:0 0 8px ' + b.color + ';' : ''}"><div style="font-size:34px;filter:${lit ? 'none' : 'grayscale(1)'};">${b.icon}</div><div style="font-size:var(--fs-title);font-weight:700;margin-top:var(--sp-2);color:${lit ? b.color : '#999'};">${b.name}</div><div style="font-size:var(--fs-title);color:var(--text-light);">${b.desc}</div>${habitHtml}<div style="font-size:var(--fs-title);color:var(--text-light);margin-top:var(--sp-2);">日均${b.avg}🍅</div><div style="font-size:var(--fs-title);color:var(--text-light);margin-top:var(--sp-2);">${b.positioning}</div>${progressHint ? `<div style="font-size:var(--fs-title);color:var(--text-light);margin-top:var(--sp-2);">${progressHint}</div>` : ''}<div style="font-size:var(--fs-title);margin-top:var(--sp-2);color:${stateColor};font-weight:${lit ? '700' : '400'};">${stateText}</div><div style="font-size:var(--fs-title);color:var(--text-light);margin-top:var(--sp-2);">累计${cumulative}次</div></div>`;
+    return '<div class="a-tierc ' + cls + '" style="--bc:' + bc + '">' +
+      '<div class="ic" aria-hidden="true">' + (b.icon || '') + '</div>' +
+      '<h6>' + b.name + '</h6>' +
+      '<div class="num">本周 <b>' + fmtTomatoNum(weekDone) + '</b> 个 · 日均 ' + (b.avg || '—') + '</div>' +
+      '<div class="pb"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="st">' + st + '</div>' + habitHtml + '</div>';
   }).join('');
   renderTimerBadge();
 }

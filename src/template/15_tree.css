@@ -747,3 +747,282 @@
 }
 .coin-ledger-undo:hover { color: var(--primary-ink); border-color: var(--primary); }
 .coin-ledger-empty { text-align: center; color: var(--text-light); font-size: var(--fs-note); padding: var(--sp-16) 0; }
+
+/* ============================================================
+   S3「夜森林」种树页（1.8.0）
+   镜头对准树：夜森林舞台（季节 / 树种条 / 场景 / 铭牌）→ 养护（浇水 → 树每日任务 →
+   金币抽奖 / 神秘际遇 → 成长进度主卡）→ 收集（果实 / 图鉴）→ 档案目录（折叠）→ 我的森林。
+   ★ 所有覆盖都带 #statsTree 前缀：一是把改动关在本页，二是压过 1A_dark_misc.css 里
+     `body.dark-mode .tree-*` 那批深色改写 —— 舞台是**固定深色场景**（同段位 A 的
+     --rank-space-*），不该被深色主题二次翻成另一套色。颜色一律取 --nf-*。
+   ============================================================ */
+#statsTree { text-align: left; }
+
+/* 页面外壳：原先一张大卡包住全部；S3 改成一节一节的面板 —— 深色舞台装在白卡里会发脏 */
+#statsTree.tree-container { margin-bottom: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+
+/* --- 页头：🌳 番茄树 + 称号 / 🛍️ 商店 · 📒 明细 --- */
+#statsTree .s3-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-8); flex-wrap: wrap; padding: var(--sp-4) var(--sp-2) var(--sp-10); }
+#statsTree .s3-head-l { min-width: 0; }
+#statsTree .s3-head-title { margin: 0; font-family: var(--font-plan-title); font-size: var(--fs-sub); font-weight: var(--fw-bold); letter-spacing: .02em; line-height: 1.25; color: var(--text); }
+#statsTree .s3-head .tree-title-badge { display: inline-block; margin-top: var(--sp-4); padding: var(--sp-2) var(--sp-8); background: var(--mat-warm-bg); border: 1px solid var(--yellow); border-radius: var(--radius-full); box-shadow: none; color: var(--yellow-ink); font-family: var(--font-ui); font-size: var(--fs-tiny); font-weight: var(--fw-bold); white-space: nowrap; }
+#statsTree .s3-hbtns { flex: 0 1 auto; justify-content: flex-end; gap: var(--sp-6); margin-bottom: var(--sp-4); padding-top: var(--sp-4); }
+#statsTree .s3-hbtns .tree-shop-btn { padding: var(--sp-4) var(--sp-10); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-full); box-shadow: none; color: var(--text); font-size: var(--fs-tiny); font-weight: var(--fw-semibold); }
+
+/* --- 夜森林舞台（深绿 hero，呼应段位 A 的深空 hero） --- */
+#statsTree .s3-hero { position: relative; overflow: hidden; margin-bottom: var(--sp-12); border-radius: var(--radius-xl); color: var(--nf-ink);
+  background: radial-gradient(120% 95% at 82% 0%, var(--nf-1) 0%, var(--nf-2) 44%, var(--nf-3) 100%);
+  box-shadow: 0 18px 34px -24px rgba(var(--nf-shadow-rgb), .75); }
+/* 星点阵：两层错位小点，压在内容下面（伪元素不参与点击） */
+#statsTree .s3-hero::before { content: ""; position: absolute; inset: 0; opacity: .5; pointer-events: none;
+  background-image: radial-gradient(rgba(var(--nf-glow-rgb), .55) 1px, transparent 1.2px), radial-gradient(rgba(var(--nf-glow-rgb), .3) 1px, transparent 1.2px);
+  background-size: 53px 47px, 89px 83px; background-position: 6px 4px, 30px 22px; }
+#statsTree .s3-hero > * { position: relative; z-index: 2; }
+
+/* 舞台顶：季节牌 + 本季推荐 */
+#statsTree .s3-htop { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; padding: var(--sp-12) var(--sp-14) 0; }
+#statsTree .s3-htop .tree-season-badge { display: inline-flex; align-items: center; flex: 0 0 auto; margin: 0; padding: var(--sp-2) var(--sp-10); background: var(--nf-gold); border: 0; border-radius: var(--radius-full); color: var(--nf-gold-ink); font-size: var(--fs-tiny); font-weight: var(--fw-bold); white-space: nowrap; }
+#statsTree .s3-htop .tree-season-hint { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--nf-mute); font-size: var(--fs-tiny); line-height: 1.45; }
+#statsTree .s3-htop .tree-season-hint b { color: var(--nf-ink); }
+
+/* 树种条：一行横滑（不折行，免得把舞台顶高） */
+#statsTree .s3-hero .tree-species-bar { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: var(--sp-4); overflow-x: auto; margin: 0; padding: var(--sp-8) var(--sp-14) 0; scrollbar-width: none; }
+#statsTree .s3-hero .tree-species-bar::-webkit-scrollbar { display: none; }
+#statsTree .s3-hero .tree-species-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-8); background: rgba(var(--nf-line-rgb), .07); border: 1px solid rgba(var(--nf-line-rgb), .13); border-radius: var(--radius-full); color: var(--nf-ink-2); font-size: var(--fs-tiny); font-weight: var(--fw-semibold); white-space: nowrap; }
+#statsTree .s3-hero .tree-species-btn .sp-icon { font-size: var(--fs-tiny); }
+#statsTree .s3-hero .tree-species-btn.active { background: var(--nf-gold); border-color: var(--nf-gold); color: var(--nf-gold-ink); font-weight: var(--fw-bold); }
+#statsTree .s3-hero .tree-species-btn.recommended { border-color: var(--nf-gold); box-shadow: none; }
+#statsTree .s3-hero .tree-species-btn.recommended::after { content: none; }
+#statsTree .s3-hero .tree-species-btn.locked { color: var(--nf-mute-2); filter: grayscale(.5); }
+#statsTree .s3-hero .tree-species-btn.species-folded { display: none; }
+#statsTree .s3-hero .tree-species-more { flex: 0 0 auto; padding: var(--sp-2) var(--sp-8); background: transparent; border: 1px dashed rgba(var(--nf-line-rgb), .28); border-radius: var(--radius-full); color: var(--nf-mute-2); font-size: var(--fs-tiny); font-weight: var(--fw-semibold); white-space: nowrap; }
+
+/* 场景：用户买的场景皮肤原样铺在舞台正中。
+   .tree-scene 的 className 由 renderTreeSceneBlock() 整串重写（scene-* / weather-*），
+   所以夜景只加在这层 wrapper 与 hero 上，不碰它那套 class。 */
+#statsTree .s3-stage { position: relative; margin: var(--sp-10) var(--sp-10) 0; }
+/* 月光：挂在场景右上角外沿（纯装饰，伪元素不占 DOM） */
+#statsTree .s3-stage::before { content: ""; position: absolute; right: var(--sp-16); top: calc(var(--sp-10) * -1); z-index: 3; width: 20px; height: 20px; border-radius: var(--radius-full); pointer-events: none;
+  background: radial-gradient(circle at 38% 35%, var(--nf-moon-1), var(--nf-gold) 70%, var(--nf-moon-2));
+  box-shadow: 0 0 20px 6px rgba(var(--nf-glow-rgb), .32); }
+#statsTree .s3-stage .tree-scene { max-width: none; margin: 0; padding: var(--sp-16) var(--sp-10) var(--sp-14); border: 1px solid rgba(var(--nf-line-rgb), .16); border-radius: var(--radius-lg); text-align: center; }
+#statsTree .s3-stage .tree-visual { font-size: calc(76px * var(--fs-boost)); }
+#statsTree .s3-stage .tree-visual-wrap { filter: drop-shadow(0 10px 14px rgba(var(--nf-shadow-rgb), .45)); }
+
+/* 舞台铭牌：树名 ✏️ / 🤝 陪伴开关 · 阶段 · 树种 / 树龄 */
+#statsTree .s3-plate { padding: var(--sp-10) var(--sp-16) var(--sp-14); }
+#statsTree .s3-plate .s3-prow { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; }
+#statsTree .s3-plate .tree-name-row { justify-content: flex-start; gap: var(--sp-6); margin: 0; }
+#statsTree .s3-plate .tree-name-badge { color: var(--nf-name); font-family: var(--font-plan-title); font-size: var(--fs-sub); font-weight: var(--fw-bold); letter-spacing: .02em; line-height: 1.2; }
+#statsTree .s3-plate .tree-name-edit { font-size: var(--fs-tiny); opacity: .8; }
+#statsTree .s3-plate .tree-companion-label { display: inline-flex; align-items: center; gap: var(--sp-4); margin-left: auto; color: var(--nf-ink-2); font-size: var(--fs-tiny); font-weight: var(--fw-semibold); white-space: nowrap; }
+/* 陪伴开关画成滑块：勾选态由原生 checkbox 承担（data-change 联动一个字不动） */
+#statsTree .s3-plate #treeCompanionToggle { appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 auto; width: 24px; height: 14px; margin: 0; border-radius: var(--radius-full); background: rgba(var(--nf-line-rgb), .2); cursor: pointer; transition: background var(--dur-s) var(--ease-out); }
+#statsTree .s3-plate #treeCompanionToggle::after { content: ""; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--nf-ink); transition: left var(--dur-s) var(--ease-out); }
+#statsTree .s3-plate #treeCompanionToggle:checked { background: var(--nf-grass-1); }
+#statsTree .s3-plate #treeCompanionToggle:checked::after { left: 12px; }
+#statsTree .s3-plate #treeCompanionToggle:disabled { opacity: .45; cursor: not-allowed; }
+#statsTree .s3-plate .tree-stage-info { justify-content: flex-start; gap: var(--sp-8); margin-top: var(--sp-6); }
+#statsTree .s3-plate .tsi-name { color: var(--nf-gold); font-size: var(--fs-note); font-weight: var(--fw-bold); }
+#statsTree .s3-plate .tsi-species { padding: var(--sp-2) var(--sp-8); background: rgba(var(--nf-line-rgb), .08); border: 0; border-radius: var(--radius-xs); color: var(--nf-mute); font-size: var(--fs-tiny); }
+#statsTree .s3-plate .tree-age-line { margin-top: var(--sp-4); color: var(--nf-mute); font-size: var(--fs-tiny); font-weight: var(--fw-regular); letter-spacing: 0; line-height: 1.55; }
+#statsTree .s3-plate .tree-age-line .ta-tier { color: var(--nf-gold); font-weight: var(--fw-bold); }
+#statsTree .s3-plate .tree-age-next { margin-top: var(--sp-2); color: var(--nf-mute-2); font-size: var(--fs-tiny); }
+
+/* --- 纸卡（养护 / 收集 / 森林）--- */
+#statsTree .s3-card { margin-bottom: var(--sp-10); padding: var(--sp-12) var(--sp-14); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 10px 22px -24px rgba(var(--shadow-rgb), .55); }
+
+/* 💧 浇水 */
+#statsTree .s3-card.s3-water { display: flex; align-items: center; gap: var(--sp-10); }
+#statsTree .s3-water .tree-water-btn { flex: 0 0 auto; padding: var(--sp-10) var(--sp-14); background: var(--green); border: 0; border-radius: var(--radius-md); box-shadow: 0 8px 16px -10px rgba(var(--green-rgb), .8); color: var(--white); font-family: inherit; font-size: var(--fs-note); font-weight: var(--fw-bold); line-height: 1.2; white-space: nowrap; }
+#statsTree .s3-water .tree-water-btn.done { background: var(--surface-3); box-shadow: none; color: var(--text-light); }
+#statsTree .s3-water .tree-dew-count { flex: 1 1 auto; min-width: 0; color: var(--text-light); font-size: var(--fs-tiny); line-height: 1.5; text-align: left; }
+#statsTree .s3-water .tree-dew-count b { display: block; margin-bottom: var(--sp-2); color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-bold); }
+#statsTree .s3-water .tree-dew-count span { display: block; color: var(--text-light); font-size: var(--fs-tiny); }
+
+/* 📋 树每日任务：一条一行，金币数额靠右 */
+#statsTree .tree-daily-tasks { max-width: none; margin: 0 0 var(--sp-10); padding: var(--sp-12) var(--sp-14); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 10px 22px -24px rgba(var(--shadow-rgb), .55); }
+#statsTree .tree-daily-tasks .tree-task-title { margin-bottom: var(--sp-6); color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-bold); text-align: left; }
+#statsTree .tree-daily-tasks .tree-task-row { flex-direction: column; gap: var(--sp-4); }
+#statsTree .tree-daily-tasks .tree-task { display: flex; align-items: center; gap: var(--sp-6); padding: var(--sp-6) var(--sp-8); background: transparent; border: 0; border-radius: var(--radius-sm); color: var(--text); font-size: var(--fs-tiny); text-align: left; white-space: normal; }
+#statsTree .tree-daily-tasks .tree-task.done { background: var(--ok-bg); color: var(--green-ink); }
+#statsTree .tree-daily-tasks .tree-task-coin { margin-left: auto; padding: var(--sp-2) var(--sp-6); background: var(--mat-warm-bg); border-radius: var(--radius-xs); color: var(--yellow-ink); font-size: var(--fs-tiny); font-weight: var(--fw-bold); opacity: 1; white-space: nowrap; }
+#statsTree .tree-daily-tasks .tree-task-coin.got { background: var(--ok-bg); color: var(--green-ink); }
+
+/* 🎰 金币抽奖 / 🕵️ 神秘际遇：两条虚线票根（金币获取渠道，紧跟树每日任务） */
+#statsTree .s3-play { margin-bottom: var(--sp-10); background: var(--card); border: 1px dashed var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+#statsTree .s3-play .tree-lottery, #statsTree .s3-play .mystery-box { margin: 0; padding: var(--sp-10) var(--sp-12); background: transparent; border: 0; border-radius: 0; }
+#statsTree .s3-play .tree-lottery { border-bottom: 1px dashed var(--border); }
+#statsTree .s3-play .tree-lottery-title, #statsTree .s3-play .mystery-title { color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-bold); }
+#statsTree .s3-play .tree-lottery-count { padding: var(--sp-2) var(--sp-8); background: var(--mat-warm-bg); border: 1px solid var(--yellow); border-radius: var(--radius-full); color: var(--yellow-ink); font-size: var(--fs-tiny); font-weight: var(--fw-semibold); }
+#statsTree .s3-play .tree-lottery-tip, #statsTree .s3-play .mystery-tip { color: var(--text-light); font-size: var(--fs-tiny); line-height: 1.45; }
+#statsTree .s3-play .tree-lottery-btn { padding: var(--sp-6) var(--sp-10); background: var(--mat-warm-bg); border: 1px solid var(--yellow); border-radius: var(--radius-sm); color: var(--yellow-ink); font-family: inherit; font-size: var(--fs-tiny); font-weight: var(--fw-bold); line-height: 1.2; white-space: nowrap; }
+#statsTree .s3-play .tree-lottery-btn.disabled { background: var(--surface-3); border-color: var(--border); color: var(--text-light); }
+#statsTree .s3-play .tree-lottery-result { min-height: 0; margin-top: var(--sp-4); color: var(--yellow-ink); font-size: var(--fs-sub); font-weight: var(--fw-bold); }
+#statsTree .s3-play .mystery-row { border-bottom: 1px dashed var(--border); }
+#statsTree .s3-play .mystery-row:last-child { border-bottom: 0; }
+
+/* 🌿 成长进度（唯一主卡：左绿竖线 + 宋体大数字 + 9 阶天梯） */
+#statsTree .s3-grow { position: relative; padding: var(--sp-14) var(--sp-14) var(--sp-12) var(--sp-16); border-color: var(--ok-line); box-shadow: 0 16px 28px -22px rgba(var(--green-rgb), .5); }
+#statsTree .s3-grow::before { content: ""; position: absolute; left: 0; top: var(--sp-14); bottom: var(--sp-14); width: 4px; border-radius: 0 var(--radius-xs) var(--radius-xs) 0; background: var(--green); }
+#statsTree .s3-grow-title { margin: 0; color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-bold); text-align: left; }
+#statsTree .s3-grow .tree-progress { margin-top: var(--sp-8); color: var(--text); font-weight: var(--fw-regular); text-align: left; }
+#statsTree .s3-bigrow { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-8); }
+#statsTree .s3-bigrow .s3-big { display: flex; align-items: baseline; gap: var(--sp-2); flex: 0 0 auto; }
+#statsTree .s3-bigrow .s3-big b { color: var(--text); font-family: var(--font-plan-title); font-size: calc(var(--fs-h1) * 1.28); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; line-height: 1; }
+#statsTree .s3-bigrow .s3-big small { color: var(--text-light); font-size: var(--fs-tiny); font-weight: var(--fw-semibold); white-space: nowrap; }
+#statsTree .s3-bigrow .s3-need { flex: 1 1 auto; min-width: 0; color: var(--text-light); font-size: var(--fs-tiny); line-height: 1.45; text-align: right; }
+#statsTree .s3-ladder { display: flex; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-10); }
+#statsTree .s3-step { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+#statsTree .s3-step i { width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--surface-recess); border-radius: var(--radius-full); background: var(--surface-3); }
+#statsTree .s3-step.on i { border-color: var(--green); background: var(--green); }
+#statsTree .s3-step.cur i { width: 10px; height: 10px; margin: -1px 0; border: 2.5px solid var(--green); background: var(--card); box-shadow: 0 0 0 3px rgba(var(--green-rgb), .15); }
+#statsTree .s3-step span { color: var(--text-light); font-size: var(--fs-micro); line-height: 1.15; text-align: center; word-break: break-all; }
+#statsTree .s3-step.on span { color: var(--green-ink); font-weight: var(--fw-semibold); }
+#statsTree .s3-step.cur span { color: var(--green-ink); font-weight: var(--fw-bold); }
+
+/* 🧺 果实收集 / 🎁 成长图鉴：两张并排小卡 */
+#statsTree .s3-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); margin-bottom: var(--sp-10); }
+#statsTree .s3-col { min-width: 0; display: flex; flex-direction: column; margin: 0; padding: var(--sp-10); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 10px 22px -24px rgba(var(--shadow-rgb), .55); }
+#statsTree .s3-col .tree-album-title { justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-6); color: var(--text); font-size: var(--fs-tiny); font-weight: var(--fw-bold); }
+#statsTree .s3-col .tree-album-title .ta-progress { color: var(--text-light); font-size: var(--fs-tiny); font-weight: var(--fw-semibold); }
+#statsTree .s3-col .tree-fruit-display { justify-content: flex-start; flex-wrap: wrap; gap: var(--sp-4); margin: 0; text-align: left; }
+#statsTree .s3-col .tree-fruit-icon { font-size: var(--fs-sub); animation: none; }
+#statsTree .s3-col .tree-fruit-count { color: var(--primary-ink); font-size: var(--fs-note); font-weight: var(--fw-bold); }
+#statsTree .s3-col .tree-fruit-empty { padding: 0; color: var(--text-light); font-size: var(--fs-tiny); line-height: 1.45; text-align: left; }
+#statsTree .s3-col .tree-album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+#statsTree .s3-col .tree-album-cell { font-size: var(--fs-body); }
+#statsTree .s3-col .tree-album-bar { margin-top: var(--sp-6); }
+#statsTree .s3-col .tree-album-tip { margin-top: var(--sp-4); color: var(--text-light); font-size: var(--fs-tiny); line-height: 1.4; text-align: left; }
+
+/* 📜 档案目录（树的履历 / 树种图鉴 / 进化说明 / 进化记录）：细线目录行，默认折叠，不带卡 */
+#statsTree .s3-file { margin: 0 var(--sp-2) var(--sp-12); border-top: 1px solid var(--border); }
+#statsTree .s3-file .tree-life-log, #statsTree .s3-file .species-album, #statsTree .s3-file .s3-desc, #statsTree .s3-file .tree-milestone-list { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; text-align: left; }
+#statsTree .s3-file .tll-head, #statsTree .s3-file .species-album-title, #statsTree .s3-file .s3-desc-head, #statsTree .s3-file .tml-header { display: flex; align-items: center; gap: var(--sp-6); margin: 0; padding: var(--sp-12) var(--sp-2); border-bottom: 1px dashed var(--border); color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-semibold); cursor: pointer; }
+#statsTree .s3-file .tll-head { border-bottom: 0; }
+#statsTree .s3-file .species-album-title .sa-progress { color: var(--text-light); font-size: var(--fs-tiny); font-weight: var(--fw-semibold); }
+#statsTree .s3-file #treeLifeLogBody, #statsTree .s3-file #speciesAlbumList, #statsTree .s3-file #treeDescBody, #statsTree .s3-file .tml-body { padding: var(--sp-8) var(--sp-2) var(--sp-10); border-bottom: 1px dashed var(--border); color: var(--text-light); font-size: var(--fs-tiny); line-height: 1.7; }
+#statsTree .s3-file #treeDescBody b { color: var(--text-light); }
+#statsTree .s3-file .tree-milestone-list .tml-header { border-bottom: 1px dashed var(--border); }
+#statsTree .s3-file .tree-unlock-notice { margin: var(--sp-8) var(--sp-2); padding: var(--sp-6) var(--sp-10); border-radius: var(--radius-sm); font-size: var(--fs-tiny); line-height: 1.5; }
+#statsTree .s3-file .species-card { margin-bottom: var(--sp-8); }
+#statsTree .s3-file .species-card:last-child { margin-bottom: 0; }
+
+/* 条件模块（年轮 / 封树成林 / 林地）：子元素自带 display:none，容器本身不占位 */
+#statsTree .s3-conditional { margin: 0; }
+#statsTree .s3-conditional .tree-eternal-stars { margin: 0 var(--sp-2) var(--sp-10); text-align: left; }
+#statsTree .s3-conditional .tree-seal-btn { margin: 0 var(--sp-2) var(--sp-10); }
+#statsTree .s3-conditional .tree-grove { margin: 0 var(--sp-2) var(--sp-10); }
+#statsTree .s3-conditional .tg-row { flex-wrap: wrap; row-gap: var(--sp-2); }
+
+/* 🌲 我的森林：卡面 + 重量对齐（颜色/字号交回既有的 .fs-* / .tf-*，只加本页卡壳） */
+#statsTree .tree-forest { margin: var(--sp-12) 0 0; padding: var(--sp-12) var(--sp-14); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 10px 22px -24px rgba(var(--shadow-rgb), .55); }
+#statsTree .tree-forest .tree-forest-title { color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-bold); }
+#statsTree .tree-forest .tree-forest-title .tf-acc { color: var(--text-light); font-size: var(--fs-tiny); font-weight: var(--fw-regular); }
+#statsTree .tree-forest .fs-wins { flex-wrap: wrap; gap: var(--sp-4); }
+#statsTree .tree-forest .tf-chips { gap: var(--sp-6); }
+
+/* ============================================================
+ * S3「夜森林」视觉收口（2026-12 · 按设计原型 .s3-* 逐块对齐）
+ * 色/字/圆角/间距一律走令牌；舞台覆盖亮色场景皮肤（皮肤仍在计时页生效）。
+ * ============================================================ */
+/* 舞台场景：透明进深绿 hero，底部压一道草地暗带 + 右侧月光反射 */
+#statsTree .s3-stage .tree-scene {
+  background:
+    radial-gradient(ellipse at 84% 96%, rgba(var(--nf-glow-rgb), .10), transparent 48%),
+    linear-gradient(180deg, transparent 0 58%, rgba(var(--nf-shadow-rgb), .38) 59%, rgba(var(--nf-shadow-rgb), .64) 100%);
+  border: 1px solid rgba(var(--nf-line-rgb), .14);
+  border-radius: var(--radius-lg);
+  color: var(--nf-ink);
+}
+#statsTree .s3-stage .tree-scene .tree-mood { color: var(--nf-ink); }
+
+/* 💧 浇水：露珠徽章行连续天数高亮 */
+#statsTree .s3-water .tree-dew-count b { color: var(--text); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
+#statsTree .s3-water .tree-dew-count b i { font-style: normal; color: var(--green-ink); font-weight: var(--fw-bold); }
+#statsTree .s3-water .tree-dew-count span { display: block; margin-top: var(--sp-2); color: var(--text-light); font-size: var(--fs-micro); }
+
+/* 📋 树每日任务：标题 + 1/3 进度 / 每行小方框 + 名 + 金币胶囊 */
+#statsTree .tree-daily-tasks .s3-ct { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-6); margin-bottom: var(--sp-4); }
+#statsTree .tree-daily-tasks .s3-ct h4 { margin: 0; color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-bold); }
+#statsTree .tree-daily-tasks .s3-ct span { color: var(--text-light); font-size: var(--fs-micro); white-space: nowrap; }
+#statsTree .tree-daily-tasks .tree-task { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) 0; border: 0; border-bottom: 1px dashed var(--border); border-radius: 0; background: transparent; color: var(--text); font-size: var(--fs-caption); }
+#statsTree .tree-daily-tasks .tree-task:last-child { border-bottom: 0; padding-bottom: 0; }
+#statsTree .tree-daily-tasks .tree-task.done { background: transparent; color: var(--text); }
+#statsTree .tree-daily-tasks .s3-tk { flex: 0 0 auto; box-sizing: border-box; width: 15px; height: 15px; border-radius: var(--radius-xs); border: 1.5px solid var(--border-strong); display: grid; place-items: center; font-size: var(--fs-micro); line-height: 1; color: var(--white); }
+#statsTree .tree-daily-tasks .s3-tk.on { background: var(--green); border-color: var(--green); }
+#statsTree .tree-daily-tasks .tree-task-name { margin: 0; flex: 1; min-width: 0; }
+#statsTree .tree-daily-tasks .tree-task-coin { margin-left: auto; padding: var(--sp-2) var(--sp-6); background: var(--mat-warm-bg); border-radius: var(--radius-xs); color: var(--yellow-ink); font-size: var(--fs-micro); font-weight: var(--fw-bold); opacity: 1; white-space: nowrap; }
+#statsTree .tree-daily-tasks .tree-task-coin.got { background: var(--ok-bg); color: var(--green-ink); }
+
+/* 🎰 抽奖 / 🕵️ 际遇票根：次数胶囊收紧，行内留白不鼓起 */
+#statsTree .s3-play .tree-lottery-head { margin-bottom: var(--sp-4); }
+#statsTree .s3-play .tree-lottery-count { padding: var(--sp-2) var(--sp-6); font-size: var(--fs-micro); }
+#statsTree .s3-play .tree-lottery-title, #statsTree .s3-play .mystery-title { display: flex; align-items: center; gap: var(--sp-4); }
+#statsTree .s3-play .tree-lottery-row { gap: var(--sp-8); }
+
+/* 🌿 成长主卡：宋体大数字 / 绿色渐变条 / 9 阶天梯 / 陪伴提示 */
+#statsTree .s3-grow .tree-progress { margin-top: var(--sp-6); }
+#statsTree .s3-grow .tree-progress-wrap { margin-top: 0; }
+#statsTree .s3-grow .tree-progress-bar { height: 7px; margin-top: var(--sp-8); border: 0; border-radius: var(--radius-full); background: var(--surface-recess); }
+#statsTree .s3-grow .tree-progress-fill { height: 100%; border-radius: var(--radius-full); background: linear-gradient(90deg, var(--green), var(--green-dark)); }
+#statsTree .s3-grow .tree-tick { display: none; }
+#statsTree .s3-grow .s3-need { font-size: var(--fs-micro); }
+#statsTree .s3-grow .s3-need b { display: block; margin-top: var(--sp-2); color: var(--green-ink); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
+#statsTree .s3-grow .s3-ladder { margin-top: var(--sp-10); }
+#statsTree .s3-grow .s3-growtip { margin-top: var(--sp-8); color: var(--text-light); font-size: var(--fs-micro); line-height: 1.45; }
+
+/* 🧺 果实收集 / 🎁 成长图鉴：标题小号加粗右计数 / 4 列圆环果实 / 3×3 绿底点亮格 */
+#statsTree .s3-col .tree-album-title { margin-bottom: var(--sp-8); color: var(--text); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
+#statsTree .s3-col .tree-album-title .ta-progress { color: var(--text-light); font-size: var(--fs-micro); font-weight: var(--fw-semibold); }
+#statsTree .s3-col .tree-fruit-display { display: block; flex: 1 1 auto; text-align: left; }
+#statsTree .s3-col .s3-fruits { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-6); justify-items: center; align-content: center; padding: var(--sp-8) 0; }
+#statsTree .s3-col .s3-fruits i { font-style: normal; font-size: var(--fs-sub); line-height: 1; }
+#statsTree .s3-col .s3-fruits i.off { display: block; box-sizing: border-box; width: 15px; height: 15px; margin: 2px 0; border: 1.4px dashed var(--border-strong); border-radius: var(--radius-full); }
+#statsTree .s3-col .s3-tip { margin-top: var(--sp-6); color: var(--text-light); font-size: var(--fs-micro); line-height: 1.4; text-align: left; }
+#statsTree .s3-col .tree-album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+#statsTree .s3-col .tree-album-cell { aspect-ratio: 1; border: 1px solid transparent; border-radius: var(--radius); background: var(--mo-track); color: var(--text-light); filter: none; opacity: 1; }
+#statsTree .s3-col .tree-album-cell.lit { background: var(--ok-bg); border-color: var(--ok-line); box-shadow: none; filter: none; opacity: 1; }
+
+/* 📜 档案目录：细线行 + 右侧灰色说明 + 箭头 */
+#statsTree .s3-file .s3-frow-em { margin-left: auto; font-style: normal; font-size: var(--fs-micro); font-weight: var(--fw-semibold); color: var(--text-light); white-space: nowrap; }
+#statsTree .s3-file .tll-head, #statsTree .s3-file .species-album-title, #statsTree .s3-file .s3-desc-head, #statsTree .s3-file .tml-header { padding: var(--sp-12) var(--sp-2); font-size: var(--fs-caption); font-weight: var(--fw-bold); color: var(--text); border-bottom: 1px dashed var(--border); }
+#statsTree .s3-file .tll-head span, #statsTree .s3-file .s3-desc-head span, #statsTree .s3-file .tml-header .ar { color: var(--text-light); font-size: var(--fs-micro); }
+#statsTree .s3-file .tml-header { display: flex; align-items: center; gap: var(--sp-6); cursor: pointer; }
+#statsTree .s3-file .tree-milestone-entry { display: flex; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-2) 0; font-size: var(--fs-micro); }
+#statsTree .s3-file .tree-milestone-entry span:last-child { color: var(--text-light); font-variant-numeric: tabular-nums; }
+
+/* 🌲 我的森林：标题行 / 时长档位绿胶囊 / 今日·下一片 / 绿底窗口 chip / 7×2 白格（强度淡主色底保留）/ 今日绿框 */
+#statsTree .tree-forest .s3-fhead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-6); }
+#statsTree .tree-forest .s3-fhead h4 { margin: 0; color: var(--text); font-size: var(--fs-note); font-weight: var(--fw-bold); }
+#statsTree .tree-forest .s3-fhead span { color: var(--text-light); font-size: var(--fs-micro); white-space: nowrap; }
+#statsTree .tree-forest .s3-fspec { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); margin: var(--sp-6) 0 var(--sp-8); color: var(--text-light); font-size: var(--fs-micro); line-height: 1.5; }
+#statsTree .tree-forest .s3-fspec b { padding: 0 var(--sp-4); background: var(--ok-bg); border-radius: var(--radius-xs); color: var(--green-ink); font-weight: var(--fw-bold); white-space: nowrap; }
+#statsTree .tree-forest .s3-fspec em { font-style: normal; color: var(--text-light); white-space: nowrap; }
+#statsTree .tree-forest .s3-ftoday { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-2); color: var(--text-light); font-size: var(--fs-caption); }
+#statsTree .tree-forest .s3-ftoday b { color: var(--green-ink); font-weight: var(--fw-bold); }
+#statsTree .tree-forest .s3-ftoday span { margin-left: auto; color: var(--text-light); font-size: var(--fs-micro); white-space: nowrap; }
+#statsTree .tree-forest .s3-fnext { margin-bottom: var(--sp-8); color: var(--text-light); font-size: var(--fs-micro); }
+#statsTree .tree-forest .s3-fnext b { color: var(--green-ink); font-weight: var(--fw-bold); }
+#statsTree .tree-forest .s3-fwin { display: flex; gap: var(--sp-4); margin: 0 0 var(--sp-8); }
+#statsTree .tree-forest .s3-fwin .fs-win { font: inherit; font-size: var(--fs-micro); font-weight: var(--fw-bold); line-height: 1.4; color: var(--text-light); background: var(--card); border: 1px solid var(--border-strong); border-radius: var(--radius-full); padding: var(--sp-2) var(--sp-10); }
+#statsTree .tree-forest .s3-fwin .fs-win.on { background: var(--green-ink); border-color: var(--green-ink); color: var(--white); }
+#statsTree .tree-forest .s3-fgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-4); margin: 0 0 var(--sp-8); padding: var(--sp-6); border-radius: var(--radius-md); background: var(--bg); transition: background .5s ease; }
+#statsTree .tree-forest .s3-fgrid.is-year { grid-template-columns: repeat(4, 1fr); gap: var(--sp-4); }
+#statsTree .tree-forest .s3-fgrid[data-terra="1"] { background: var(--surface-2); }
+#statsTree .tree-forest .s3-fgrid[data-terra="2"] { background: var(--surface-3); }
+#statsTree .tree-forest .s3-fgrid[data-terra="3"] { background: var(--surface-3); box-shadow: inset 0 0 0 1.5px var(--border); }
+#statsTree .tree-forest .s3-fgrid.is-year .fs-day { min-height: 96px; }
+#statsTree .tree-forest .fs-day { justify-content: center; gap: var(--sp-2); min-height: 44px; padding: var(--sp-2) 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+#statsTree .tree-forest .fs-day:not(.fs-s1):not(.fs-s2):not(.fs-s3):not(.fs-s4) { background: var(--card); }
+#statsTree .tree-forest .fs-day.fs-s1 { background: rgba(var(--primary-rgb), .10); }
+#statsTree .tree-forest .fs-day.fs-s2 { background: rgba(var(--primary-rgb), .18); }
+#statsTree .tree-forest .fs-day.fs-s3 { background: rgba(var(--primary-rgb), .28); }
+#statsTree .tree-forest .fs-day.fs-s4 { background: rgba(var(--primary-rgb), .40); }
+#statsTree .tree-forest .fs-day.is-today { border-color: var(--green); box-shadow: 0 0 0 1.5px rgba(var(--green-rgb), .35); }
+#statsTree .tree-forest .fs-day .fs-plot { flex: 0 0 auto; min-height: 18px; align-items: center; justify-content: center; }
+#statsTree .tree-forest .fs-day .fs-date, #statsTree .tree-forest .fs-day .fs-mo-name { color: var(--text-light); font-size: var(--fs-micro); line-height: 1; white-space: nowrap; }
+#statsTree .tree-forest .fs-day.is-today .fs-date, #statsTree .tree-forest .fs-day.is-today .fs-mo-name { color: var(--green-ink); font-weight: var(--fw-bold); }
+#statsTree .tree-forest .fs-day .fs-bare { display: block; width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--border-strong); }
+#statsTree .tree-forest .s3-fchips { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; margin: 0; padding-top: var(--sp-8); border-top: 1px dashed var(--border); color: var(--text-light); font-size: var(--fs-micro); }
+#statsTree .tree-forest .s3-fchips button { margin-left: auto; padding: var(--sp-2) var(--sp-8); background: var(--ok-bg); border: 0; border-radius: var(--radius-sm); color: var(--green-ink); font: inherit; font-size: var(--fs-micro); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }

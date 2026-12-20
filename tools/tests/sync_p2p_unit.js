@@ -171,6 +171,9 @@ const DEFAULT_FILES = [
   'engine_tree_rank.js',
   'ui_timerpanel.js',
   'ui_addrecord.js',
+  /* 日记的「今日日记」模块（mood/tags/entries + diaryHasContent）：
+     ui_addrecord 的 ensureDiary / forceSaveDiary / cleanupEmptyDiaries 都调它，必须先装载。 */
+  'ui_diary_today.js',
   'ui_remind.js',
   'ui_todo.js',
   'ui_habit.js'
@@ -694,7 +697,9 @@ test('fp-all-constant', function () {
      否则它测的就不是一致性，而是「代码没动过」。 */
   /* 4.0：FP_ARRAYS 纳入 lifePhases（训练阶段），整包哈希随之变化。 */
   /* 1.7：P2P_OBJECT_KEYS 纳入 lifeYearReward（目标年终奖励记录），整包哈希随之变化。 */
-  eq('fp-all-constant 逐字等于写死的常量', r.once, '057d0e09');
+  /* 1.8：P2P_OBJECT_KEYS 纳入 diaryTags（日记标签库），整包哈希随之变化。 */
+  /* 1.8.2：P2P_OBJECT_KEYS 纳入 archive（档案模块，整块 LWW 同步），整包哈希随之变化。 */
+  eq('fp-all-constant 逐字等于写死的常量', r.once, '879d86db');
 });
 
 test('fp-no-uid-excluded', function () {
@@ -1804,8 +1809,9 @@ test('migrate-uid-all-collections', function () {
     { area: r.first.area, hcat: r.first.hcat, reward: r.first.reward, wish: r.first.wish, diaryUid: r.first.diaryUid });
   /* 0.6.17：+metaAt（对象块时间戳旁表）→ 46+3 = 49
      0.6.35：+worryBottle（烦恼瓶，已登记 data_ownership）→ 50+1 = 51
-     4.0：+lifePhases（训练阶段，已登记 data_ownership）→ 51+1 = 52 */
-  eq('migrate-uid-all-collections 默认数据仍是 52 个顶层键（46+5+1）', r.keys50, 52);
+     4.0：+lifePhases（训练阶段，已登记 data_ownership）→ 51+1 = 52
+     1.8：+diaryTags（日记标签库，已登记 data_ownership）→ 52+1 = 53 */
+  eq('migrate-uid-all-collections 默认数据仍是 53 个顶层键（46+5+2）', r.keys50, 53);
 });
 
 test('save-status-matrix', function () {

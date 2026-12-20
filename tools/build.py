@@ -619,8 +619,17 @@ def lint():
 
     import re as _re3
     _fs_targets = [TPL] + [os.path.join(SCRIPTS, f) for f in sorted(os.listdir(SCRIPTS)) if f.endswith(".js")]
+    # 整文件豁免：档案原型 v7 原样内嵌层（archive_proto_*.js）。其 DOM/CSS 完全活在
+    # Shadow DOM 内，样式值逐字来自用户提供的原型；为保「和原型一模一样」不得改写成
+    # App 令牌，故字号/圆角/间距三项整文件豁免。其余文件照常受门禁约束。
+    _proto_verbatim = {"archive_proto_style.js", "archive_proto_core.js",
+                       "archive_proto_charts.js", "archive_proto_home.js",
+                       "archive_proto_boot.js", "archive_proto_ext.js",
+                       "archive_proto_ext_ui.js"}
     _fs_bad = []
     for _p in _fs_targets:
+        if os.path.basename(_p) in _proto_verbatim:
+            continue
         _src = open(_p, encoding="utf-8").read()
         _rs = _fs_media_ranges(_src) if _p.endswith(".html") else []
         for _m in _re3.finditer(r"font-size\s*:\s*([0-9]+(?:\.[0-9]+)?)px", _src):
@@ -646,6 +655,8 @@ def lint():
     # 豁免：@media 内的响应式缩放、0、百分比圆形（头像）、已写成 var() 的。
     _rd_bad = []
     for _p in _fs_targets:
+        if os.path.basename(_p) in _proto_verbatim:
+            continue
         _src = open(_p, encoding="utf-8").read()
         _rs = _fs_media_ranges(_src) if _p.endswith(".html") else []
         for _m in _re3.finditer(r"border-radius\s*:\s*([^;}\n]+)", _src):
@@ -674,6 +685,8 @@ def lint():
     _sp_ok = {2, 4, 6, 8, 10, 12, 14, 16, 20, 24}   # 合法档位
     _sp_props = r"(?:padding|margin|gap|row-gap|column-gap)(?:-(?:top|bottom|left|right))?"
     for _p in _fs_targets:
+        if os.path.basename(_p) in _proto_verbatim:
+            continue
         _src = open(_p, encoding="utf-8").read()
         _rs = _fs_media_ranges(_src) if _p.endswith(".html") else []
         for _m in _re3.finditer(_sp_props + r"\s*:\s*([^;}\"'\\\\\n]+)", _src):

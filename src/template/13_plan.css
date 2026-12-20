@@ -207,7 +207,23 @@ body.dark-mode .add-todo-bar .btn-small.btn-solid--green {
   width: 40px; height: 40px; transform: translate(-50%, -50%);
 }
 .todo-checkbox.checked { background: var(--green); }
-.todo-text { flex: 1 1 auto; font-size:var(--fs-title); min-width: 6em; overflow-wrap: anywhere; }
+/* 计划卡标题 = 方案 P4：P1 全量信息与结构不动，只把标题换成「宋体大标题」观感
+   —— 字号大一档（--fs-sub 级，约 21px）、700 字重、正字距 .02em、行高 1.3。
+   字体栈见 01_fonts.css 的 --font-plan-title：iOS 命中 Songti SC，Android
+   WebView 无宋体时落回自带 WenKai（楷体），仍靠字号/字重/字距与正文拉开层级，
+   不会掉成系统黑体（那样就看不出和正文的区别）。颜色走 --text，深色主题跟着翻。 */
+.todo-text {
+  flex: 1 1 auto;
+  font-family: var(--font-plan-title);
+  font-size: calc(var(--fs-title) * 1.16);
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 1.3;
+  min-width: 6em;
+  overflow-wrap: anywhere;
+}
+/* 标题后的 🔄 重复角标是「说明符号」，不跟着宋体大标题放大/加字距 */
+.todo-text .todo-rep-badge { font-family: var(--font-ui); letter-spacing: 0; font-weight: 600; }
 .todo-detail-preview {
   font-size:var(--fs-note);
   color: var(--text-light);
@@ -3313,6 +3329,9 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .lg-pm-depbtn.on { border-color: var(--text); font-weight: var(--fw-semibold); }
 .lg-pm-depbtn:disabled { opacity: .5; }
 .lg-dep-tag { display: inline-block; margin-top: var(--sp-4); padding: var(--sp-2) var(--sp-8); border-radius: var(--radius-full); background: var(--surface-2); color: var(--text-light); font-size: var(--fs-micro); }
+.lg-dep-tag.done { background: color-mix(in srgb, var(--green-ink) 12%, var(--card)); color: var(--green-ink); }
+.lg-pp-dep { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); margin-top: var(--sp-8); }
+.lg-pp-dep .lg-dep-tag { margin-top: 0; }
 
 /* R2 复盘记录聚合块 + R3 年复盘六屏 */
 .rec-block { margin: var(--sp-12) 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); padding: var(--sp-8) var(--sp-12); }
@@ -3391,3 +3410,163 @@ button.lg-ca-ttitle:active { opacity: .55; }
 .lg-ph-tsel .lg-tick { flex: 0 0 auto; }
 .lg-ph-tty { flex: 0 0 auto; color: var(--text-light); font-size: var(--fs-micro); }
 .lg-ph-ttt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ==========================================================================
+   计划卡 P4 · 白纸线卡（P1 全量信息 + P2 宋体大标题）
+   方案真源：/workspace/段位页面改版方案.html #view-p4。
+   结构由 ui_todo_card.js 拼装：
+     分类描边签 + 宋体标题 + 右上预计盒 → 警示/徽章行 → 信息行（排期/搁置）
+     → 备注条 → 隔线 → 子任务进度/列表 → 🍅 开始 / 👁 今天先不看。
+   ★ 只用令牌（--p4-* / --card / --text / --border …），不写裸色（check_css_tokens 棘轮）。
+   ★ 选择器带 .todo-item.p1-card 前缀，盖住 1A 的旧卡片规则（1A 在本片之后加载）。
+   ========================================================================== */
+.todo-item.p1-card {
+  display: flex; align-items: flex-start; flex-wrap: wrap;
+  gap: 10px;
+  padding: var(--sp-12) var(--sp-12) var(--sp-10) var(--sp-12);
+  margin-bottom: var(--sp-12);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--pc, var(--primary));
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm, none);
+}
+#todoList .todo-item.p1-card:hover { background: var(--card); }
+.todo-item.p1-card .todo-checkbox { margin-top: 2px; }
+.todo-item.p1-card .todo-content { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.todo-item.p1-card .todo-expand-btn { margin-top: 2px; align-self: flex-start; }
+
+/* 第一行：分类描边签 + 宋体大标题 + 右上预计盒 */
+.todo-item.p1-card .todo-title-row { display: flex; align-items: flex-start; gap: 8px; width: 100%; flex-wrap: nowrap; }
+.todo-item.p1-card .p1-main { flex: 1 1 auto; min-width: 0; }
+.todo-item.p1-card .todo-tag.p1-cat {
+  display: inline-block; margin: 0; padding: 2px var(--sp-8) var(--sp-2);
+  font-size: var(--fs-micro); font-weight: 700; line-height: 1.4;
+  border-radius: var(--radius-full); border: 1px solid currentColor;
+  background: var(--card); white-space: nowrap;
+}
+.todo-item.p1-card .p1-top .todo-text {
+  display: block; margin-top: 4px; min-width: 0;
+  color: var(--text);
+}
+.todo-item.p1-card .p1-est {
+  flex: 0 0 auto; white-space: nowrap;
+  font-size: var(--fs-micro); font-weight: 600; line-height: 1.4;
+  color: var(--p4-mini-ink); background: var(--p4-est-bg);
+  border: 1px solid var(--p4-est-line); border-radius: var(--radius);
+  padding: var(--sp-2) var(--sp-6);
+}
+.todo-item.p1-card .p1-est b { color: var(--p4-est-ink); font-weight: 800; }
+.todo-item.p1-card .p1-est.ok { color: var(--green-ink); font-weight: 700; }
+
+/* 第二行：警示/徽章行（象限 · 截止 · 提醒 · 实际 · mini 盒） */
+.todo-item.p1-card .p1-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.todo-item.p1-card .p1-badges .quad-badge {
+  margin: 0; padding: var(--sp-2) var(--sp-8); border-radius: var(--radius-sm);
+  font-size: var(--fs-micro); font-weight: 700; line-height: 1.4;
+}
+.todo-item.p1-card .todo-due-line {
+  display: inline-flex; align-items: center; margin: 0; padding: var(--sp-2) var(--sp-6);
+  font-size: var(--fs-micro); font-weight: 600; line-height: 1.5; letter-spacing: 0;
+  color: var(--text-light); background: var(--p4-mini-bg);
+  border: 1px solid var(--p4-mini-line); border-radius: var(--radius-sm);
+}
+.todo-item.p1-card .todo-due-line.due-today {
+  color: var(--p4-warn-ink); background: var(--p4-warn-bg);
+  border-color: var(--p4-warn-line); font-weight: 800;
+}
+.todo-item.p1-card .todo-due-line.overdue {
+  color: var(--p4-ov-ink); background: var(--p4-ov-bg);
+  border-color: var(--p4-ov-line); font-weight: 800;
+  padding: var(--sp-2) var(--sp-6); border-radius: var(--radius-sm);
+}
+.todo-item.p1-card .p1-badges .todo-remind {
+  display: inline-flex; align-items: center; padding: var(--sp-2) var(--sp-6);
+  font-size: var(--fs-micro); font-weight: 700; line-height: 1.5;
+  color: var(--p4-rem-ink); background: var(--p4-rem-bg);
+  border: 1px solid var(--p4-rem-line); border-radius: var(--radius-sm);
+}
+.todo-item.p1-card .p1-badges .todo-remind--off {
+  color: var(--text-light); background: var(--p4-mini-bg);
+  border-color: var(--p4-mini-line); font-weight: 600;
+}
+.todo-item.p1-card .p1-badges .todo-actual {
+  display: inline-flex; align-items: center; padding: var(--sp-2) var(--sp-6);
+  font-size: var(--fs-micro); font-weight: 600; line-height: 1.5;
+  color: var(--green-ink); background: var(--p4-mini-bg);
+  border: 1px solid var(--p4-mini-line); border-radius: var(--radius-sm);
+}
+.todo-item.p1-card .p1-mini {
+  display: inline-flex; align-items: center; gap: var(--sp-4);
+  font-size: var(--fs-micro); color: var(--p4-mini-ink);
+  background: var(--p4-mini-bg); border: 1px solid var(--p4-mini-line);
+  border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-6); line-height: 1.5;
+}
+.todo-item.p1-card .p1-mini b { color: var(--text); font-weight: 700; }
+
+/* 第三行：元信息（排期 / 搁置） */
+.todo-item.p1-card .p1-info {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-10);
+  margin-top: 8px; font-size: var(--fs-micro); line-height: 1.6; color: var(--text-light);
+}
+.todo-item.p1-card .p1-info .todo-extra-line {
+  display: inline-flex; flex: 0 1 auto; margin: 0; gap: var(--sp-4); align-items: baseline;
+  font-size: inherit; line-height: inherit; color: inherit;
+}
+.todo-item.p1-card .p1-info .todo-extra-k { color: var(--text-light); font-weight: 600; flex: 0 0 auto; }
+.todo-item.p1-card .p1-info .todo-extra-v { color: var(--text); font-weight: 700; word-break: break-word; }
+.todo-item.p1-card .p1-info .p1-kv { color: var(--text-light); }
+.todo-item.p1-card .p1-info .p1-kv b { color: var(--text); font-weight: 700; }
+
+/* 备注条 */
+.todo-item.p1-card .todo-detail-preview {
+  margin-top: var(--sp-8); padding: var(--sp-4) var(--sp-8); border-radius: var(--radius);
+  background: var(--p4-note-bg); color: var(--text-light); font-size: var(--fs-note);
+}
+.todo-item.p1-card .todo-detail-preview .p1-note-k { color: var(--text-light); font-weight: 600; margin-right: 4px; }
+
+/* 子任务隔线 / 进度 / 列表（折叠态；展开态的 viewPanel 自带一套） */
+.todo-item.p1-card .p1-div { height: 1px; background: var(--hairline); margin: var(--sp-8) 0 var(--sp-4); }
+.todo-item.p1-card .todo-content > .tf-sub-prog { margin: 4px 0 2px; gap: 8px; }
+.todo-item.p1-card .todo-content > .tf-sub-prog .tf-sub-prog-txt {
+  font-size: var(--fs-micro); font-weight: 700; color: var(--text-light); white-space: nowrap;
+}
+.todo-item.p1-card .todo-content > .tf-sub-prog .tf-sub-prog-bar { height: 4px; background: var(--border); }
+.todo-item.p1-card .todo-content > .tf-sub-prog .tf-sub-prog-bar > i { background: var(--pc, var(--primary)); }
+.todo-item.p1-card .todo-content > .tf-sub-prog .tf-sub-prog-btn { display: none; }
+.todo-item.p1-card .todo-content > .tf-subs { border-top: 0; padding-top: 0; margin: 2px 0 0; }
+.todo-item.p1-card .todo-content > .tf-subs .tf-sub {
+  padding: var(--sp-4) 0; gap: 8px; background: transparent; align-items: flex-start;
+}
+.todo-item.p1-card .todo-content > .tf-subs .tf-sub .sub-cb {
+  width: 18px; height: 18px; flex: 0 0 auto; margin-top: var(--sp-2);
+}
+.todo-item.p1-card .todo-content > .tf-subs .tf-sub .sub-cb svg { width: 18px; height: 18px; }
+.todo-item.p1-card .todo-content > .tf-subs .tf-sub-txt { font-size: var(--fs-note); line-height: 1.45; color: var(--text); }
+.todo-item.p1-card .todo-content > .tf-subs .tf-sub.done { background: transparent; }
+.todo-item.p1-card .todo-content > .tf-subs .tf-sub.done .tf-sub-txt { color: var(--p4-done-ink); }
+
+/* 底部操作行：🍅 开始 + 👁 今天先不看 */
+.todo-item.p1-card .p1-foot { display: flex; align-items: center; gap: 8px; margin-top: var(--sp-8); }
+.todo-item.p1-card .p1-foot .tf-begin {
+  border: 0; border-radius: var(--radius); padding: var(--sp-6) var(--sp-10); line-height: 1.3;
+  font-size: var(--fs-micro); font-weight: 700;
+  background: var(--primary); color: var(--on-primary);
+}
+.todo-item.p1-card .p1-foot .tf-begin.is-live {
+  background: var(--p4-mini-bg); color: var(--green-ink);
+  border: 1px solid var(--p4-mini-line);
+}
+.todo-item.p1-card .p1-foot .p1-more {
+  margin-left: auto; padding: var(--sp-4) var(--sp-2); border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: var(--fs-micro); font-weight: 600; color: var(--text-light);
+}
+.todo-item.p1-card .p1-foot .p1-more.is-on { color: var(--primary-ink); }
+
+/* 已完成卡：灰卡、灰线、标题划线（不降透明度——P4 里信息仍要读得清） */
+#todoList .todo-item.p1-card.done {
+  background: var(--p4-done-bg); opacity: 1; box-shadow: none;
+  border-left-color: var(--p4-done-line);
+}
+#todoList .todo-item.p1-card.done .todo-text { color: var(--p4-done-ink); text-decoration: line-through; }
+.todo-item.p1-card.done .p1-est.ok { color: var(--green-ink); }

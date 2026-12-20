@@ -11,7 +11,7 @@
  * 新增纯函数优先放这里 + tests/unit_pure.js 补用例。
  * @see ARCHITECTURE-DECISIONS.md #2（番茄单一口径）#5（金币账本）#6（收益乘数链）#7（依赖方向单向）
  * ES5/ES6 保守语法（雷区：老浏览器）。
- * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+190 更多）
+ * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+194 更多）
  * ============================================================ */
 function getTodayStr() {
   const d = new Date();
@@ -1048,7 +1048,7 @@ function habitDueOn(h, ds, skips, logDates) {
  * 返回 { due: {日期:true}, miss: {日期:true} }，纯函数、只依赖入参。
  * upto：只推到这一天为止（月历翻到旧月份时不必推到现在）。 */
 function habitIntervalPlan(logDates, interval, skipDates, upto) {
-  const n = Math.max(1, parseInt(interval, 10) || 1);
+  const n = Math.max(1, parseInt(interval, 10) || 1) + 1;
   const skips = skipDates || {};
   const ds = (logDates || [])
     .map(function (x) { return String(x == null ? '' : x).slice(0, 10); })
@@ -1209,7 +1209,7 @@ function habitQuotaWeekStreak(set, today, h) {
 /* 间隔型的连续次数：从最后一次打卡往前数，相邻打卡间隔 ≤ N 天就连上。
  * 今天还没到「上次 + N」时不减连续（今天还有机会），与每天型的口径一致。 */
 function _habitIntervalStreak(logDates, interval, today) {
-  const n = Math.max(1, parseInt(interval, 10) || 1);
+  const n = Math.max(1, parseInt(interval, 10) || 1) + 1;
   const t = String(today == null ? '' : today).slice(0, 10);
   const ds = (logDates || [])
     .map(function (x) { return String(x == null ? '' : x).slice(0, 10); })
@@ -1297,7 +1297,7 @@ function habitBestStreak(logDates, h, skipDates) {
   const rr = habitRepeatOf(h);
   /* 间隔型：最长 = 相邻间隔都 ≤ N 的最长一段（与 habitCurrentStreak 同一口径） */
   if (rr && rr.mode === 'interval') {
-    const n = Math.max(1, parseInt(rr.interval, 10) || 1);
+    const n = Math.max(1, parseInt(rr.interval, 10) || 1) + 1;
     let best = arr.length ? 1 : 0, run = 1;
     for (let i = 1; i < arr.length; i++) {
       run = daysBetweenStr(arr[i - 1], arr[i]) <= n ? run + 1 : 1;
@@ -1453,7 +1453,7 @@ function habitGrowthPoints(h, logDates, today, skipDates) {
      用锚点网格判定的话，用户哪天差一天打卡就整批被判成漏做（实测：规律打 23 次只得 1 分）。
      改成按**相邻两次打卡的间隔**结算，这才是"间隔式"的本义。 */
   if (rr && rr.mode === 'interval') {
-    const n = Math.max(1, parseInt(rr.interval, 10) || 1);
+    const n = Math.max(1, parseInt(rr.interval, 10) || 1) + 1;
     let gain = 0;
     let prev = '';
     dates.forEach(function (d) {
@@ -1963,9 +1963,8 @@ function todoRepeatMatchesNorm(rr, ds) {
     return d.getDate() === (rr.dom === 0 ? last : Math.min(rr.dom, last));
   }
   if (rr.mode === 'interval') {
-    const a = rr.anchor || ds;
-    const diff = daysBetweenStr(a, ds);
-    return diff >= 0 && diff % rr.interval === 0;
+    const a = rr.anchor || ds, diff = daysBetweenStr(a, ds);
+    return diff >= 0 && diff % (rr.interval + 1) === 0;   /* 每隔 N 天 = 空 N 天 → 命中差 N+1 天 */
   }
   return false;
 }
@@ -2025,7 +2024,7 @@ function todoRepeatLabel(r) {
   else if (rr.mode === 'weekdays') s = '工作日';
   else if (rr.mode === 'weekly') s = '每周' + rr.weekdays.map(function (n) { return REPEAT_WEEK_CN[n - 1]; }).join('、');
   else if (rr.mode === 'monthly') s = rr.dom === 0 ? '每月末' : '每月' + rr.dom + '日';
-  else s = '每' + rr.interval + '天';
+  else s = '隔' + rr.interval + '天';
   if (rr.until) s += ' 至 ' + rr.until;
   return s;
 }
@@ -3230,17 +3229,10 @@ function forestMilestones(treeCount) {
 /* ============================================================
  * 日记 → 「一条日记里有什么」的字段表（总览/传记共用）
  * ============================================================
- * 为什么要有这张表：总览原来把手写的 4 行 review + 1 行 feedback 拼在
- * renderAllDiaryBrowser 里，日记后来加了「🙏 感恩日记」，总览不知道 ——
- * 那天明明写了感恩，总览上却是一条空白。**字段清单散在渲染函数里，就是
- * 「新字段静默不显示」的成因**。现在：日记里有哪些可展示字段，只在这张表登记一次；
- * 没登记的顶层字段走兜底（原样短显示），保证再也不会「新增了东西、总览看不见」。
- *
- * 纯函数：只吃一个日记对象，不碰 DOM / appData / 存储，浏览器与 Node 共用。
- * 返回 { rows:[{label,text}], feedback:string, extra:[{label,text}] }
- *   rows     —— 有内容的登记字段（按表顺序）
- *   feedback —— 今日反馈压成一行（睡眠/精神），没填就是 ''
- *   extra    —— 表里没登记、但有内容的顶层字段（感恩之外的新字段不至于消失）
+ * 为什么要有这张表：总览原把手写的 4 行 review + 1 行 feedback 焊在渲染函数里，日记后来加
+ * 「🙏 感恩日记」总览就不知道 —— **字段清单散在渲染函数里，就是「新字段静默不显示」的成因**。
+ * 现在只在这张表登记一次（未登记的走兜底）；纯函数，不碰 DOM/appData/存储。
+ * 返回 { rows:[{label,text}], feedback, extra }：rows 登记字段｜feedback 反馈一行｜extra 未登记
  */
 /* 登记顺序 = 总览上的显示顺序。clip 是「这一栏最多显示几个字」。 */
 const DIARY_FIELD_SPEC = [
@@ -3249,49 +3241,53 @@ const DIARY_FIELD_SPEC = [
   { key: 'review.shortcomings', label: '不足', clip: 50 },
   { key: 'review.improvements', label: '改进', clip: 50 },
   { key: 'review.other', label: '其他', clip: 50 },
-  { key: 'gratitude.items', label: '🙏 感恩', clip: 40, list: true }
+  { key: 'gratitude.items', label: '🙏 感恩', clip: 40, list: true },
+  /* 📔 今日日记（2026-12 独立模块）：entries 是 { t, text } 对象数组、mood 是 1~5 档数字 —— 直走 String()/diaryListText 会吐 [object Object] 与 "mood: 4" */
+  { key: 'entries', label: '📔 今日日记', clip: 60, entries: true },
+  { key: 'tags', label: '🏷️ 标签', clip: 40, list: true }
 ];
-/* 这些顶层键**不算「没登记的新字段」**：它们不是给人看的正文，
-   或者已经由 rows / feedback 表达过了。planSnapshot 是当天的计划快照，
-   feedback 拆成了一行，review / gratitude 走 rows。
-   ★ uid / updatedAt 是同步用的元数据（2026-11 多端同步新增）：**必须登记在这里**，
-     否则 diaryOverviewParts 的兜底分支会把它们当正文，日记总览每条下面多出两行
-     「uid: diary_2026-11-21」「updatedAt: 1763…」—— 这是本轮唯一一处
-     「数据层改动会漏到界面」的地方。 */
-const DIARY_NON_TEXT_KEYS = ['plan', 'planSnapshot', 'review', 'feedback', 'gratitude', 'uid', 'updatedAt'];
+/* 这些顶层键**不算「没登记的新字段」**：不是给人看的正文，或已由 rows / feedback 表达过了。
+   ★ uid/updatedAt（2026-11 多端同步元数据）必须登记，否则兜底会把它们当正文、总览多出「uid: diary_…」两行；mood/tags/entries 同理（已在 rows 里）。 */
+const DIARY_NON_TEXT_KEYS = ['plan', 'planSnapshot', 'review', 'feedback', 'gratitude', 'uid', 'updatedAt', 'mood', 'tags', 'entries'];
 /* 反馈栏的字段顺序与中文名（压成一行显示） */
 const DIARY_FEEDBACK_SPEC = [
-  { key: 'sleepTime', label: '睡' },
-  { key: 'wakeTime', label: '醒' },
-  { key: 'sleepQuality', label: '睡眠' },
-  { key: 'mentalState', label: '精神' }
+  { key: 'sleepTime', label: '睡' }, { key: 'wakeTime', label: '醒' },
+  { key: 'sleepQuality', label: '睡眠' }, { key: 'mentalState', label: '精神' }
 ];
-
+/* 心情 5 档（1 低落 … 5 开心）：emoji + 中文名只登记这一份 —— 日记页选心情、总览摘要、📊 分析页「🧠 情绪与身心」都读它。非法/缺省 → 0（没记，不补默认值）。 */
+const DIARY_MOOD_EMOJI = ['', '😞', '😕', '😐', '🙂', '🤩'], DIARY_MOOD_WORD = ['', '低落', '有点累', '平静', '不错', '开心'];
+function diaryMoodLevel(v) { const n = Math.round(Number(v) || 0); return n >= 1 && n <= 5 ? n : 0; }
+function diaryMoodEmoji(v) { const n = diaryMoodLevel(v); return n ? DIARY_MOOD_EMOJI[n] : ''; }
+function diaryMoodText(v) { const n = diaryMoodLevel(v); return n ? DIARY_MOOD_EMOJI[n] + ' ' + DIARY_MOOD_WORD[n] : ''; }
 /* 截断：超长补省略号。中文按「字」算，不按字节 —— 这里只做显示，不参与统计。 */
 function clipText(s, n) {
   const t = String(s == null ? '' : s);
-  if (!n || t.length <= n) return t;
-  return t.slice(0, n) + '…';
+  return !n || t.length <= n ? t : t.slice(0, n) + '…';
 }
 /* 按 'a.b' 取嵌套值，任一层缺失都返回 undefined（不抛） */
 function diaryFieldAt(obj, path) {
   const parts = String(path || '').split('.');
   let v = obj;
-  for (let i = 0; i < parts.length; i++) {
-    if (v == null || typeof v !== 'object') return undefined;
-    v = v[parts[i]];
-  }
+  for (let i = 0; i < parts.length; i++) { if (v == null || typeof v !== 'object') return undefined; v = v[parts[i]]; }
   return v;
 }
-/* 数组 → 一行短句（逐条 trim 丢空，各自截断后用 · 连起来） */
+/* 数组 → 一行短句（逐条 trim 丢空，各自截断后用 · 连起来）。元素是对象（entries）取它的 text —— 不许吐 [object Object] */
 function diaryListText(arr, clip) {
   if (!Array.isArray(arr)) return '';
   const out = [];
   for (let i = 0; i < arr.length; i++) {
-    const t = String(arr[i] == null ? '' : arr[i]).trim();
+    const el = arr[i], t = String(el && typeof el === 'object' ? (el.text == null ? '' : el.text) : el == null ? '' : el).trim();
     if (t) out.push(clipText(t.replace(/\s*\n+\s*/g, ' '), clip));
   }
   return out.join(' · ');
+}
+/* 今日日记压成一行：N 条 · 🙂 不错 · 08:12 早读有点困…（什么都没记 → ''，不占行） */
+function diaryEntriesText(arr, mood, clip) {
+  const list = Array.isArray(arr) ? arr : [], bits = list.length ? [list.length + ' 条'] : [];
+  const mt = diaryMoodText(mood); if (mt) bits.push(mt);
+  const f0 = list.length ? list[0] : null, ft = f0 && typeof f0 === 'object' ? String(f0.text == null ? '' : f0.text).trim() : '';
+  if (ft) bits.push(clipText((f0.t ? f0.t + ' ' : '') + ft.replace(/\s*\n+\s*/g, ' '), clip));
+  return bits.join(' · ');
 }
 function diaryOverviewParts(d) {
   const entry = d && typeof d === 'object' ? d : {};
@@ -3300,7 +3296,9 @@ function diaryOverviewParts(d) {
     const f = DIARY_FIELD_SPEC[i];
     const raw = diaryFieldAt(entry, f.key);
     let text = '';
-    if (f.list) {
+    if (f.entries) {
+      text = diaryEntriesText(raw, entry.mood, f.clip);
+    } else if (f.list) {
       text = diaryListText(raw, f.clip);
     } else {
       const s = String(raw == null ? '' : raw).trim();
@@ -3848,7 +3846,8 @@ function outboxMerge(list, uid, kind, op, at, cap) {
     mergeSetMap: mergeSetMap,
     _canon: _canon,
     _tiePick: _tiePick,
-    DIARY_NON_TEXT_KEYS: DIARY_NON_TEXT_KEYS
+    DIARY_NON_TEXT_KEYS: DIARY_NON_TEXT_KEYS,
+    diaryMoodLevel: diaryMoodLevel, diaryMoodEmoji: diaryMoodEmoji, diaryMoodText: diaryMoodText, diaryEntriesText: diaryEntriesText, diaryListText: diaryListText
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

@@ -1,0 +1,53 @@
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant BOOT as archive_proto_boot(事件委托)
+    participant UI as archive_proto_ext_ui
+    participant EXT as archive_proto_ext
+    participant DATA as archive_data(唯一写者)
+    participant HA as ui_habit(toggleHabit)
+    participant APP as appData
+
+    Note over U,APP: A. 关联习惯打卡（双向同源，派生读取）
+    U->>BOOT: 点卡片圆形按钮 data-arc="ck"
+    BOOT->>EXT: arcHabitToggle(pid, today)
+    EXT->>APP: 读 appData.habits / habitLogs[habitId]（只读）
+    EXT->>HA: toggleHabit(p.habitId, today)
+    HA->>APP: habitLogs[habitId] 增/删 date；_habitSetSkip；syncHabitGrowth
+    HA-->>EXT: saveData() + renderHabits() 已完成
+    EXT->>DATA: archiveSnapshotHabit(pid)
+    DATA->>APP: profile.habitCache = {dates:[...], at:today}
+    DATA-->>EXT: saveData()
+    EXT-->>BOOT: render(false)
+    BOOT->>UI: renderHome → arcExtCard(p) / arcExtDetail
+
+    Note over U,UI: B. 渲染期派生（不写 records）
+    UI->>EXT: arcRecsOf(pid)
+    EXT->>EXT: arcHabitState(p) → ok | missing | none
+    EXT->>APP: ok: 读 habitLogs[habitId] / missing: 读 profile.habitCache.dates
+    EXT-->>UI: 存储记录 + [{id:'h:pid:date',vals:{dim:1},__derived:1}]
+    UI->>UI: arcCheckinStats(p) 只算派生日期集（skip 日灰显、不计分母）
+
+    Note over U,DATA: C. 习惯被删 → 降级
+    UI->>U: banner「关联的习惯已删除…」+ 只读快照（点日期提示不可改）
+    U->>UI: 点「转为独立打卡」data-arc="ckconv"
+    UI->>DATA: archiveConvertHabitToRecords(pid)
+    DATA->>APP: habitCache.dates 逐日展开 vals{dim:1}（同日已有跳过）
+    DATA->>APP: 清 habitId / habitCache；saveData()
+    UI-->>U: render(false)，恢复普通独立打卡
+
+    Note over U,BOOT: D. 独立打卡 / 其它新类型录入
+    U->>BOOT: data-arc="ck" / "qrec" / FAB
+    BOOT->>UI: arcExtSheet(p, rec, opts)（checkin/text/choice/checklist/stars/event）
+    UI->>APP: 改 db.records / p.opts / p.rateMode（同一对象引用）
+    UI->>DATA: save() → archiveCommit(db) → saveData()
+
+    Note over U,BOOT: E. CSV 导出（内容列）
+    BOOT->>EXT: arcCsvExpand(db.records)（关联打卡补派生行）
+    BOOT->>EXT: arcRecordContent(p, r)
+    BOOT->>BOOT: 表头插入「内容」列 → download()
+
+    Note over U,UI: F. 管理（分组 / 置顶 / 分类）
+    BOOT->>UI: data-arc="cardmenu" → arcCardMenu(p) / "catsheet" → openCatSheet()
+    UI->>DATA: p.pin / p.order / p.cat / p.archivedAt 赋值 → save()
+    UI-->>U: render(false)，首页按 p.cat||'其他' 分组

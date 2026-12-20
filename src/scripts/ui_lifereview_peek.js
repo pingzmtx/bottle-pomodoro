@@ -139,8 +139,21 @@ function _rvPeekDiaryRows(d) {
   if (String(fb.sleepQuality || '').trim()) bits.push('睡眠 ' + String(fb.sleepQuality).trim());
   if (String(fb.mentalState || '').trim()) bits.push('精神 ' + String(fb.mentalState).trim());
   if (bits.length) out.push({ k: '状态', v: bits.join(' · ') });
+  /* 📔 今日日记（2026-12）：心情 / 标签 / 时间戳条目 —— 显式成行，
+     否则兜底分支会把 entries（对象数组）印成 [object Object]、把 mood（数字）整个吞掉。 */
+  const mt = diaryMoodText(o.mood);
+  if (mt) out.push({ k: '心情', v: mt });
+  const tg = (Array.isArray(o.tags) ? o.tags : [])
+    .map(function (x) { return diaryTodayTag(x); }).filter(Boolean);
+  if (tg.length) out.push({ k: '标签', v: tg.join(' ') });
+  const en = (Array.isArray(o.entries) ? o.entries : [])
+    .map(function (x) {
+      const t = String((x && x.text) || '').trim();
+      return t ? ((x.t ? String(x.t) + ' ' : '') + t) : '';
+    }).filter(Boolean);
+  if (en.length) out.push({ k: '今日日记', v: en.join('\n') });
   /* 兜底：表外的新字段也显示，不静默吞掉 */
-  const skip = ['plan', 'review', 'gratitude', 'feedback', 'planSnapshot', 'uid', 'updatedAt'];
+  const skip = ['plan', 'review', 'gratitude', 'feedback', 'planSnapshot', 'uid', 'updatedAt', 'mood', 'tags', 'entries'];
   Object.keys(o).forEach(function (k) {
     if (skip.indexOf(k) >= 0) return;
     const v = o[k];

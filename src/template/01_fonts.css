@@ -78,6 +78,12 @@
   --font-display: 'SmileySans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-num: 'InterNums', 'WenKai', 'WenKaiExtra', -apple-system, 'PingFang SC', sans-serif;
   --font-ui: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  /* 计划卡大标题（方案 P4）：仿宋体大标题观感，但**不新增字体包**。
+     iOS / 桌面命中 Songti SC / SimSun 就是宋体；Android WebView 通常没有宋体，
+     这里把自带 WenKai（楷体）排在通用 serif 之前 —— 保证一定落回仓库字体，
+     而不是掉成系统黑体（那才是"看不出区别"）。无宋体时靠
+     「字号大一档 + 700 字重 + 正字距」与正文拉开层级（见 13_plan.css）。 */
+  --font-plan-title: 'Songti SC', 'Noto Serif SC', 'SimSun', 'STSong', 'WenKai', 'WenKaiExtra', serif;
 }
 
 /* 标题用展示体：只给**结构标题**，不给按钮/标签/表单。

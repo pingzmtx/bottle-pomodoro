@@ -169,6 +169,10 @@ function renderLifePhasePage() {
   h += '<div class="lg-cplan-bar lg-pp-bar"><i style="width:' + pct + '%"></i></div>';
   h += '<div class="lg-pp-phrow"><span>' + escapeHtml(phaseName) + ' · ' + escapeHtml(badge) + '</span>'
     + (isActive && goalOpen ? ('<button class="lg-cplan-link" data-act="lifePhasePageEdit">编辑 ›</button>') : '') + '</div>';
+  /* 押金可见性：押过金的阶段显示「已押 100🪙 / 已返 / 已退」，并就近给金币明细入口 */
+  const depTag = (typeof lifePhaseDepositTagHtml === 'function') ? lifePhaseDepositTagHtml(p) : '';
+  if (depTag) h += '<div class="lg-pp-dep">' + depTag
+    + '<button class="lg-cplan-link" data-act="openCoinLedger">📒 金币明细</button></div>';
   const nxt = isActive ? _phpNextLine(p, today) : '';
   if (nxt) h += '<div class="lg-pp-next">' + escapeHtml(nxt) + '</div>';
   h += '</div>';

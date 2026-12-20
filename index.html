@@ -251,8 +251,10 @@
      media-src 仅网易两域（音频 302 至 126.net CDN）；必须同时写 http 与 https ——
      网易云的 302 落点是明文 http://mNN.music.126.net/...，只写 https 会让 18 首全部被
      CSP 拦掉（表现为"曲目全部失效"，实际音源是好的）。
+     远程更新清单放行两个静态域名：connect-src 追加 https://pingzmtx.github.io（GitHub Pages 同源清单）
+     与 https://cdn.jsdelivr.net（jsDelivr 兜底，GitHub Pages 返回 access-control-allow-origin: *，WebView fetch 可读）。
      修复转义漏洞是第一道防线，本策略为第二道。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https://music.163.com https://*.126.net http://music.163.com http://*.126.net; connect-src 'self' blob: data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https://music.163.com https://*.126.net http://music.163.com http://*.126.net; connect-src 'self' blob: data: https://pingzmtx.github.io https://cdn.jsdelivr.net; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'">
 
 <meta data-page-node-id="SzTtkrrYPQe5PQd6TouW47" content="#141A30" name="theme-color">
 <meta data-page-node-id="4GqPqwN062YhIYww4AZrnk" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
@@ -279,7 +281,7 @@
 <meta data-page-node-id="QvAACMTbWxzccKOtGkixTn" content="番茄专注" name="apple-mobile-web-app-title">
 <meta data-page-node-id="vUERiOdt3gUjUmdr1jlNHy" content="black-translucent" name="apple-mobile-web-app-status-bar-style">
 <title data-page-node-id="aLYARGncyQlgcELCiGxuU1" data-pnid-children="3yqjw3HhflXfpy391ah9uQ">番茄专注</title>
-<link id="jyvx-css" rel="stylesheet" href="assets/style.f0d3cd9f54d8.css">
+<link id="jyvx-css" rel="stylesheet" href="assets/style.1b7c221a7cd3.css">
 <!-- 启动画面：静态首元素。
      必须写在这里（body 第一个节点、主样式块之后），而不是由 JS 动态创建：
      index.html 单文件里 slot1~slot9 的内联脚本全排在正文之后，等 JS 跑到
@@ -782,8 +784,10 @@
            ★ 它属于「📔 日记」这个标签，不是「🍅 日志」那个 —— 日志页是番茄流水账，
              日记页是坐下来写字的地方，复盘起手就是翻这里记了什么、写了什么。
              原来挂在目标页提示区、后来又错挂到日志 tab，两次都放错了地方。 -->
+      <div id="diaryMastBox"></div>
       <div id="logReviewBar"></div>
-      <div data-page-node-id="kq93mXWnNj3jwIybOLmlcu" id="diarySummaryBox" style="margin-bottom:var(--sp-14)"></div>
+      <!-- 每日总结容器常驻 DOM（初始在日记渲染前占位；renderDiarySingle 会把它移到倒数日下方槽位） -->
+      <div id="diarySummaryBox" class="jr-summarybox"></div>
       <div data-page-node-id="5Hoqj3ASJW0WIvOF3g1nHC" id="diarySingleView"></div>
     </div>
 
@@ -839,17 +843,18 @@
   </section>
 
   <!--pnid:nBTiD6jbSq0eIerkRrkhv7--><!-- ========== 统计页 ========== -->
-  <section data-page-node-id="FgVlsDIKsciAbzzeWBLuq2" class="view" id="view-stats">
+  <section data-page-node-id="FgVlsDIKsciAbzzeWBLuq2" class="view" id="view-stats" style="animation:none">
     <!--pnid:GJB12Pzu4RlAjpSWhAKIz6--><!-- 统计页二级导航：数据分析 / 种植养成 / 段位战标组队 / 成就（加 sticky，滚动时粘在 .main 顶部不消失） -->
     <div data-page-node-id="DtI7SXU8rW9cCrSyj57gp6" class="stats-nav" id="statsSubNav" style="position:sticky; top:0; background:var(--bg); z-index:21">
       <div data-page-node-id="2WOyOYoPK2ijrvDwQQMEzh" class="stats-nav-item current" data-tab="data" data-act="switchStatsSubTab" data-act-args='["data"]'><!--pnid:58bHRDdEPYu5FHF97FJFBh-->📊 分析</div>
       <div data-page-node-id="Ak4zh5jXRzia8Ma4jLFeol" class="stats-nav-item" data-tab="tree" data-act="switchStatsSubTab" data-act-args='["tree"]'><!--pnid:kZgEtOjJY2lnyynk7kDO2D-->🌳 种树</div>
       <div data-page-node-id="pZ9ooK2KFQIm7rTqwpTF4R" class="stats-nav-item" data-tab="rank" data-act="switchStatsSubTab" data-act-args='["rank"]'><!--pnid:AHoo3hfvFetzjKvMlYq0b0-->⭐ 段位</div>
       <div data-page-node-id="chCf8RhLABnEYH2mPPn1A2" class="stats-nav-item" data-tab="ach" data-act="switchStatsSubTab" data-act-args='["ach"]'><!--pnid:NCpqewzi68qzlxystLP0R1-->🏆 成就</div>
-      <!-- 排行榜界面已移进段位页（段位页头「历史」旁边）；这颗按钮保留占位，留给后续新用途 -->
-      <div data-page-node-id="wNR1XQVZ2wGwWEl9Ak5Vtb" class="stats-nav-item" data-act="leaderboardNavReserved"><!--pnid:TgAqkFWGB3cc32ZwKxH48x-->🥇 排行榜</div>
+      <!-- 第 5 个二级 tab：档案（原「🥇 排行榜」占位；排行榜已在段位页「历史」旁） -->
+      <div data-page-node-id="wNR1XQVZ2wGwWEl9Ak5Vtb" class="stats-nav-item" data-tab="archive" data-act="openArchive"><!--pnid:TgAqkFWGB3cc32ZwKxH48x-->📁 档案</div>
     </div>
     <div data-page-node-id="bJWWCmxuYkq63R2SsK6S8D" id="statsDataView">
+
 
 <div data-page-node-id="jaHwShC7iRDqsWlTbGXiSZ" class="stats-header" id="statsOverview" style="text-align:center; padding:var(--sp-6) 0 var(--sp-4)">
       <div data-page-node-id="NH50m5FOEege7n3DHDjX4N" id="statsDate" style="font-size:var(--fs-title); color:var(--text-light); font-weight:600"><!--pnid:qq1GL39sMU8DzRZ77zCJKn-->今日番茄🍅</div>
@@ -915,24 +920,11 @@
       <div id="heatmapNote" style="margin-top:var(--sp-4); font-size:var(--fs-tiny); color:var(--text-light); line-height:1.6"></div>
     </div>
 
-    <div data-page-node-id="xiucRkY4ZR1OaCvW7KDVOS" class="week-chart" id="moodBox">
-      <h3 data-page-node-id="vvCpKAq4oSh7q1VPm9hTyH"><!--pnid:SO4HkRUOIZudnq5Vi80PLz-->🧠 身心状态趋势（近7天）</h3>
-      <div data-page-node-id="VcKD0G1thYfm1ihINPbqeJ" id="moodSummary" style="display:flex; gap:var(--sp-6); flex-wrap:wrap; margin-bottom:var(--sp-8); font-size:var(--fs-body); font-weight:700"></div>
-      <div data-page-node-id="egdgeHOaWLUvH16KBufDeE" id="moodChart" style="width:100%; height:200px"></div>
-      <div data-page-node-id="skOTNMGbKZ4KAlFebUHbAX" style="display:flex; gap:var(--sp-10); justify-content:center; margin-top:var(--sp-8); font-size:var(--fs-title); flex-wrap:wrap">
-        <span data-page-node-id="o3EaAl8CGeXHjCnrT71Ira" style="display:inline-flex; align-items:center; gap:var(--sp-4); color:var(--text); font-weight:600">
-          <svg data-page-node-id="9ddDrTwoQwOl7QeZx1qkKb" height="8" width="26" style="overflow:visible"><line data-page-node-id="anpvzNtwlDksTcUvwFULkJ" class="dash-long" stroke="var(--c-sleep)" stroke-width="2.6" x1="0" x2="26" y1="4" y2="4"/></svg><!--pnid:FicOBylrab39FPcK2M0iMy-->睡眠
-        </span>
-        <span data-page-node-id="BBLo1uElmbnZhwMlfi099m" style="display:inline-flex; align-items:center; gap:var(--sp-4); color:var(--text); font-weight:600">
-          <svg data-page-node-id="UCH5B6cVldsPMk4MfHdQw9" height="8" width="26" style="overflow:visible"><line data-page-node-id="R59xhCn3YnumTTKantU7sP" class="dash-dot" stroke="var(--c-mental)" stroke-width="2.6" x1="0" x2="26" y1="4" y2="4"/></svg><!--pnid:2C41GxxeDXcvEVGu3GWH1D-->精神
-        </span>
-        <span data-page-node-id="I4TmseHwJt4oGZhLa7lXCH" style="display:inline-flex; align-items:center; gap:var(--sp-4); color:var(--text); font-weight:600">
-          <svg data-page-node-id="kbouo0ki37NjTPaKoiRJj5" height="8" width="26" style="overflow:visible"><line data-page-node-id="t0b5wpsh0Lmxrd3KLhkOHi" class="dash-dashdot" stroke="var(--c-energy)" stroke-width="2.6" x1="0" x2="26" y1="4" y2="4"/></svg><!--pnid:x5jum3JPfgUxAXyIhz6eS0-->电量
-        </span>
-        <span data-page-node-id="DigQcqGcCgTV38Zy8zQ0PI" style="display:inline-flex; align-items:center; gap:var(--sp-4); color:var(--text); font-weight:600">
-          <svg data-page-node-id="qZHim1GF5qPWl24cR7GhWu" height="8" width="26" style="overflow:visible"><line data-page-node-id="5udzEdK8ELGLNUNMPH9cKc" stroke="var(--c-pleasure)" stroke-width="2.6" x1="0" x2="26" y1="4" y2="4"/></svg><!--pnid:Wn2bIAPaoJlwfRlLXQTANC-->愉悦
-        </span>
-      </div>
+    <!-- 🧠 情绪与身心（放进「查看更多数据分析」折叠区，作为其中一个分析板块；由 journey 折叠逻辑自动收纳） -->
+    <div id="moodHome" class="mo-home">
+      <div id="moodPanel"></div>
+    </div>
+
     <!--pnid:w8IRQqJYRLTlSt53BuC2NP--><!-- 完成质量堆叠图 -->
     <div data-page-node-id="n85m4hTJSYVaSzbOv8FQmh" class="week-chart" id="qualityBox">
       <h3 data-page-node-id="biWUQfllLuBGKP4YVEThBb"><!--pnid:BIQFNi58NgBHtbIx9IyQax-->🍅 完成质量（近7天）</h3>
@@ -1022,136 +1014,185 @@
     </div>
 
     </div>
-        </div>
     <div data-page-node-id="syBa1Iyg9320FSBFYkmdEu" id="statsTreeView" style="display:none">
 <div data-page-node-id="E9Hyk0MDWsyhRNdVCEnL6Z" class="tree-container" id="statsTree">
-      <h3 data-page-node-id="cL3X1D8cOtBdPWeKO4fdue" style="text-align:center; margin-bottom:var(--sp-8)"><!--pnid:ywecGv8l0wHkByxAw3tZtM-->🌳 番茄树</h3>
-      <div data-page-node-id="sVD4HwfuC83A6ezGJqVtpf" class="tree-top-row">
-        <div data-page-node-id="KIPvV8h1mtPPVxqaWDoTpS" class="tree-title-badge" id="treeTitleBadge"><!--pnid:YGMqzAHmyRnOLz3a9lpSBB-->🍃 新芽园丁</div>
-        <button data-page-node-id="phV5tjTeFCh6xJ8OU1yHBQ" class="tree-shop-btn" id="treeCoins" data-act="openTreeShop" title="打开商店：用果实币购买树装饰和场景"><!--pnid:IspgrmuWROn1lKQZPYeJeL-->🛍️ 商店 · 🪙 0</button>
-        <button class="tree-shop-btn" id="coinLedgerBtn" data-act="openCoinLedger" title="金币明细：每笔收入/支出的来源、时间与当时余额，误发可撤销">📒 明细</button>
+      <!-- 页头：🌳 番茄树 + 称号 + 🛍️ 商店 / 📒 明细 -->
+      <div class="s3-head">
+        <div class="s3-head-l">
+          <h3 class="s3-head-title">🌳 番茄树</h3>
+          <div data-page-node-id="KIPvV8h1mtPPVxqaWDoTpS" class="tree-title-badge" id="treeTitleBadge"><!--pnid:YGMqzAHmyRnOLz3a9lpSBB-->🍃 新芽园丁</div>
+        </div>
+        <div data-page-node-id="sVD4HwfuC83A6ezGJqVtpf" class="tree-top-row s3-hbtns">
+          <button data-page-node-id="phV5tjTeFCh6xJ8OU1yHBQ" class="tree-shop-btn" id="treeCoins" data-act="openTreeShop" title="打开商店：用果实币购买树装饰和场景"><!--pnid:IspgrmuWROn1lKQZPYeJeL-->🛍️ 商店 · 🪙 0</button>
+          <button class="tree-shop-btn" id="coinLedgerBtn" data-act="openCoinLedger" title="金币明细：每笔收入/支出的来源、时间与当时余额，误发可撤销">📒 明细</button>
+        </div>
       </div>
-      <!--pnid:lEyjpatMB8pwfQxC4QwozC--><!-- 连续专注天数断了 → 商城恢复卡指引 -->
-      <div data-page-node-id="q5n1VA0meebLHLRfcuP4VW" id="streakBreakBanner" style="display:none; margin-top:var(--sp-10); padding:var(--sp-10) var(--sp-12); background:var(--bg); border:2px dashed #E53935; border-radius:var(--radius); font-size:var(--fs-body); color:var(--text); line-height:1.5; text-align:center"><!--pnid:brD8GVN0ddlDfUNPWjxhuh-->
+
+      <!-- 连续专注天数断了 → 商城恢复卡指引（条件模块：默认隐藏，只在断连时出现） -->
+      <div data-page-node-id="q5n1VA0meebLHLRfcuP4VW" id="streakBreakBanner" style="display:none; margin-bottom:var(--sp-10); padding:var(--sp-10) var(--sp-12); background:var(--bg); border:2px dashed var(--red); border-radius:var(--radius); font-size:var(--fs-body); color:var(--text); line-height:1.5; text-align:center"><!--pnid:brD8GVN0ddlDfUNPWjxhuh-->
         📉 你的连续专注天数断了！
         <button data-page-node-id="x2XakOJGB5fU99tn5XuZd1" class="btn-small" data-act="goBuyStreakRecover" style="display:block; margin:8px auto 0; background:var(--fill-primary); color:var(--on-fill); border:none; border-radius:var(--radius); padding:var(--sp-6) var(--sp-14); font-size:var(--fs-body); font-weight:800"><!--pnid:4wOfSNw7xgYoOin6VJCDsI-->🛍️ 去商城买「连续天数恢复卡」</button>
         <div data-page-node-id="dyWkg0kuDUwQ3NBk3Keuwe" style="font-size:var(--fs-caption); color:var(--text-light); margin-top:var(--sp-4)"><!--pnid:7oeOcQolDpDSBR5yg1HGAj-->断掉后 3 天内使用恢复卡，可找回连续天数</div>
       </div>
-      <div data-page-node-id="2vIhIB2HmHyc970QnklEeb" class="tree-lottery" id="treeLotteryBox">
-        <div data-page-node-id="c9cfXWBlm9EXyxrcV7pMtt" class="tree-lottery-head">
-          <span data-page-node-id="vPqHSlqmVjOkb5TexSU7ik" class="tree-lottery-title"><!--pnid:YFaXNBu2eUrm75iKWhSMgi-->🎰 金币抽奖</span>
-          <span data-page-node-id="iPYkfrtrayWtbATlAGzvw9" class="tree-lottery-count" id="treeLotteryCount"><!--pnid:wG3Cn5e6bQGFFfFABQTvkb-->×0</span>
+
+      <!-- 夜森林舞台：季节 + 本季推荐 / 树种条 / 场景（树 + 💬气泡 + 😊心情 + 场景皮肤）/ 铭牌（树名 ✏️ · 🤝陪伴开关 · 阶段 · 树种 · 树龄） -->
+      <div class="s3-hero">
+        <div class="s3-htop">
+          <div data-page-node-id="wEQbfzGXfk3HpyYFI0EFOs" class="tree-season-badge" id="treeSeasonBadge"><!--pnid:5PTFP1KyJrfEKTCOF6VgMX-->🌸 春</div>
+          <div data-page-node-id="Rxz7XmPVgPQF5PrIOC9j6h" class="tree-season-hint" id="treeSeasonHint"></div>
         </div>
-        <div data-page-node-id="nNTvxIhheduO262mQKRseZ" class="tree-lottery-row">
-          <span data-page-node-id="HTNgo6L2KHBGVH2nkkcyuv" class="tree-lottery-tip"><!--pnid:jAxJvMNanZzD0ddaLaKBst-->每 2 个🍅 = 1 次机会 · 抽 1~10 🪙</span>
-          <button data-page-node-id="YW9EbH58MnK9VsbuVaRlZy" class="tree-lottery-btn" id="treeLotteryBtn" data-act="doTreeLottery"><!--pnid:KRAuiaOkDRnmpeW1qwL2vr-->🎲 抽一次</button>
+        <div data-page-node-id="CBghhyVEgIehdXuLatQV0u" class="tree-species-bar" id="treeSpeciesBar"></div>
+        <div class="s3-stage">
+          <div data-page-node-id="jazPlogfoAKh2oaFbz1Wmt" class="tree-scene" id="treeScene">
+            <div data-page-node-id="enMUZOn8DhSKi9CiC6hAkE" class="tree-prop-layer" id="treePropLayer"></div>
+            <div data-page-node-id="7wkm9t8R7AURjCIoZ3dH4p" class="tree-visual-wrap" id="treeVisualWrap" data-act="treeTalk">
+              <div data-page-node-id="OZHJFE0oAAT8XLpXti9RRd" class="tree-aura-layer" id="treeAuraLayer"></div>
+              <div class="tree-age-decor" id="treeAgeDecor"></div>
+              <div data-page-node-id="C1HlkFjcXXLunDhnenhAYl" class="tree-visual" id="treeVisual"><!--pnid:HVAuLcA3VetX9nawVZc1lk-->🌱</div>
+              <div data-page-node-id="Q15bYPGJkQCBCUxNhREtwM" class="tree-decor-layer" id="treeDecorLayer"></div>
+              <div data-page-node-id="wi0j2AthgWaaLC8FGaMylF" class="tree-mood" id="treeMood"><!--pnid:gfPnKr0PYDgfbJsTLvpAWY-->😊</div>
+              <div data-page-node-id="z10IbzQh3FPrVPP0bsfsWN" class="tree-bubble" id="treeBubble"></div>
+            </div>
+          </div>
         </div>
-        <div data-page-node-id="benJGWU6FPa6VNoB5Qtuxh" class="tree-lottery-result" id="treeLotteryResult"></div>
+        <div class="s3-plate">
+          <div class="s3-prow">
+            <div data-page-node-id="AZtqJENlT8cXXAGPo9ViNF" class="tree-name-row" data-act="openTreeNameModal" title="点击给树起个名字">
+              <span data-page-node-id="nbVYJ0G9EMqKkCF2abNF83" class="tree-name-badge" id="treeNameBadge"><!--pnid:BcYsgTn3cH8F0gjyKsJtbX-->🌱 给树取个名字</span>
+              <span data-page-node-id="htb0mSiuAKEbbR7WSSEd4F" class="tree-name-edit"><!--pnid:LICY58tolHpoqB424dDDym-->✏️</span>
+            </div>
+            <label data-page-node-id="JSsNCCBxzr91pCUGJltCow" class="tree-companion-label" id="treeCompanionLabel" title="小树阶段(40🍅)后可开启陪伴">
+              <input data-page-node-id="iQkhdRDo3kzk5h1NyqF2MX" id="treeCompanionToggle" data-change="toggleTreeCompanion" data-change-args='["@checked"]' type="checkbox">
+              <span data-page-node-id="TzV1zzpcWPKXeauu07z5XP"><!--pnid:TNeW622MjgKAiwlAUrKiB8-->🤝陪伴</span>
+            </label>
+          </div>
+          <div data-page-node-id="2QgnSh6uGZVN3xNJRkHBMI" class="tree-stage-info">
+            <span data-page-node-id="XNRKK3HlJePArFH3sMy6iQ" class="tsi-name" id="treeStageName"><!--pnid:w4XRqkAI8WzavaJobADrxD-->种子</span>
+            <span data-page-node-id="ZJUcQAxA4c0x0rrZtBtrIU" class="tsi-species" id="treeSpeciesName"><!--pnid:A0ybHeI9C9D1hIqD9gQCtG-->番茄树</span>
+          </div>
+          <div class="tree-age-line" id="treeAgeLine" style="display:none"></div>
+        </div>
       </div>
-      <div data-page-node-id="OcY9PJnCf8N752Ma0WaBGx" class="mystery-box" id="mysteryBox">
-        <div data-page-node-id="3oNzGH9y4pbYmE6yStfgnz" class="mystery-title" data-act="toggleMystery"><!--pnid:qBaqXXa2Xa411W62ydNc5J-->🕵️ 神秘际遇<span data-page-node-id="YO2fVUGKj1rsuvJmcdoEMZ" style="margin-left:auto; display:flex; align-items:center; gap:var(--sp-6)"><span data-page-node-id="HhOGk2aMbRAWZ33qCwqDcO" style="font-size:var(--fs-caption); color:var(--text-light); font-weight:400"><!--pnid:33EAP87Pnpi2UBEeDGdpuk-->每日 3 个 · 每个 +8🪙</span><span data-page-node-id="ru7ziBzgdzrxtaeakNEQ3U" id="mysteryArrow"><!--pnid:c0O2wGh8vz4NlFqwr6CluL-->▸</span></span></div>
-        <div data-page-node-id="lxsrgeWHBGrqZpWEUT8tou" id="mysteryTaskList" style="display:none"></div>
-        <div data-page-node-id="e3jYLWcZvH5cC9d5ZLxM8D" class="mystery-tip" id="mysteryTip" style="display:none"><!--pnid:tPspo3S9JLWuI4mdjyvdZb-->每天 3 个神秘小任务，完成领取 8🪙，第二天刷新（与每日任务不重复）</div>
-      </div>
-      <div data-page-node-id="wEQbfzGXfk3HpyYFI0EFOs" class="tree-season-badge" id="treeSeasonBadge"><!--pnid:5PTFP1KyJrfEKTCOF6VgMX-->🌸 春</div>
-      <div data-page-node-id="Rxz7XmPVgPQF5PrIOC9j6h" class="tree-season-hint" id="treeSeasonHint"></div>
-      <div data-page-node-id="CBghhyVEgIehdXuLatQV0u" class="tree-species-bar" id="treeSpeciesBar"></div>
+
+      <!-- 试种确认（条件模块：未解锁树种点「查看」才出现） -->
       <div data-page-node-id="1pRHhN3RlE6M1dIPTKfMpy" id="treePlantConfirm" style="display:none; margin-bottom:var(--sp-10); padding:var(--sp-10) var(--sp-12); background:var(--bg); border:2px dashed var(--primary); border-radius:var(--radius); font-size:var(--fs-body); color:var(--text); line-height:1.5"></div>
-      <div data-page-node-id="jazPlogfoAKh2oaFbz1Wmt" class="tree-scene" id="treeScene">
-        <div data-page-node-id="enMUZOn8DhSKi9CiC6hAkE" class="tree-prop-layer" id="treePropLayer"></div>
-        <div data-page-node-id="7wkm9t8R7AURjCIoZ3dH4p" class="tree-visual-wrap" id="treeVisualWrap" data-act="treeTalk">
-          <div data-page-node-id="OZHJFE0oAAT8XLpXti9RRd" class="tree-aura-layer" id="treeAuraLayer"></div>
-          <div class="tree-age-decor" id="treeAgeDecor"></div>
-          <div data-page-node-id="C1HlkFjcXXLunDhnenhAYl" class="tree-visual" id="treeVisual"><!--pnid:HVAuLcA3VetX9nawVZc1lk-->🌱</div>
-          <div data-page-node-id="Q15bYPGJkQCBCUxNhREtwM" class="tree-decor-layer" id="treeDecorLayer"></div>
-          <div data-page-node-id="wi0j2AthgWaaLC8FGaMylF" class="tree-mood" id="treeMood"><!--pnid:gfPnKr0PYDgfbJsTLvpAWY-->😊</div>
-          <div data-page-node-id="z10IbzQh3FPrVPP0bsfsWN" class="tree-bubble" id="treeBubble"></div>
-        </div>
-      </div>
-      <div data-page-node-id="AZtqJENlT8cXXAGPo9ViNF" class="tree-name-row" data-act="openTreeNameModal" title="点击给树起个名字">
-        <span data-page-node-id="nbVYJ0G9EMqKkCF2abNF83" class="tree-name-badge" id="treeNameBadge"><!--pnid:BcYsgTn3cH8F0gjyKsJtbX-->🌱 给树取个名字</span>
-        <span data-page-node-id="htb0mSiuAKEbbR7WSSEd4F" class="tree-name-edit"><!--pnid:LICY58tolHpoqB424dDDym-->✏️</span>
-      </div>
-      <div data-page-node-id="2QgnSh6uGZVN3xNJRkHBMI" class="tree-stage-info">
-        <label data-page-node-id="JSsNCCBxzr91pCUGJltCow" class="tree-companion-label" id="treeCompanionLabel" title="小树阶段(40🍅)后可开启陪伴">
-          <input data-page-node-id="iQkhdRDo3kzk5h1NyqF2MX" id="treeCompanionToggle" data-change="toggleTreeCompanion" data-change-args='["@checked"]' type="checkbox" style="width:17px; height:17px; accent-color:var(--primary); vertical-align:middle">
-          <span data-page-node-id="TzV1zzpcWPKXeauu07z5XP" style="font-size:var(--fs-body); color:var(--text-light); font-weight:700; margin-left:var(--sp-2)"><!--pnid:TNeW622MjgKAiwlAUrKiB8-->🤝陪伴</span>
-        </label>
-        <span data-page-node-id="XNRKK3HlJePArFH3sMy6iQ" class="tsi-name" id="treeStageName"><!--pnid:w4XRqkAI8WzavaJobADrxD-->种子</span>
-        <span data-page-node-id="ZJUcQAxA4c0x0rrZtBtrIU" class="tsi-species" id="treeSpeciesName"><!--pnid:A0ybHeI9C9D1hIqD9gQCtG-->番茄树</span>
-      </div>
-      <div class="tree-age-line" id="treeAgeLine" style="display:none"></div>
-      <div data-page-node-id="nGql4Kzy4rcGKqp4G1aaxz" class="tree-eternal-stars" id="treeEternalStars" style="display:none"></div>
-      <button class="tree-seal-btn" id="treeSealBtn" data-act="sealCurrentTree" style="display:none"><!--pnid:treeSealBtn-->🌲 封树成林</button>
-      <div class="tree-grove" id="treeGroveWrap" style="display:none">
-        <div class="tg-head" data-act="toggleTreeGrove">🌲 林地 · <span id="treeGroveCount">0</span> 棵 <span id="treeGroveArrow">▸</span></div>
-        <div id="treeGroveBody" style="display:none"><div class="tg-trees" id="treeGroveTrees"></div><div id="treeGroveBox"></div></div>
-      </div>
-      <div data-page-node-id="bPFX9sZyorf8XWUMKkhRx4" class="tree-life-log" id="treeLifeLogWrap">
-        <div data-page-node-id="1iPkrXjcCv8Y7kQfzXNr1R" class="tll-head" data-act="toggleTreeLifeLog"><!--pnid:QPngTvQehhtc5Ek3j1u4do-->📜 树的履历 <span data-page-node-id="1NxqqpstsUB70duSpuMWEv" id="treeLifeLogArrow"><!--pnid:GQFtRWYleaoTwmjwoQ5fW1-->▸</span></div>
-        <div data-page-node-id="Mpx1ZFuixNqMYdGWWkjwx3" id="treeLifeLogBody" style="display:none"><div data-page-node-id="FV2smbXkXTciirNLATjD3r" id="treeLifeLogBox"></div></div>
-      </div>
-      <div data-page-node-id="GsJFomWgtOMddDiBsP92BX" class="tree-water-row">
-        <button data-page-node-id="FmUGfccY7cLrSfWLJuZC81" class="tree-water-btn" id="treeWaterBtn" data-act="waterTree"><!--pnid:pgwLmpcvulBuKqM78nv0bp-->💧 浇水</button>
-        <span data-page-node-id="ACqVyfz0DcFjLXocWvOF7E" class="tree-dew-count" id="treeDewCount"><!--pnid:4BjBonOai3lzun9aaFubr3-->💧 x0</span>
-      </div>
-      <div data-page-node-id="YvCCajCs1NRQmGvqUwqBdT" class="tree-daily-tasks" id="treeDailyTasks"></div>
-      <div data-page-node-id="tBkNP0Z6pCXAoVVfSkv7KD" class="tree-progress" id="treeProgress"><!--pnid:rGMyJScHLUJPi72OS1rgFh-->0 / 40 🍅</div>
-      <div data-page-node-id="HkgNEz3gXs9RKuiggGQYUe" class="tree-progress-wrap">
-        <div data-page-node-id="K9huyYgQr30FVEsBn4ahfW" class="tree-progress-bar"><div data-page-node-id="RZvirEZ6XFdTwVQUQdYVaM" class="tree-progress-fill" id="treeProgressFill" style="width:0%"></div></div>
-      </div>
-      <!--pnid:3UdgF0rsSKPSgHVPBETvmL--><!-- 成长 Buff 显示：转盘今日成长 / 今日运势签 的倍率叠加 -->
-      <div data-page-node-id="YqmUb3heyNytdIdocuiAty" id="treeGrowthBuffBar" style="display:none; flex-wrap:wrap; align-items:center; gap:var(--sp-4); margin-top:var(--sp-6); justify-content:center"></div>
-      <!--pnid:MkyRdApjLdp37bISZJeouG--><!-- 枯死状态操作区：免费重种 / 花费金币复活 -->
-      <div data-page-node-id="rhHqCQfJ5WIJH3PujImf7g" id="treeDeadActions" style="display:none; margin-top:var(--sp-12); padding:var(--sp-12); background:var(--mat-bad-wash); border:2px solid var(--mat-bad-edge); border-radius:var(--radius); text-align:center">
+      <!-- 枯死状态操作区（条件模块：树枯死才显示） -->
+      <div data-page-node-id="rhHqCQfJ5WIJH3PujImf7g" id="treeDeadActions" style="display:none; margin-bottom:var(--sp-10); padding:var(--sp-12); background:var(--mat-bad-wash); border:2px solid var(--mat-bad-edge); border-radius:var(--radius); text-align:center">
         <div data-page-node-id="IZeduHK0IQAQOJbUFj4R65" style="font-size:var(--fs-title); color:var(--danger); font-weight:800; margin-bottom:var(--sp-4)"><!--pnid:uRFV1BiQQOmKFd8xbQhthf-->🥀 树木已枯死</div>
         <div data-page-node-id="z142WfyyA2subZ4MFQ6Tn3" style="font-size:var(--fs-body); color:var(--text-light); margin-bottom:var(--sp-10)"><!--pnid:fEs7LUAOXOIDN931EyCg1I-->长期闲置导致枯死，重新种一棵或用复活石复活吧</div>
         <button data-page-node-id="l0jX2aqgNgUzJxA1hGffWL" class="save-btn" data-act="replantTree" style="background:var(--green)"><!--pnid:mDWP2euK6qKvk5oetBPbi0-->🌱 免费重新种植</button>
         <div data-page-node-id="mbViTkI77LdJN5RgGyuxRa" style="font-size:var(--fs-note); color:var(--text-light); margin-top:var(--sp-8)"><!--pnid:ShYBHtetyIqCbVjeURpHiR-->🪄 或使用商店购买的<b data-page-node-id="RWlRHksPMKXvhwKd4GqycY"><!--pnid:wdyq31b4tkYQ9uZtwAQxwj-->复活石</b><!--pnid:tSarJw1wmD7CBYXvjs7uCq-->复活（600 金币，可在枯死前提前囤）</div>
       </div>
-      <div data-page-node-id="BhSOJIhIu2NRoDSb2thUEX" class="tree-fruit-section" id="treeFruitSection">
-        <div data-page-node-id="tOzPhMDuGb33ZcNTAWkhms" class="tree-fruit-display" id="treeFruitDisplay"></div>
+
+      <!-- 💧 浇水 -->
+      <div data-page-node-id="GsJFomWgtOMddDiBsP92BX" class="tree-water-row s3-card s3-water">
+        <button data-page-node-id="FmUGfccY7cLrSfWLJuZC81" class="tree-water-btn" id="treeWaterBtn" data-act="waterTree"><!--pnid:pgwLmpcvulBuKqM78nv0bp-->💧 浇水</button>
+        <span data-page-node-id="ACqVyfz0DcFjLXocWvOF7E" class="tree-dew-count" id="treeDewCount"><!--pnid:4BjBonOai3lzun9aaFubr3-->💧 x0</span>
       </div>
-      <div data-page-node-id="ZEcqTYx9OPmRsKjww7FmUD" class="tree-album">
-        <div data-page-node-id="etkKGPqMPrniwTdYVjyRcC" class="tree-album-title"><!--pnid:FWqmeojN5RHWL4EezEawIS-->🎁 成长图鉴<span data-page-node-id="G02iVFQBRiji1sRtUmI9VB" class="ta-progress" id="treeAlbumProgress"><!--pnid:Z3TDyMIHc10r2sSzTn6NFb-->0/9</span></div>
-        <div data-page-node-id="qFoG9zoU039mXFwcE4rmsw" class="tree-album-grid" id="treeAlbumGrid"></div>
-        <div data-page-node-id="xEHdCu0R6AZjW7pQWtb1tS" class="tree-album-bar"><div data-page-node-id="zDaOXNfLbhpmMHjeeJmWBr" class="tree-album-fill" id="treeAlbumFill" style="width:0%"></div></div>
-        <div data-page-node-id="S6aJk0dGgOGtQj2MUXNzw6" class="tree-album-tip" id="treeAlbumTip"></div>
-      </div>
-      <div data-page-node-id="do8i9IZWR9O3Q2aXMp4MXf" class="species-album" id="speciesAlbumBox">
-        <div data-page-node-id="mXo3uvCgahEIZllFLuj7O7" class="species-album-title" data-act="toggleSpeciesAlbum" style="cursor:pointer; user-select:none"><!--pnid:0ONKSIafO6md59bwCaPOaj-->🌳 树种图鉴<span data-page-node-id="r7pn7A5Rbl50p9RWJA0wXa" style="font-size:var(--fs-body); color:var(--text-light); font-weight:400"><!--pnid:3WZTSRElqEZupWi3yz8gAQ-->（点击展开/收起）</span><span data-page-node-id="azPKGQ1uovzLcL1SfUdlIe" style="margin-left:auto; display:flex; align-items:center; gap:var(--sp-6)"><span data-page-node-id="bcavzlODhbkpUHWjmQZ9ax" class="sa-progress" id="speciesAlbumProgress"><!--pnid:XgZLwR0fta7ECdtWE7ZBX5-->0/5 树</span><span data-page-node-id="5C5qTbAlwjin48ve81UcDx" id="speciesAlbumArrow"><!--pnid:QSFu83AdeBA8CPqp3djr47-->▸</span></span></div>
-        <div data-page-node-id="FWoAMGwZ93Hvo8AaesUQ7F" id="speciesAlbumList" style="display:none"></div>
-      </div>
-      <div data-page-node-id="M1AxeFoNOIjXB4Ei4JWNSF" style="margin-top:var(--sp-10); padding:var(--sp-10); background:var(--bg); border:1px solid var(--hairline); border-radius:var(--radius); font-size:var(--fs-title); color:var(--text-light); line-height:1.7">
-        <b data-page-node-id="0zu2gxslPxJld102ghhjY5" data-act="toggleTreeDescBlock" style="color:var(--text); font-size:var(--fs-title); cursor:pointer; display:block; padding:var(--sp-4) 0"><!--pnid:d51zGzN3qmhl0COQees8Zv-->📖 进化说明 <span data-page-node-id="OjbXR1gxNZ5pChWjT1vFG6" id="treeDescArrow"><!--pnid:Z5aEJegdo4CUCPxfNZbndM-->▸</span></b>
-        <div data-page-node-id="Lk60QVuoyihD5RlQeUipJa" id="treeDescBody" style="display:none; margin-top:var(--sp-6)"><!--pnid:EojNqyuCy7SKBnonPhW78v-->
-          🌱 连续种番茄促进进化，闲置2天以上开始退化，越久退化越狠（3、5、7、9…逐日递增）；退化到种子(0🍅)即枯死，可免费重种或花500🪙复活<br data-page-node-id="Fh0H9zZeN6kwgL2SiuGUYP"><!--pnid:lN7OXIMXUQE18C5DxRWuLC-->
-          累计种出40个番茄您的树苗可以到计时界面陪伴你哦～<br data-page-node-id="gXeWMYgkd3eYrPvwczsE6z"><!--pnid:UvmaREGNQR1yXamslMeozN-->
-          种子(0)→嫩芽(10)→幼苗(25)→小树(40)→大树(60)→茂盛(80)→古树(100)→神树(150)→世界树(200)<br data-page-node-id="xX2lgTvqTh8SZMKGDheqs9"><br data-page-node-id="AO3hFAQoIZ22Rjurk87Wer">
-          <b data-page-node-id="PsvNAqVgcCm8Pj17sqGndz" style="color: var(--green-ink)"><!--pnid:bYIRP0piSKPyP8nefGuYL4-->🌿 树种系统：</b><!--pnid:w25we3hfHlqBIfGs4EynuZ-->达到指定点数解锁特殊树种，不同树种有独特外观<br data-page-node-id="RRLMW9Buw0sM9tZYDlGLgz"><!--pnid:rYCbCDojnGV2K0rinxx0jX-->
-          番茄树(0)→樱花树(50)→金松树(100)→星辰树(150)→生命之树(200)<br data-page-node-id="SkxZygaVgvZ4Q2nP907B8k"><br data-page-node-id="DINU8zIMwtAhEuZMjvNiGl">
-          <b data-page-node-id="1OF1vQkXG9uILf42u3PRFP" style="color:var(--text)"><!--pnid:kbULokJ5cFpdYj5EiAfFth-->🍅 果实收集：</b><!--pnid:BKXPli7twC7kCeh7J318nG-->每次树进化到新阶段自动获得1个🍅果实，纯纪念品不影响积分平衡<br data-page-node-id="GgWIGRoT8Fv8ZD3Ej19bZS"><br data-page-node-id="Ifctj8nTf9XEGChNX1LrS4">
-          <b data-page-node-id="5RhtZ81zWyydHOHOFlCxQG" style="color: var(--yellow-ink)"><!--pnid:56pBUni5O2JY163sI9SSzd-->🏅 称号系统：</b><!--pnid:7RIMVXfZhuwYHc91hk0P2A-->按历史最高积分累计成长称号（退化不影响）<br data-page-node-id="JMd3RcZjodgdgtzGpUEbsZ"><!--pnid:nRMux6aAFminPj0sZvv9Et-->
-          🍃新芽园丁(0)→🌿青苗学徒(10)→🌾育苗师(25)→🌳护林员(40)→🌲育林师(60)→🌴园艺师(80)→🏔️古木守望者(100)→✨神树使者(150)→🌐世界树之主(200)→🌌森之贤者(300)→🌍自然之灵(400)<br data-page-node-id="sXBPorFj1WzL2u5NyodAsK"><br data-page-node-id="wpFdFo8xFI43Lt9n6ywgIU">
-          <b data-page-node-id="VyqIEhEOWJGBWUvgoVKrxz" style="color:var(--blue-dark)"><!--pnid:kjRVqesV2QVkQOhTHdknvA-->✨ 无限成长：</b><!--pnid:YBhVv3ALbBGppQMjrWasdW-->世界树(200)之后每50点长一圈🪵年轮，年轮会一圈圈真实排布出来，称号随圈数进阶（初轮→成木→十载→廿载古木→永恒树心）<br data-page-node-id="KxXuOVtjdyzHyQYXpRJ3FR">
-          <b data-page-node-id="0znQswGxE5pTBDlC0MbonH" style="color:var(--blue-dark)"><!--pnid:JU0nPNtsAyleqiOdx35vgx-->🏅 荣誉阶梯：</b><!--pnid:E9LBgA6gLHjHDPFpOYRmNa-->累计 5 / 10 / 20 / 50 圈年轮 → 🌿成木 → 🌳十载 → 🌲廿载古木 → ♾️永恒树心（之后每 50 圈再进一阶）。<b data-page-node-id="B3bqOvPqzDlLNaBH4Q4x8h" style="color:var(--text-light)"><!--pnid:bypojYIOFmwzmbWF8kSQqg-->纯荣誉，无任何数值加成</b><br data-page-node-id="WwrOO3pZNLzblbyckBMvEG"><br data-page-node-id="SES9oZWAbQznIG1FbCeHR9">
-          <b data-page-node-id="U9sfe7EWWyiicMUCpQ6TEm" style="color:var(--purple)"><!--pnid:35qMJyOvwKObfDJ02rg7vI-->💧 每日浇水：</b><!--pnid:WMrIuASrh1Tx460O2GsvUR-->每天可浇水1次，连续7天获得一颗💧露珠徽章（纯纪念，不参与积分）<br data-page-node-id="ucn4Zg87ajVrNOsxvOBFco"><br data-page-node-id="tibzVmSxGdTbSsdwtu3zVP">
-          <b data-page-node-id="RJVrPD8BAArU8t1mKTTijr" style="color: var(--green-ink)"><!--pnid:hCEihTgT5d91WBuRh8rITW-->🎁 成长图鉴：</b><!--pnid:x8f5O5YFgHrxvb92gX5hDL-->记录树的9个成长阶段，全部点亮达成「万物园丁」成就<br data-page-node-id="65PtHC4is4Sd6Z4zWUuFTg"><br data-page-node-id="1woG4jmkoknZNkrMxlm45S">
-          <b data-page-node-id="Sg6JNAy3mEDUBoWRvXJgDK" style="color:var(--blue-dark)"><!--pnid:50r7NdCLMftOA5rmHzuzDf-->四季轮转与树种推荐：</b><br data-page-node-id="XUrIp84cH1VQGliQOUmFmo"><!--pnid:tYVmrPQafqGlH9rrYX5U1j-->
-          🌸 春 → 樱花树（春樱盛开）<br data-page-node-id="tgTokgRwjGAmm7qdBWbGJx"><!--pnid:hIgYXEUPbkMdbKyyRDn3cv-->
-          ☀️ 夏 → 番茄树（生机旺盛）<br data-page-node-id="a0GGCT8Kdth0ZyiLs5Qqnj"><!--pnid:2omNFZfQH4Bq3gwrtOCM7L-->
-          🍂 秋 → 金松树（金黄夺目）<br data-page-node-id="63dm0zcS4UXKgPtlhvBnv6"><!--pnid:wJ0wQkzqrq3UlUFw0XAR2h-->
-          ❄️ 冬 → 星辰树（熠熠生辉）<br data-page-node-id="ww9lsDEEIfZTtpKQqVYlKS"><!--pnid:1sKT3ITqkuHqpzyfLIvdS7-->
-          🌳 生命之树 → 终极树种，四季皆宜<br data-page-node-id="F7VtNKG7OTgpdki7uwYoeE"><br data-page-node-id="CeVEbkgxXA2XB8WuNhYmeL">
-          <b data-page-node-id="G4GnPiJfPjywFJ8eDz5DLH" style="color:var(--purple)"><!--pnid:UZaX8sSYIXsESkphLRGRhw-->🎨 自定义皮肤（树商店 → 皮肤）：</b><br data-page-node-id="n2frcsiPaW6CMNoniD9A1r"><!--pnid:XIO3nP4VVpVa00ddtmLQXf-->
-          🌳 自定义树木背景：换掉小树身后的背景，场景里的小花小草仍压在图片之上<br data-page-node-id="nAcw6v1d9FVSTCP21tNbqO"><!--pnid:hpKYoOzyjWu3tS9lz6F7rY-->
-          🪟 计时器壁纸：整个计时器页面的壁纸，默认模糊 8px + 不透明度 55%，两个滑杆可随时调，保证不影响看时间<br data-page-node-id="sacw5gYOiZ3Sn9APwOE8H1"><!--pnid:WyC7f6fusiBPWkPMEIuQnV-->
-          两者都是购买后 <b data-page-node-id="NXmBTKaI55szZhPw487BKL"><!--pnid:nKKbT21cXHyvoBYaonBEWJ-->有效期内可随时更换</b><!--pnid:APm8Rbkxnn5glFsAbCQikj-->。图片走<b data-page-node-id="DTkFd967uoQwySfF1MJTFi"><!--pnid:fFLqOxIuyfe2AY3GBlTZxg-->图床链接</b><!--pnid:ntxO12Bi9IrFNnhr6IKVSO-->：传到任意图床后把图片直链填进来即可，
-          本地只保存一个网址，<b data-page-node-id="Qvv7lv46tABehszxvsQYV5"><!--pnid:4igo7ecNV8kLZuUrQZjENi-->不占存储空间</b><!--pnid:AQexeIph1hvuRswS0rwQLF-->，显示时自动按比例铺满裁切不会变形，到期后链接自动清除。<br data-page-node-id="BA6lbK9baITmHgRFtWtRQE">
-          <b data-page-node-id="mVGuViezCoh6qxwuWzUDZP" style="color:var(--text-light)"><!--pnid:feJH3ES2zBjQIwBp5r0DKV-->⚠️ 若图片没显示，多半是图床防盗链或链接失效，换一个图床即可（链接不写进导出备份，导入备份后需重新填一次）。</b>
+
+      <!-- 📋 树每日任务 -->
+      <div data-page-node-id="YvCCajCs1NRQmGvqUwqBdT" class="tree-daily-tasks s3-card" id="treeDailyTasks"></div>
+
+      <!-- 🎰 金币抽奖 · 🕵️ 神秘际遇（金币获取渠道：紧跟树每日任务，两条虚线票根） -->
+      <div class="s3-play">
+        <div data-page-node-id="2vIhIB2HmHyc970QnklEeb" class="tree-lottery" id="treeLotteryBox">
+          <div data-page-node-id="c9cfXWBlm9EXyxrcV7pMtt" class="tree-lottery-head">
+            <span data-page-node-id="vPqHSlqmVjOkb5TexSU7ik" class="tree-lottery-title"><!--pnid:YFaXNBu2eUrm75iKWhSMgi-->🎰 金币抽奖</span>
+            <span data-page-node-id="iPYkfrtrayWtbATlAGzvw9" class="tree-lottery-count" id="treeLotteryCount"><!--pnid:wG3Cn5e6bQGFFfFABQTvkb-->×0</span>
+          </div>
+          <div data-page-node-id="nNTvxIhheduO262mQKRseZ" class="tree-lottery-row">
+            <span data-page-node-id="HTNgo6L2KHBGVH2nkkcyuv" class="tree-lottery-tip"><!--pnid:jAxJvMNanZzD0ddaLaKBst-->每 2 个🍅 = 1 次机会 · 抽 1~10 🪙</span>
+            <button data-page-node-id="YW9EbH58MnK9VsbuVaRlZy" class="tree-lottery-btn" id="treeLotteryBtn" data-act="doTreeLottery"><!--pnid:KRAuiaOkDRnmpeW1qwL2vr-->🎲 抽一次</button>
+          </div>
+          <div data-page-node-id="benJGWU6FPa6VNoB5Qtuxh" class="tree-lottery-result" id="treeLotteryResult"></div>
+        </div>
+        <div data-page-node-id="OcY9PJnCf8N752Ma0WaBGx" class="mystery-box" id="mysteryBox">
+          <div data-page-node-id="3oNzGH9y4pbYmE6yStfgnz" class="mystery-title" data-act="toggleMystery"><!--pnid:qBaqXXa2Xa411W62ydNc5J-->🕵️ 神秘际遇<span data-page-node-id="YO2fVUGKj1rsuvJmcdoEMZ" style="margin-left:auto; display:flex; align-items:center; gap:var(--sp-6)"><span data-page-node-id="HhOGk2aMbRAWZ33qCwqDcO" style="font-size:var(--fs-caption); color:var(--text-light); font-weight:400"><!--pnid:33EAP87Pnpi2UBEeDGdpuk-->每日 3 个 · 每个 +8🪙</span><span data-page-node-id="ru7ziBzgdzrxtaeakNEQ3U" id="mysteryArrow"><!--pnid:c0O2wGh8vz4NlFqwr6CluL-->▸</span></span></div>
+          <div data-page-node-id="lxsrgeWHBGrqZpWEUT8tou" id="mysteryTaskList" style="display:none"></div>
+          <div data-page-node-id="e3jYLWcZvH5cC9d5ZLxM8D" class="mystery-tip" id="mysteryTip" style="display:none"><!--pnid:tPspo3S9JLWuI4mdjyvdZb-->每天 3 个神秘小任务，完成领取 8🪙，第二天刷新（与每日任务不重复）</div>
         </div>
       </div>
-      <div data-page-node-id="4GprUtsI3oKB783AfqC1eX" class="tree-milestone-list" id="treeMilestoneList"></div>
+
+      <!-- 🌿 成长进度（唯一主卡：左绿竖线 + 宋体大数字 + 种子→世界树 9 阶天梯） -->
+      <div class="s3-card s3-grow">
+        <h4 class="s3-grow-title">🌿 成长进度</h4>
+        <div data-page-node-id="tBkNP0Z6pCXAoVVfSkv7KD" class="tree-progress" id="treeProgress"><!--pnid:rGMyJScHLUJPi72OS1rgFh-->0 / 40 🍅</div>
+        <div data-page-node-id="HkgNEz3gXs9RKuiggGQYUe" class="tree-progress-wrap">
+          <div data-page-node-id="K9huyYgQr30FVEsBn4ahfW" class="tree-progress-bar"><div data-page-node-id="RZvirEZ6XFdTwVQUQdYVaM" class="tree-progress-fill" id="treeProgressFill" style="width:0%"></div></div>
+        </div>
+        <div class="s3-ladder" id="treeLadder"></div>
+        <div class="s3-growtip" id="treeGrowTip"></div>
+        <!-- 成长 Buff（条件模块：转盘今日成长 / 今日运势签有倍率才显示） -->
+        <div data-page-node-id="YqmUb3heyNytdIdocuiAty" id="treeGrowthBuffBar" style="display:none; flex-wrap:wrap; align-items:center; gap:var(--sp-4); margin-top:var(--sp-6); justify-content:center"></div>
+      </div>
+
+      <!-- 🧺 果实收集 / 🎁 成长图鉴（并排两张小卡） -->
+      <div class="s3-cols">
+        <div data-page-node-id="BhSOJIhIu2NRoDSb2thUEX" class="tree-fruit-section s3-col" id="treeFruitSection">
+          <div class="tree-album-title">🧺 果实收集<span class="ta-progress" id="treeFruitProgress">0 / 8</span></div>
+          <div data-page-node-id="tOzPhMDuGb33ZcNTAWkhms" class="tree-fruit-display" id="treeFruitDisplay"></div>
+        </div>
+        <div data-page-node-id="ZEcqTYx9OPmRsKjww7FmUD" class="tree-album s3-col">
+          <div data-page-node-id="etkKGPqMPrniwTdYVjyRcC" class="tree-album-title">🎁 成长图鉴<span data-page-node-id="G02iVFQBRiji1sRtUmI9VB" class="ta-progress" id="treeAlbumProgress"><!--pnid:Z3TDyMIHc10r2sSzTn6NFb-->0/9</span></div>
+          <div data-page-node-id="qFoG9zoU039mXFwcE4rmsw" class="tree-album-grid" id="treeAlbumGrid"></div>
+          <div data-page-node-id="xEHdCu0R6AZjW7pQWtb1tS" class="tree-album-bar"><div data-page-node-id="zDaOXNfLbhpmMHjeeJmWBr" class="tree-album-fill" id="treeAlbumFill" style="width:0%"></div></div>
+          <div data-page-node-id="S6aJk0dGgOGtQj2MUXNzw6" class="tree-album-tip" id="treeAlbumTip"></div>
+        </div>
+      </div>
+
+      <!-- 档案目录：📜 树的履历 / 🌳 树种图鉴 / 📖 进化说明 / 📜 进化记录（细线目录行，默认折叠，不带卡） -->
+      <div class="s3-file">
+        <div data-page-node-id="bPFX9sZyorf8XWUMKkhRx4" class="tree-life-log" id="treeLifeLogWrap">
+          <div data-page-node-id="1iPkrXjcCv8Y7kQfzXNr1R" class="tll-head" data-act="toggleTreeLifeLog"><!--pnid:QPngTvQehhtc5Ek3j1u4do-->📜 树的履历 <em class="s3-frow-em">浇水 / 进化 / 升级记录</em><span data-page-node-id="1NxqqpstsUB70duSpuMWEv" id="treeLifeLogArrow"><!--pnid:GQFtRWYleaoTwmjwoQ5fW1-->▸</span></div>
+          <div data-page-node-id="Mpx1ZFuixNqMYdGWWkjwx3" id="treeLifeLogBody" style="display:none"><div data-page-node-id="FV2smbXkXTciirNLATjD3r" id="treeLifeLogBox"></div></div>
+        </div>
+        <div data-page-node-id="do8i9IZWR9O3Q2aXMp4MXf" class="species-album" id="speciesAlbumBox">
+          <div data-page-node-id="mXo3uvCgahEIZllFLuj7O7" class="species-album-title" data-act="toggleSpeciesAlbum"><!--pnid:0ONKSIafO6md59bwCaPOaj-->🌳 树种图鉴<span data-page-node-id="azPKGQ1uovzLcL1SfUdlIe" style="margin-left:auto; display:flex; align-items:center; gap:var(--sp-6)"><span data-page-node-id="bcavzlODhbkpUHWjmQZ9ax" class="sa-progress" id="speciesAlbumProgress"><!--pnid:XgZLwR0fta7ECdtWE7ZBX5-->0/5 树</span><span data-page-node-id="5C5qTbAlwjin48ve81UcDx" id="speciesAlbumArrow"><!--pnid:QSFu83AdeBA8CPqp3djr47-->▸</span></span></div>
+          <div data-page-node-id="FWoAMGwZ93Hvo8AaesUQ7F" id="speciesAlbumList" style="display:none"></div>
+        </div>
+        <div data-page-node-id="M1AxeFoNOIjXB4Ei4JWNSF" class="s3-desc">
+          <b data-page-node-id="0zu2gxslPxJld102ghhjY5" class="s3-desc-head" data-act="toggleTreeDescBlock"><!--pnid:d51zGzN3qmhl0COQees8Zv-->📖 进化说明 <em class="s3-frow-em">阶段 · 树种 · 归零 · 年轮</em><span data-page-node-id="OjbXR1gxNZ5pChWjT1vFG6" id="treeDescArrow"><!--pnid:Z5aEJegdo4CUCPxfNZbndM-->▸</span></b>
+          <div data-page-node-id="Lk60QVuoyihD5RlQeUipJa" id="treeDescBody" style="display:none"><!--pnid:EojNqyuCy7SKBnonPhW78v-->
+            🌱 连续种番茄促进进化，闲置2天以上开始退化，越久退化越狠（3、5、7、9…逐日递增）；退化到种子(0🍅)即枯死，可免费重种或花500🪙复活<br data-page-node-id="Fh0H9zZeN6kwgL2SiuGUYP"><!--pnid:lN7OXIMXUQE18C5DxRWuLC-->
+            累计种出40个番茄您的树苗可以到计时界面陪伴你哦～<br data-page-node-id="gXeWMYgkd3eYrPvwczsE6z"><!--pnid:UvmaREGNQR1yXamslMeozN-->
+            种子(0)→嫩芽(10)→幼苗(25)→小树(40)→大树(60)→茂盛(80)→古树(100)→神树(150)→世界树(200)<br data-page-node-id="xX2lgTvqTh8SZMKGDheqs9"><br data-page-node-id="AO3hFAQoIZ22Rjurk87Wer">
+            <b data-page-node-id="PsvNAqVgcCm8Pj17sqGndz" style="color: var(--green-ink)"><!--pnid:bYIRP0piSKPyP8nefGuYL4-->🌿 树种系统：</b><!--pnid:w25we3hfHlqBIfGs4EynuZ-->达到指定点数解锁特殊树种，不同树种有独特外观<br data-page-node-id="RRLMW9Buw0sM9tZYDlGLgz"><!--pnid:rYCbCDojnGV2K0rinxx0jX-->
+            番茄树(0)→樱花树(50)→金松树(100)→星辰树(150)→生命之树(200)<br data-page-node-id="SkxZygaVgvZ4Q2nP907B8k"><br data-page-node-id="DINU8zIMwtAhEuZMjvNiGl">
+            <b data-page-node-id="1OF1vQkXG9uILf42u3PRFP" style="color:var(--text)"><!--pnid:kbULokJ5cFpdYj5EiAfFth-->🍅 果实收集：</b><!--pnid:BKXPli7twC7kCeh7J318nG-->每次树进化到新阶段自动获得1个🍅果实，纯纪念品不影响积分平衡<br data-page-node-id="GgWIGRoT8Fv8ZD3Ej19bZS"><br data-page-node-id="Ifctj8nTf9XEGChNX1LrS4">
+            <b data-page-node-id="5RhtZ81zWyydHOHOFlCxQG" style="color: var(--yellow-ink)"><!--pnid:56pBUni5O2JY163sI9SSzd-->🏅 称号系统：</b><!--pnid:7RIMVXfZhuwYHc91hk0P2A-->按历史最高积分累计成长称号（退化不影响）<br data-page-node-id="JMd3RcZjodgdgtzGpUEbsZ"><!--pnid:nRMux6aAFminPj0sZvv9Et-->
+            🍃新芽园丁(0)→🌿青苗学徒(10)→🌾育苗师(25)→🌳护林员(40)→🌲育林师(60)→🌴园艺师(80)→🏔️古木守望者(100)→✨神树使者(150)→🌐世界树之主(200)→🌌森之贤者(300)→🌍自然之灵(400)<br data-page-node-id="sXBPorFj1WzL2u5NyodAsK"><br data-page-node-id="wpFdFo8xFI43Lt9n6ywgIU">
+            <b data-page-node-id="VyqIEhEOWJGBWUvgoVKrxz" style="color:var(--blue-dark)"><!--pnid:kjRVqesV2QVkQOhTHdknvA-->✨ 无限成长：</b><!--pnid:YBhVv3ALbBGppQMjrWasdW-->世界树(200)之后每50点长一圈🪵年轮，年轮会一圈圈真实排布出来，称号随圈数进阶（初轮→成木→十载→廿载古木→永恒树心）<br data-page-node-id="KxXuOVtjdyzHyQYXpRJ3FR">
+            <b data-page-node-id="0znQswGxE5pTBDlC0MbonH" style="color:var(--blue-dark)"><!--pnid:JU0nPNtsAyleqiOdx35vgx-->🏅 荣誉阶梯：</b><!--pnid:E9LBgA6gLHjHDPFpOYRmNa-->累计 5 / 10 / 20 / 50 圈年轮 → 🌿成木 → 🌳十载 → 🌲廿载古木 → ♾️永恒树心（之后每 50 圈再进一阶）。<b data-page-node-id="B3bqOvPqzDlLNaBH4Q4x8h" style="color:var(--text-light)"><!--pnid:bypojYIOFmwzmbWF8kSQqg-->纯荣誉，无任何数值加成</b><br data-page-node-id="WwrOO3pZNLzblbyckBMvEG"><br data-page-node-id="SES9oZWAbQznIG1FbCeHR9">
+            <b data-page-node-id="U9sfe7EWWyiicMUCpQ6TEm" style="color:var(--purple)"><!--pnid:35qMJyOvwKObfDJ02rg7vI-->💧 每日浇水：</b><!--pnid:WMrIuASrh1Tx460O2GsvUR-->每天可浇水1次，连续7天获得一颗💧露珠徽章（纯纪念，不参与积分）<br data-page-node-id="ucn4Zg87ajVrNOsxvOBFco"><br data-page-node-id="tibzVmSxGdTbSsdwtu3zVP">
+            <b data-page-node-id="RJVrPD8BAArU8t1mKTTijr" style="color: var(--green-ink)"><!--pnid:hCEihTgT5d91WBuRh8rITW-->🎁 成长图鉴：</b><!--pnid:x8f5O5YFgHrxvb92gX5hDL-->记录树的9个成长阶段，全部点亮达成「万物园丁」成就<br data-page-node-id="65PtHC4is4Sd6Z4zWUuFTg"><br data-page-node-id="1woG4jmkoknZNkrMxlm45S">
+            <b data-page-node-id="Sg6JNAy3mEDUBoWRvXJgDK" style="color:var(--blue-dark)"><!--pnid:50r7NdCLMftOA5rmHzuzDf-->四季轮转与树种推荐：</b><br data-page-node-id="XUrIp84cH1VQGliQOUmFmo"><!--pnid:tYVmrPQafqGlH9rrYX5U1j-->
+            🌸 春 → 樱花树（春樱盛开）<br data-page-node-id="tgTokgRwjGAmm7qdBWbGJx"><!--pnid:hIgYXEUPbkMdbKyyRDn3cv-->
+            ☀️ 夏 → 番茄树（生机旺盛）<br data-page-node-id="a0GGCT8Kdth0ZyiLs5Qqnj"><!--pnid:2omNFZfQH4Bq3gwrtOCM7L-->
+            🍂 秋 → 金松树（金黄夺目）<br data-page-node-id="63dm0zcS4UXKgPtlhvBnv6"><!--pnid:wJ0wQkzqrq3UlUFw0XAR2h-->
+            ❄️ 冬 → 星辰树（熠熠生辉）<br data-page-node-id="ww9lsDEEIfZTtpKQqVYlKS"><!--pnid:1sKT3ITqkuHqpzyfLIvdS7-->
+            🌳 生命之树 → 终极树种，四季皆宜<br data-page-node-id="F7VtNKG7OTgpdki7uwYoeE"><br data-page-node-id="CeVEbkgxXA2XB8WuNhYmeL">
+            <b data-page-node-id="G4GnPiJfPjywFJ8eDz5DLH" style="color:var(--purple)"><!--pnid:UZaX8sSYIXsESkphLRGRhw-->🎨 自定义皮肤（树商店 → 皮肤）：</b><br data-page-node-id="n2frcsiPaW6CMNoniD9A1r"><!--pnid:XIO3nP4VVpVa00ddtmLQXf-->
+            🌳 自定义树木背景：换掉小树身后的背景，场景里的小花小草仍压在图片之上<br data-page-node-id="nAcw6v1d9FVSTCP21tNbqO"><!--pnid:hpKYoOzyjWu3tS9lz6F7rY-->
+            🪟 计时器壁纸：整个计时器页面的壁纸，默认模糊 8px + 不透明度 55%，两个滑杆可随时调，保证不影响看时间<br data-page-node-id="sacw5gYOiZ3Sn9APwOE8H1"><!--pnid:WyC7f6fusiBPWkPMEIuQnV-->
+            两者都是购买后 <b data-page-node-id="NXmBTKaI55szZhPw487BKL"><!--pnid:nKKbT21cXHyvoBYaonBEWJ-->有效期内可随时更换</b><!--pnid:APm8Rbkxnn5glFsAbCQikj-->。图片走<b data-page-node-id="DTkFd967uoQwySfF1MJTFi"><!--pnid:fFLqOxIuyfe2AY3GBlTZxg-->图床链接</b><!--pnid:ntxO12Bi9IrFNnhr6IKVSO-->：传到任意图床后把图片直链填进来即可，
+            本地只保存一个网址，<b data-page-node-id="Qvv7lv46tABehszxvsQYV5"><!--pnid:4igo7ecNV8kLZuUrQZjENi-->不占存储空间</b><!--pnid:AQexeIph1hvuRswS0rwQLF-->，显示时自动按比例铺满裁切不会变形，到期后链接自动清除。<br data-page-node-id="BA6lbK9baITmHgRFtWtRQE">
+            <b data-page-node-id="mVGuViezCoh6qxwuWzUDZP" style="color:var(--text-light)"><!--pnid:feJH3ES2zBjQIwBp5r0DKV-->⚠️ 若图片没显示，多半是图床防盗链或链接失效，换一个图床即可（链接不写进导出备份，导入备份后需重新填一次）。</b>
+          </div>
+        </div>
+        <div data-page-node-id="4GprUtsI3oKB783AfqC1eX" class="tree-milestone-list" id="treeMilestoneList"></div>
+      </div>
+
+      <!-- 满级后的年轮 / 封树成林 / 封存后的林地（条件模块：默认全部隐藏，条件不满足时不占位） -->
+      <div class="s3-conditional">
+        <div data-page-node-id="nGql4Kzy4rcGKqp4G1aaxz" class="tree-eternal-stars" id="treeEternalStars" style="display:none"></div>
+        <button class="tree-seal-btn" id="treeSealBtn" data-act="sealCurrentTree" style="display:none"><!--pnid:treeSealBtn-->🌲 封树成林</button>
+        <div class="tree-grove" id="treeGroveWrap" style="display:none">
+          <div class="tg-head" data-act="toggleTreeGrove">🌲 林地 · <span id="treeGroveCount">0</span> 棵 <span id="treeGroveArrow">▸</span></div>
+          <div id="treeGroveBody" style="display:none"><div class="tg-trees" id="treeGroveTrees"></div><div id="treeGroveBox"></div></div>
+        </div>
+      </div>
+
+      <!-- 🌲 我的森林（renderForest：累计 / 时长档位图例 / 今日 / 下一片 / 14天·30天·90天·一年 / 网格 / 里程碑入口） -->
       <div data-page-node-id="tbForestSlot" class="tree-forest" id="treeForestPanel"></div>
     </div>
 
@@ -1159,39 +1200,60 @@
         </div>
     <div data-page-node-id="Xx63Ce8QvFceRlt5PxOKWI" id="statsRankView" style="display:none">
 <div data-page-node-id="1Kq75LDMIJmqUf8iWMOUCG" class="rank-section" id="rankSection">
-      <div data-page-node-id="DgdS95uGsfmROvQcZZVFUl" class="rank-header">
-        <h3 data-page-node-id="aHSGLbzfnyZi8PZh6Csq8k"><!--pnid:f1Rvqpbhh7wbC7yALfzEgD-->⭐ 段位系统</h3>
-        <div data-page-node-id="79VvNG45wgzNGtZGRJPtbU" style="display:flex; gap:var(--sp-6); align-items:center">
-          <span data-page-node-id="FWC3u3rljEEAhqqrL453FH" class="season-tag" id="seasonTag"><!--pnid:2MgfSMb42Fi16y1LwypHWe-->S0</span>
-          <button data-page-node-id="g62UJRWUzYx8BeuM5ICby4" class="history-btn" data-act="openLeaderboardModal" title="看对手排行"><!--pnid:YGd9790EVQtmv8VkiFZRWZ-->🥇 排行榜</button>
-          <button data-page-node-id="g62UJRWUzYx8BeuM5ICby4" class="history-btn" data-act="showHistoryPanel"><!--pnid:YGd9790EVQtmv8VkiFZRWZ-->📁 历史</button>
+      <!-- 方案 A · 深空 hero：赛季/排行榜/历史 → 段位徽章/段位名/星级/进度 → 信息 chips -->
+      <div class="a-hero" id="rankHero">
+        <div class="a-top rank-header">
+          <div class="a-top-l">
+            <h3 class="a-sr"><!--pnid:f1Rvqpbhh7wbC7yALfzEgD-->⭐ 段位系统</h3>
+            <div class="a-season"><i></i><span class="season-tag" id="seasonTag"><!--pnid:2MgfSMb42Fi16y1LwypHWe-->S1 · 01.01–03.31</span></div>
+          </div>
+          <div class="a-top-r a-hbtns">
+            <button class="history-btn a-hbtn" data-act="openLeaderboardModal" title="看对手排行" aria-label="排行榜"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 2h6v4a3 3 0 0 1-6 0V2Z" stroke="currentColor" stroke-width="1.3"></path><path d="M5 3H3v1.5A2.5 2.5 0 0 0 5.5 7M11 3h2v1.5A2.5 2.5 0 0 1 10.5 7M8 9v4M5.5 13h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg><span>排行榜</span></button>
+            <button class="history-btn a-hbtn" data-act="showHistoryPanel" title="查看赛季档案" aria-label="历史"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h6L14 8l-4.5 5h-6A1.5 1.5 0 0 1 2 11.5v-7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path></svg><span>历史</span></button>
+          </div>
         </div>
+        <div class="a-main rank-main">
+          <div class="a-medal">
+            <div class="rank-badge-box" id="rankBadgeBox" style="--tier-color:#CD7F32;--tier-bg:#FDF2E9"><svg class="a-medal-svg" viewBox="0 0 84 84" fill="none" aria-hidden="true"><path d="M28 8l10 16h8L36 8h-8ZM56 8L46 24h-8l10-16h8Z" fill="var(--tier-color)"></path><circle cx="42" cy="48" r="26" fill="var(--tier-color)"></circle><circle cx="42" cy="48" r="20" fill="var(--tier-color)" stroke="rgba(255,255,255,.28)" stroke-width="1"></circle><circle cx="42" cy="48" r="16" fill="rgba(0,0,0,.14)"></circle><text id="rankMedalSub" x="42" y="53" text-anchor="middle" font-size="15" font-weight="700" fill="#FFF3E2" letter-spacing="1">Ⅲ</text></svg></div>
+          </div>
+          <div class="rank-info a-tier">
+            <div class="a-k">CURRENT TIER</div>
+            <div class="rank-name-row"><span class="rank-name" id="rankName"><!--pnid:8yblcLz6Ip1aNJIX04RvUR-->青铜</span><span class="rank-sub" id="rankSub"><!--pnid:yQmNBSWweMYHhqHgYQEK3x-->Ⅲ</span></div>
+            <div class="rank-stars" id="rankStars"><!--pnid:wYvFPS4jrFp42eMyp3EogV-->0 ★ <em>本季累计</em></div>
+            <div class="a-prog">
+              <div class="rank-progress-bar a-bar"><i class="rank-progress-fill" id="rankProgressFill" style="width:0%"></i></div>
+              <div class="rank-progress-text a-next" id="rankProgressText"><span>距 <b>青铜 II</b> 还差 <b>10 ★</b></span><span>0 / 10</span></div>
+            </div>
+            <div class="rank-star-label" id="rankStarLabel" style="display:none; font-size:var(--fs-body); font-weight:800; margin-top:var(--sp-2)"></div>
+          </div>
+        </div>
+        <div class="rank-extras a-chips" id="rankExtras"></div>
       </div>
-      <div data-page-node-id="mZoaDDWWnprbhpRed9T6UX" class="rank-main">
-        <div data-page-node-id="p8mKq8rqMvSaAFHTnztBeE" class="rank-badge-box" id="rankBadgeBox"><!--pnid:DrVyJkrIfBEgPmnAJV6usV-->🥉</div>
-        <div data-page-node-id="ssQMn4gJ0MrKBYqB5FE353" class="rank-info">
-          <div data-page-node-id="n9JlLkzdfUXOdqVV9vArTp" class="rank-name-row"><span data-page-node-id="EuwyRlcILklwgpoTJSQtMK" class="rank-name" id="rankName"><!--pnid:8yblcLz6Ip1aNJIX04RvUR-->青铜</span><span data-page-node-id="nAmUVw2dms1dhhS3JzpS2H" class="rank-sub" id="rankSub"><!--pnid:yQmNBSWweMYHhqHgYQEK3x-->Ⅲ</span></div>
-          <div data-page-node-id="jhiPfvfk374zh6MxWbsqBN" class="rank-stars" id="rankStars"><!--pnid:wYvFPS4jrFp42eMyp3EogV-->0 ⭐</div>
-          <div data-page-node-id="zYUaIGt653D5FkXYCsY5Id" class="rank-progress-bar"><div data-page-node-id="qWQMEllekFOgqF5NkhbFoo" class="rank-progress-fill" id="rankProgressFill" style="width:0%"></div></div>
-          <div data-page-node-id="5ezIwiigKSdSU27ZCm5GzN" class="rank-progress-text" id="rankProgressText"><!--pnid:CWqwPA9MxXqBnFhtUDtRHa-->距下一级 10 星</div>
-          <div data-page-node-id="tiONHkwcAvOwxMJGXQkzIf" class="rank-star-label" id="rankStarLabel" style="display:none; font-size:var(--fs-body); font-weight:800; margin-top:var(--sp-2)"></div>
+
+      <!-- 今日任务：圆环进度 / 今日目标 / 本周可消耗 / 本周期·今日完成 / 保星·预警 / 签到 / 赌注 / 拿星 -->
+      <div class="a-sec-t"><h4>今日任务<span data-page-node-id="FSz7jKzwZHMk8pUZX9J4Yn" id="easyModeTag" style="display:none"><!--pnid:Gsbe8v3xWFXnp0RplMkWY0-->🍃 轻松模式</span></h4><span id="rankTaskDate"></span></div>
+      <div data-page-node-id="JzYp5z9HPEuU3KvvKtNv84" class="rank-task-card a-card" id="rankTaskCard">
+        <div class="a-task-top">
+          <div class="a-ring" aria-hidden="true">
+            <svg viewBox="0 0 58 58" fill="none"><circle cx="29" cy="29" r="24" stroke="var(--surface-recess)" stroke-width="6"></circle><circle id="rankTaskRing" cx="29" cy="29" r="24" stroke="var(--primary)" stroke-width="6" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8"></circle></svg>
+            <b id="rankRingText">0<small>/3</small></b>
+          </div>
+          <div class="a-task-info">
+            <h5 data-page-node-id="njLDUhz68RNrbKDoo5EMn0" id="rankTaskProgress"><!--pnid:N6hQumVrOZoA6SiUdC6gc6-->今日目标 3 个番茄</h5>
+            <p data-page-node-id="34oGb8rqp8kaL87jLmAI4N" id="rankTaskAvail"></p>
+          </div>
+          <div class="a-pill" data-page-node-id="VTFL1IaBQo190YWcetgZvx" id="rankTaskStatus"><!--pnid:JkvkOiHYim7oVYXfQGnjJN-->还差 3 个</div>
         </div>
-        <div data-page-node-id="Kv8Yx8W92S1vorQ0Fxh8ue" class="rank-extras" id="rankExtras"></div>
-      </div>
-      <div data-page-node-id="JzYp5z9HPEuU3KvvKtNv84" class="rank-task-card" id="rankTaskCard">
-        <div data-page-node-id="aEqTm1TLoVztaRYcZClHnf" class="rank-task-title"><!--pnid:a6MQydMdCL8DQl2VSB28f1-->📋 今日任务<span data-page-node-id="FSz7jKzwZHMk8pUZX9J4Yn" id="easyModeTag" style="display:none; margin-left:var(--sp-8); font-size:var(--fs-caption); color: var(--green-ink); background:var(--ok-bg); padding:var(--sp-2) var(--sp-8); border-radius:var(--radius); font-weight:800; vertical-align:2px"><!--pnid:Gsbe8v3xWFXnp0RplMkWY0-->🍃 轻松模式</span></div>
-        <div data-page-node-id="hCwpXzB9ZHYvybxhTPby9S" class="rank-task-row">
-          <span data-page-node-id="njLDUhz68RNrbKDoo5EMn0" class="rank-task-progress" id="rankTaskProgress"><!--pnid:N6hQumVrOZoA6SiUdC6gc6-->完成 0/3 个番茄</span>
-          <span data-page-node-id="VTFL1IaBQo190YWcetgZvx" class="rank-task-status" id="rankTaskStatus"><!--pnid:JkvkOiHYim7oVYXfQGnjJN-->进行中</span>
+        <div class="a-sub">
+          <div class="a-mini"><span>本周期</span><b id="rankPeriodLabel">—</b></div>
+          <div class="a-mini"><span id="rankBaseLabel">今日已完成 · 基线 0</span><b id="rankDoneLabel">0 个</b></div>
         </div>
-        <div data-page-node-id="34oGb8rqp8kaL87jLmAI4N" class="rank-task-avail" id="rankTaskAvail" style="font-size:var(--fs-body); color: var(--green-ink); font-weight:700; margin:var(--sp-4) 0 var(--sp-2)"></div>
-        <div data-page-node-id="1h9CqgSqFWJCJhdOS6Wyf7" id="ghostBar" style="margin-top:var(--sp-2)"></div>
         <div data-page-node-id="evykdQHCQfOpTKRyr5OAR5" class="rank-drop-warn" id="rankDropWarn"></div>
-        <!--pnid:TRU5rpT5s7y9qKFvlfq61B--><!-- 每日签到（完成番茄后可签 +10🪙，累计 7 天解锁成就） -->
-        <div data-page-node-id="IxCgNJkyLFHdPuec5qASaf" id="signInBar" style="display:none; margin-top:var(--sp-8)"></div>
-        <div data-page-node-id="3Qm3Mw36cCerh1kUU0gm8d" class="rank-task-row reroll-row" id="rerollBox"></div>
-        <div data-page-node-id="5Ml2IPhtJW10FHScod6vc5" class="star-path" id="starPathBox"></div>
+        <div data-page-node-id="IxCgNJkyLFHdPuec5qASaf" id="signInBar" style="display:none"></div>
       </div>
+      <div class="a-bets-wrap" data-page-node-id="3QmM3w36cCerh1kUU0gm8d" id="rerollBox"></div>
+      <div class="a-getstar" data-page-node-id="5Ml2IPhtJW10FHScod6vc5" id="starPathBox"></div>
+      <div class="a-ghost" data-page-node-id="1h9CqgSqFWJCJhdOS6Wyf7" id="ghostBar"></div>
       <!-- 折叠说明区：与父级同层，用下沉底色 + hairline 顶线分组，不画虚线框 -->
       <div data-page-node-id="YC20wSHu0dhM4xSS75PifR" id="rankDescBox" style="margin-top:var(--sp-12); padding:var(--sp-10) 0 0; background:transparent; border:0; border-top:1px solid var(--hairline); border-radius:0; font-size:var(--fs-title); color:var(--text-light); line-height:1.7">
         <b data-page-node-id="fD4lLSL7rlyWbhSWUAaheV" data-act="toggleFold" data-act-args='["rankDescBody","rankDescArrow"]' style="color:var(--text); font-size:var(--fs-title); cursor:pointer; display:block; padding:var(--sp-4) 0"><!--pnid:6yKQksz2704Ixbs7qeHdHM-->📌 段位说明 <span data-page-node-id="8QBylMQKKR1qvZvEFwc1r2" id="rankDescArrow"><!--pnid:HMPsf1pasowwvLwUFBr2To-->▸</span></b>
@@ -1202,15 +1264,31 @@
             <span data-page-node-id="2a81mfdyiMrQZA1Mip0vC2"><!--pnid:IHgACWFbiKwVpEROCHABYC-->💠 钻石 280</span><span data-page-node-id="JciXpDFwrxKyOCA1PL1Nzw"><!--pnid:EkJ9EYhTsyg3TdlMsA38vg-->⭐ 星耀 400</span><span data-page-node-id="klVQmqx0tZxfKzwcGNbp7G"><!--pnid:8RjCDzb8VJGsHavPcrxzFr-->🔥 王者 500</span><span data-page-node-id="4KyGbrabCKmOs7XZhk1Qqm"><!--pnid:NrMcbcRa2RkUbFHvgHPnOG-->⚔️ 无双 620</span>
             <span data-page-node-id="n7QXA6AuOKs9AmpvcagZeT"><!--pnid:FmXty3hVkkPIF0Fsq4eh0w-->🌟 荣耀王者 760</span><span data-page-node-id="RqOiz4wvz4I7txm0uR79Pb"><!--pnid:Xn2aVZ1ce3WyykquEBJ2Ru-->👑 荣耀 1000</span><span data-page-node-id="FxghqZyIef6vcWgq4AGsPo"><!--pnid:9pwUWWPqoy3lvur41KDeLq-->🏆 传奇荣耀 1200</span>
           </div>
-          <b data-page-node-id="cWth3YUXcpCNUVNgCNQDAX" style="color:var(--text)"><!--pnid:WPbSSXv7lphs6YQXg6tKaL-->✅ 升星途径</b><br data-page-node-id="cbhRiIGp7i9FqDrJR000Sn">
-          <span data-page-node-id="GxnAv3tFp06VMpDwwQHRiG" style="display:block; font-size:var(--fs-body)"><!--pnid:V77e5NyvXL6XNiMOXEkiKW-->完成今日任务 +1~3⭐（按目标难度）· 超额星：0~6 个 1:1（每 1 个 +1⭐）、6~12 个每 2 个 +1⭐、12 个以上每 4 个 +1⭐（每天上限 10⭐） · 赌注赢 +5~18⭐（赢后返还部分🍅） · 连胜：连续 3 天以上完成任务每天额外 +1⭐ · 爆发：单日 10/14 个🍅 额外 +1/+2⭐ · 高产：单日 16+ 个🍅 额外 +1⭐ · 周挑战：每周随机 3 个任务各 +2~3⭐ · 组队：双方完成 +1~3⭐</span>
-          <b data-page-node-id="AmYjX89qiwjxwD3NjoMTEU" style="color:var(--text)"><!--pnid:UfZ9R1neNZcZHR33GgYcKv-->📉 掉星途径</b><br data-page-node-id="60z3nCOzfonSQFXUAkr4VU">
-          <span data-page-node-id="NW6Clv0nQH6eF0hGHhfbGU" style="display:block; font-size:var(--fs-body)"><!--pnid:hLLZvEZxegugKQRSh0PsoR-->没完成今日任务：差 N 扣 N⭐ · 连续 2 天未达标额外 -1⭐/天 · 赌注输了按档位扣分 · 组队日队友没完成→当天组队加成作废 · 7 天不专注怠惰 -1⭐ · 赛季结束大段位回退</span>
-          <b data-page-node-id="JP0UNpA9xDttnE23Frz1jT" style="color:var(--text)"><!--pnid:EPvwV7kWjrekrul98XCTC1-->🛡️ 保星</b><br data-page-node-id="xI0gs41L6Zi46QyxxeGZu7">
+          <b class="rd-h">✅ 升星途径</b>
+          <ul class="rd-rules gain">
+            <li><b>📅 完成今日任务 <em>+1~4⭐</em></b><span>达成今日目标即得（目标按近 7 天日均自动生成，2~15 个🍅）：目标 2~5 个 <b>+1⭐</b>、6~9 个 <b>+2⭐</b>、10~13 个 <b>+3⭐</b>、14~15 个 <b>+4⭐</b>；每天一次，另赠 <b>10 🪙</b>。</span></li>
+            <li><b>📈 超额完成 <em>每天最多 +10⭐</em></b><span>超出今日目标后，<b>每多完成 1 个🍅 就 +1⭐</b>（半个🍅累计，满 1 个才结 1⭐）；每天最多 <b>+10⭐</b>。例：今日目标 7 个，做到第 8 个就 +1⭐，第 9 个再 +1⭐。</span></li>
+            <li><b>⚡ 单日爆发 <em>+1~3⭐</em></b><span>当天专注达 <b>10 个🍅</b> 额外 +1⭐，达 <b>14 个🍅</b> 再额外 +2⭐；各触发一次，与高产奖励独立（半个🍅也计入）。</span></li>
+            <li><b>🔥 单日高产 <em>+1⭐</em></b><span>当天专注<b>超过 16 个🍅</b>（17 个起）额外 +1⭐，每天一次，不占超额星上限。</span></li>
+            <li><b>🔥 连胜加成 <em>每天 +1⭐</em></b><span>连续完成今日任务<b>满 3 天起</b>，之后每天完成都额外 +1⭐（当天即时到账，不封顶）；一旦未达标中断，从 1 重新累计。</span></li>
+            <li><b>🎲 今日赌注 <em>+5 / +11 / +18⭐</em></b><span>花 <b>2 / 6 / 12 个🍅</b> 下注（从今日进度扣），目标按档位上浮 20% / 40% / 60%（+1~3 / +2~4 / +3~5，总目标封顶 20）。完成上浮后的新目标 → 小赌 <b>+5⭐</b>、中赌 <b>+11⭐</b>、大赌 <b>+18⭐</b>，并各自返还 <b>1 / 2 / 3 个🍅</b> 到本周额度；每天 1 次，下注当天不可延后，超额星照常另算。</span></li>
+            <li><b>🎯 每周挑战 <em>每周最多 +7⭐</em></b><span>每周一自动刷新 3 个随机任务（从 6 个里抽：本周 20 个🍅、连续 3 天达标、单日 8 个🍅、4 天有🍅、达标 2 天、下注赢 1 次），完成自动领星：本周 20 个🍅 <b>+3⭐</b>，其余各 <b>+2⭐</b>。</span></li>
+            <li><b>👥 伙伴组队 <em>+1~3⭐</em></b><span>双方都完成今日任务 → 组队星 <b>+1⭐</b>；两人合计达 <b>15 / 30 个🍅</b> 各再 +1⭐（单日最高 +3⭐），加成封顶为当天自己所得星的一半（保底 1⭐）。组队当天的段位星<b>延迟到次日结算</b>：双方都完成才入账，队友未完成则当天延后的升星作废。</span></li>
+            <li><b>🎁 每日扭蛋 <em>+1~3⭐</em></b><span>每天每完成 <b>4 个🍅</b>（第 4 / 8 / 12… 个）自动触发扭蛋；15% 概率开出段位星 <b>+1 / +2 / +3⭐</b>（其余为金币或本周🍅）。</span></li>
+          </ul>
+          <b class="rd-h">📉 掉星途径</b>
+          <ul class="rd-rules loss">
+            <li><b>📉 未完成今日任务 <em>差 N 扣 N⭐</em></b><span>次日结算按「目标 − 实际完成」扣星，差 0.5 个也按 1⭐ 扣；已拿到的星不会提前回收。</span></li>
+            <li><b>📉 连续未达标 <em>额外 -1⭐/天</em></b><span>连续 2 天及以上未达标，从第 2 天起每次结算额外再 -1⭐；当天达标即重置连续计数。</span></li>
+            <li><b>🎲 赌注输了 <em>按新目标结算</em></b><span>没完成上浮后的新目标，次日按新目标差额扣星；下注花的🍅不退，下注当天也不能延后。</span></li>
+            <li><b>👥 组队失约 <em>组队星 -1⭐</em></b><span>你未完成 → 组队星额外 -1⭐；你完成了但队友未完成 → 不掉星，但当天延迟结算的升星作废。</span></li>
+            <li><b>😴 怠惰衰减 <em>每 7 天 -1⭐</em></b><span>连续 7 天完全没有专注记录 → -1⭐（每 7 天最多扣一次）；回来专注即可停止。</span></li>
+          </ul>
+          <b class="rd-h">🛡️ 保星</b>
           <span data-page-node-id="dGiWIJNOR09rU5Y7bj49K8" style="display:block; font-size:var(--fs-body)"><!--pnid:I3P9eDeAdR2vr6XJINIdvT-->当天专注 &gt;10 个🍅（含半个）→ 获得 1 次保星机会。次日结算<b data-page-node-id="Vh4yknaDKQIoN0Qjikepcl"><!--pnid:7MvtFmVGbN597Lo4aqDzbw-->未达标</b><!--pnid:ZkgslgjdLnrFWw1Qa1bdwe-->时自动生效：本会扣 N⭐ → <b data-page-node-id="VVQkxnSInO7vemLkNAAnFp"><!--pnid:FHi7VANzEnXyJAyU0Wat24-->改为不扣 N⭐</b><!--pnid:yjZuSOlCSY14qTTsVEIV6Q-->（只保星，不额外加星；用后即失）。</span>
-          <b data-page-node-id="bUiZsdf4S1dMMO4CCmNfMX" style="color:var(--text)"><!--pnid:ZhY8wAJu25H2QZ2XkBjZJG-->🔄 赛季回退</b><br data-page-node-id="zfYPKOKhiwyoBcJYCosSFF">
+          <b class="rd-h">🔄 赛季回退</b>
           <span data-page-node-id="FzM8un6tyW6WxZvQ2Upq7W" style="display:block; font-size:var(--fs-body)"><!--pnid:ibskJChRWSlGi8nWGW5sjP-->每 3 个月一赛季；结束回退：荣耀系（含传奇荣耀）→钻石Ⅰ · 王者系（含无双/荣耀王者）→铂金Ⅰ · 星耀→黄金Ⅰ · 钻石→白银Ⅰ · 铂金及以下→青铜Ⅰ</span>
-          <b data-page-node-id="MSzvtF89XFUSNLkIG2zCJT" style="color:var(--text)"><!--pnid:olqZlVE1cmh2THA5qmS0eL-->📌 其他</b><br data-page-node-id="4TJhOdhNR6rina589h85oR">
+          <b class="rd-h">📌 其他</b>
           <span data-page-node-id="EB2AEFxjsX5HwVLSXTCpVt" style="display:block; font-size:var(--fs-body)"><!--pnid:QQB52YFcvrFQowTHdTiiks-->⏭ 延后一天（限 1 次）· 🏆 王者/荣耀计时器光环下赛季保留一期 · 📈 每天 8~10 个🍅 坚持一赛季可到王者；12 个以上可冲荣耀；16 个以上约两个月到荣耀</span>
         </div>
       </div>
@@ -1248,16 +1326,13 @@
       <div data-page-node-id="ad5gMsmcHDkq4eqCewUSGK" id="starRecordBody" style="display:none; margin-top:var(--sp-8); font-size:var(--fs-body)"></div>
     </div>
 
-    <!--pnid:yKav2An1lZTOfqZq5luOqZ--><!-- 伙伴组队 -->
+    <!--pnid:yKav2An1lZTOfqZq5luOqZ--><!-- 伙伴组队：a-sec-t 标题行 + 白卡 a-team（状态/倒计时 → VS → 合力冲刺 → 主操作 → 规则） -->
     <div data-page-node-id="49zE7mLWqxX5HpvtRqC66r" class="team-section" id="teamSection">
-      <div data-page-node-id="T2IGz0akQY78Z0zmdnGrZs" class="team-header" data-act="toggleTeamSection" style="cursor:pointer">
-        <h3 data-page-node-id="KnXdz1d1HJq89kWmsmkAkg"><!--pnid:x0lOsSRxSi5shr7sZuIDvU-->👥 伙伴组队任务 <span data-page-node-id="vQMBHmm8QdRwI7jSOpFPg4" id="teamSectionArrow" style="font-size:var(--fs-title)"><!--pnid:n3SZeOHXLW8zgCiRXtbKKT-->▸</span></h3>
+      <div data-page-node-id="T2IGz0akQY78Z0zmdnGrZs" class="a-sec-t team-header" data-act="toggleTeamSection" style="cursor:pointer">
+        <h3 data-page-node-id="KnXdz1d1HJq89kWmsmkAkg"><!--pnid:x0lOsSRxSi5shr7sZuIDvU-->👥 伙伴组队 <span data-page-node-id="vQMBHmm8QdRwI7jSOpFPg4" id="teamSectionArrow" style="font-size:var(--fs-title)"><!--pnid:n3SZeOHXLW8zgCiRXtbKKT-->▾</span></h3>
         <span data-page-node-id="rSlO8uq97odo1MzXOmUsli" class="team-star-badge" id="teamStarBadge"><!--pnid:k6gnY9EATTZpnNzoySdM6h-->0 ⭐</span>
       </div>
-      <div data-page-node-id="u0phTAei7XNJiKUz3v2VKH" id="teamBody" style="display:none">
-        <div data-page-node-id="5gOcZfoAsKSVP222X1Cr07" class="team-countdown" id="teamCountdown" style="display:none"><!--pnid:qQxAtslAtcm7wifHAbY6bH-->
-          距离0点截止还有 <span data-page-node-id="Qirk2xOJdcB7jmFWhlk2a1" class="cd-time" id="teamCdTime"><!--pnid:5xrrE8ggx1Co3AhB3EUfNy-->--:--:--</span>
-        </div>
+      <div data-page-node-id="u0phTAei7XNJiKUz3v2VKH" class="a-team" id="teamBody">
         <div data-page-node-id="J7Pf53BXADQiAmb7Yge6cE" id="teamContent"></div>
         <div data-page-node-id="vpPjlgSdysZR6py7uO8TcD" class="team-history-toggle" id="teamHistoryToggle" data-act="toggleTeamHistory"><!--pnid:WosLD7lfBuIpvmhlx9NUc0-->📋 查看组队历史</div>
         <div data-page-node-id="twab9fJxMvNao2dK9YeVgy" class="team-history-list" id="teamHistoryList" style="display:none"></div>
@@ -1267,11 +1342,11 @@
     <div data-page-node-id="IHOnYRvspHslSxTW7PH9OK" class="rank-divider"></div>
 
     <!--pnid:mKxzdRlIscmoHYQC5nygHC--><!-- 每周战标 -->
-    <div data-page-node-id="qBpWU9ZazC9kSvfG6CBwK7" class="week-chart" id="statsBadges" style="margin-top:0">
-      <h3 data-page-node-id="LzmeWdN9GdUiPS3VHi5MMv"><!--pnid:VlClSCN9KxhBCvBPbWwNCW-->🎖️ 每周战标 <span data-page-node-id="19xA2FXfxFV6kXqenKPTd5" style="font-size:var(--fs-title); color:var(--text-light); font-weight:400; float:right"><!--pnid:fiTNnQQL0TStfdnmASnLrS-->完成 <span data-page-node-id="842veRhKK3NlvlGBKqoUq9" id="weekTomatoCount" style="color: var(--primary-ink); font-weight:700"><!--pnid:EifL5ahIcKr96lvbmcNs0X-->0</span><!--pnid:8LNdjU5fzLNTPyQZr9cJQC-->🍅 · 持有 <span data-page-node-id="quBNbzTJzrFUhYuQPStnD8" id="weekTomatoHeld" style="font-weight:700"><!--pnid:Jk25wOIMdMI2LovfdDISlX-->0</span></span></h3>
-      <div data-page-node-id="t9BCvctDNyt59t88xLmkXA" id="weeklyBadgeList" style="display:flex; flex-wrap:wrap; gap:var(--sp-8); justify-content:center"></div>
-      <div data-page-node-id="5RsuMNG0mJLuRDCWSsPqRS" style="text-align:center; font-size:var(--fs-title); color:var(--text-light); margin-top:var(--sp-10); line-height:1.6">
-        <b data-page-node-id="KV2X4cfTKfyl7GdZkZfzvF" data-act="toggleFold" data-act-args='["badgeDescBody","badgeDescArrow"]' style="cursor:pointer; color:var(--text); font-size:var(--fs-title)"><!--pnid:9wegjE39kGyH5UoLMUBsPQ-->📌 战力标说明 <span data-page-node-id="xZzLc5ld2LJ2uDL6ZoZ6Ck" id="badgeDescArrow"><!--pnid:WYMflZ7SbgklZgWVOupokT-->▸</span></b>
+    <div data-page-node-id="qBpWU9ZazC9kSvfG6CBwK7" class="week-chart a-badges" id="statsBadges" style="margin-top:0">
+      <div class="a-sec-t"><h4>🎖️ 每周战标</h4><span>完成 <b data-page-node-id="842veRhKK3NlvlGBKqoUq9" id="weekTomatoCount">0</b> 🍅 · 持有 <b data-page-node-id="quBNbzTJzrFUhYuQPStnD8" id="weekTomatoHeld">0</b></span></div>
+      <div class="a-tiers" data-page-node-id="t9BCvctDNyt59t88xLmkXA" id="weeklyBadgeList"></div>
+      <div class="a-badge-desc" data-page-node-id="5RsuMNG0mJLuRDCWSsPqRS" style="margin-top:var(--sp-10); text-align:left; line-height:1.7">
+        <b data-page-node-id="KV2X4cfTKfyl7GdZkZfzvF" data-act="toggleFold" data-act-args='["badgeDescBody","badgeDescArrow"]' style="cursor:pointer; color:var(--text)"><!--pnid:9wegjE39kGyH5UoLMUBsPQ-->📌 战力标说明 <span data-page-node-id="xZzLc5ld2LJ2uDL6ZoZ6Ck" id="badgeDescArrow"><!--pnid:WYMflZ7SbgklZgWVOupokT-->▸</span></b>
         <div data-page-node-id="DgxtFxfXvpk6bJuQdzfIjb" id="badgeDescBody" style="display:none; margin-top:var(--sp-8); line-height:1.7">
           <b data-page-node-id="gBBJ0MrpKOadSPAeM3DuAp" style="color:var(--text)"><!--pnid:XCARqlMoLXbSeT6SyXYrUH-->点亮规则：</b><!--pnid:3h9YZ3YOCI6LNKNN3aitOd-->本周达成目标即点亮，并<b data-page-node-id="73UUoL6KwaF4glJGl3euyI" style="color:var(--text)"><!--pnid:C31BDqK1ToYuimTc6UPrOd-->自动延续到下一周</b><!--pnid:F2yA23dsf1Etj9e9gXcrCN-->。<br data-page-node-id="VmCiP4mIFtGUp4DCysixXH"><!--pnid:vmuxSqh0OFJYB8HC3sSt7w-->
           延续周内若<b data-page-node-id="T8EnRXnvTOhNI2bOSW7mDg" style="color:var(--text)"><!--pnid:L0UbFHpI73nfMxsToJL9wM-->再次</b><!--pnid:p9heDZK1aiAgwU9b8WNJNW-->达成 → 继续顺延一周；<br data-page-node-id="U0h90hzbQmJGtRPxZgOIyV"><!--pnid:NOtfX9xvAxHa7HsL9patYU-->
@@ -1294,8 +1369,16 @@
     </div>
     </div>
 
+    <!-- 档案子页容器：由 openArchive() 显示，其余四个二级 view 隐藏；DOM 由 archiveEnsureShell() 注入 -->
+    <div id="statsArchiveView" style="display:none;margin-left:calc(-1 * var(--sp-16));margin-right:calc(-1 * var(--sp-16))"></div>
+
   </section>
 
+  <!-- ========== 档案子页（统计页第 5 个二级 tab，原「排行榜」占位） ==========
+       #statsArchiveView 作为 Shadow DOM 宿主（在 24_view_stats.html 里）；原样移植的
+       《瓶子专注·档案功能原型》v7 样式在 archive_proto_style.js（ARC_PROTO_CSS），
+       DOM/交互在 archive_proto_*.js；数据层 archive_data.js → appData.archive
+       （随「设置 → 总导出数据」导出/导入，并随多端同步对象块同步）。 -->
   <!--pnid:LfGbWguweATUeAfLXIUxsu--><!-- ========== 设置页 ========== -->
   <section data-page-node-id="wlfYLX8RugyeBDQvSwWauV" class="view" id="view-settings">
     <!-- 设置页导航栏 + 文档按钮 -->
@@ -1509,6 +1592,22 @@
                · 交流论坛 → 用户自建的外部站点（外站，只能 http），地址的真源在
                  scripts/ui_forum.js 的 FORUM_URL，这里同样只写动作名，不写 URL。
                两处都不抄 URL：改域名那天只有一处要改。 -->
+        <div class="setting-row" data-act="remoteCheckUpdate" style="cursor:pointer">
+          <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">🔄</span>
+          <div class="setting-label">检查更新
+            <div class="setting-desc">当前版本 <span id="aboutVersion">2026.12.20.6</span> · 连网检查新版本</div>
+          </div>
+          <span style="flex-shrink:0; color:var(--text-light); font-size:var(--fs-title); line-height:1">›</span>
+        </div>
+
+        <div class="setting-row" data-act="remoteOpenNotices" style="cursor:pointer">
+          <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">📢</span>
+          <div class="setting-label">更新公告
+            <div class="setting-desc">开发者发布的最新消息与版本说明</div>
+          </div>
+          <span style="flex-shrink:0; color:var(--text-light); font-size:var(--fs-title); line-height:1">›</span>
+        </div>
+
         <div class="setting-row" data-act="openForum" style="cursor:pointer">
           <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">💬</span>
           <div class="setting-label">交流论坛
@@ -1606,7 +1705,7 @@
        改成 opacity:0.85 + 独立的 --text-light（对比度 4.6:1，过 WCAG AA 小字线）。 -->
   <div data-page-node-id="lDPZLRg1P1lrGM9aXIUdIB" class="app-foot" style="text-align:center; font-size:var(--fs-caption); line-height:1.7; color:var(--text-light); opacity:0.85; padding:var(--sp-14) var(--sp-16) var(--sp-4); user-select:none"><!--pnid:Qzrn6uDwCcbQryw38NWx6S-->
     🍅 番茄专注 · 由 B 站「瓶子满天星」制作 · © 2026 · 基于 MIT 协议开源
-    <br><!--ver-tag-->构建版本 <span id="buildVer">—</span>
+    <br><!--ver-tag-->当前版本 <span id="buildVer">—</span>
   </div>
 </main>
 
@@ -1965,6 +2064,16 @@
     <div id="yearPickGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-6); max-height:52vh; overflow-y:auto"></div>
     <div class="modal-buttons">
       <button class="modal-btn secondary" data-act="closeModal" data-act-args='["yearPickModal"]'>取消</button>
+    </div>
+  </div>
+</div>
+<!-- 今日拿星明细（ui_rank_a.js 渲染 #starDetailBody） -->
+<div class="modal-overlay" id="starDetailModal">
+  <div class="modal star-detail-modal">
+    <h3>⭐ 今日拿星明细</h3>
+    <div id="starDetailBody" class="star-detail-body"></div>
+    <div class="modal-buttons" style="justify-content:center">
+      <button class="modal-btn secondary" data-act="closeModal" data-act-args='["starDetailModal"]'>关闭</button>
     </div>
   </div>
 </div>
@@ -2619,6 +2728,23 @@
   </div>
 </div>
 
+<!-- 日记标签管理弹窗（今日日记「＋ 标签」：新增 / 点选 / 从标签库删除 / 恢复默认） -->
+<div class="modal-overlay" id="diaryTagModal">
+  <div class="modal">
+    <h3>🏷️ 管理日记标签</h3>
+    <div style="font-size:var(--fs-note); color:var(--text-light); line-height:1.6; margin-bottom:var(--sp-10);">点标签选中 / 取消今天；✕ 只从候选库移除，历史日记里已打的标签保留。默认标签可删可恢复。</div>
+    <div class="jr-tagm-add">
+      <input id="diaryTagNewInput" type="text" maxlength="12" placeholder="新标签，如 午休 / 和朋友聊天" data-keydown="diaryTagModalAdd" data-keys="Enter">
+      <button type="button" class="jr-tagm-addbtn" data-act="diaryTagModalAdd">＋ 添加</button>
+    </div>
+    <div id="diaryTagModalList" class="jr-tagm-list"></div>
+    <div class="modal-buttons">
+      <button type="button" class="modal-btn secondary" data-act="diaryTagRestoreDefaults">↺ 恢复默认</button>
+      <button type="button" class="modal-btn secondary" data-act="closeModal" data-act-args='["diaryTagModal"]'>完成</button>
+    </div>
+  </div>
+</div>
+
 <!--pnid:srunIzmUDzYpIfjJped8y0--><!-- 标签管理弹窗（点选/删除/清空用过的标签） -->
 <div data-page-node-id="3klwZZsYGmXWGC4jRcT5w4" class="modal-overlay" id="tagManagerModal">
   <div data-page-node-id="gxKNuNnvsQaDyprG9AZoxK" class="modal">
@@ -3027,6 +3153,9 @@
      单文件产物（--single）由 build.py 内联；多产物按 assets/vendor/ 原样拷贝。 -->
 <script src="config.js" onerror="window.TF_CONFIG=window.TF_CONFIG||{}"></script>
 <script src="assets/vendor/jszip.min.js"></script>
+<!-- 第三方库（用户已授权）：ECharts 5.5.1（Apache-2.0，含 zrender）· 统计页「更多数据分析」图表渲染。
+     原手写 SVG/色块图保留为兜底；echarts 未加载或折叠未展开时自动回退。 -->
+<script src="assets/vendor/echarts.min.js"></script>
 
 
 

@@ -948,7 +948,7 @@
     'enhHeat52Box',
     'yearHeatmapBox',
     'heatmapBox',
-    'moodBox',
+    'moodHome',
     'qualityBox',
     'durBox',
     'week8Box',

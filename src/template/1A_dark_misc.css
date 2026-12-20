@@ -26,6 +26,23 @@ body.dark-mode {
   --warn-bg: #4a3c16;
   --info-bg: #1c2740; --info-ink: #79b8ff; --info-line: #2f5580;
   --accent-bg: #3a2412; --accent-ink: #ffb677;
+  /* 计划卡 P4 深色配套（浅色值见 10_tokens.css；深底上提亮字、压暗浅底） */
+  --p4-ov-ink: #FF9B90;     --p4-ov-bg: #3A1A17;     --p4-ov-line: #6E2E28;
+  --p4-warn-ink: #FFC46B;   --p4-warn-bg: #3A2D14;   --p4-warn-line: #5E4A22;
+  --p4-rem-ink: #FFA184;    --p4-rem-bg: #3A2116;    --p4-rem-line: #5C3A28;
+  --p4-mini-ink: #B8C2DA;   --p4-mini-bg: #1E2A44;   --p4-mini-line: #2E3C5C;
+  --p4-est-ink: #FFA184;    --p4-est-bg: #1E2A44;    --p4-est-line: #2E3C5C;
+  --p4-note-bg: #1B2740;
+  --p4-done-bg: #141E34;    --p4-done-line: #3A465C; --p4-done-ink: #7F8AA3;
+  --mo-mood: #E8799B;        --mo-mood-soft: #3A2230;   --mo-mood-ink: #FF9BB8;
+  --mo-sleep: #6FA8DC;       --mo-mental: #8BBF7E;      --mo-energy: #E8B25C;   --mo-pleasure: #A594D8;
+  --mo-l5: #4F8A4A;          --mo-l4: #3F6B45;          --mo-l3: #4A4A3A;
+  --mo-l2: #5A4436;          --mo-l1: #5C3A3E;
+  --mo-empty: #222C45;       --mo-track: #243150;       --mo-grid: #2A3552;
+  --mo-tagbar: #A85572;
+  --mo-orig-bg: rgba(20,30,52,.55); --mo-orig-line: #31405E;
+  --mo-orig-ink: #9BA8C8;    --mo-orig-chip-bg: #243150; --mo-orig-chip-ink: #B8C2DA;
+  --mo-note-bg: #1B2740;     --mo-note-ink: #B8C2DA;    --mo-amber: #D9A34A;
 
   --card: #16213e;
   /* 深色底同理：楷体笔画细，在深蓝卡上比黑体更「飘」，主文字提到近白、
@@ -1611,4 +1628,17 @@ body.dark-mode .calendar-search-item,
 body.dark-mode .harvest-item,
 body.dark-mode .tree-milestone-entry,
 body.dark-mode .setting-row { border-bottom-color: var(--border); }
+
+/* 段位页暖色提示卡（今日拿星 / 签到条 / 星轨连续天数）：浅色为奶油暖底；
+   深色下若继续用 --mat-warm-bg (#FFF8E1) 会变成刺眼亮块 → 换深色暖棕材质。 */
+body.dark-mode .a-getstar {
+  background: linear-gradient(135deg, var(--dk-legend-well), var(--card));
+  border-color: var(--dk-lottery-line);
+}
+body.dark-mode .a-sign:not(.lock):not(.done) {
+  background: linear-gradient(90deg, var(--dk-legend-well), var(--card));
+  border-color: var(--dk-lottery-line);
+}
+body.dark-mode .a-sign:not(.lock):not(.done) .a-sign-ic { background: var(--dk-lottery-line); }
+body.dark-mode .star-path .sp-streak { background: var(--dk-legend-well); }
 </style>

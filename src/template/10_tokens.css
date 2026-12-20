@@ -50,6 +50,28 @@
      ★ 2026-11-15 补定义：此前全仓 5 处都是 `var(--primary-soft, rgba(255,87,34,.1))`，
        令牌从没定义过 —— 等于每处都把同一个常量写进 fallback。定义后 fallback 才能删。 */
   --primary-soft: rgba(255,87,34,.10);
+  /* ===== 计划卡 P4（白纸线卡）语义色 =====
+     对应方案 HTML #view-p4 的警示胶囊 / 信息行 / 备注条 / 完成卡。
+     浅色在这里，深色在 1A_dark_misc.css 的 body.dark-mode；卡面/正文走 --card/--text。 */
+  --p4-ov-ink: #B3261E;     --p4-ov-bg: #FDECEA;     --p4-ov-line: #F0BDB6;
+  --p4-warn-ink: #8A5A0B;   --p4-warn-bg: #FFF5E3;   --p4-warn-line: #F0D9AE;
+  --p4-rem-ink: #C4482A;    --p4-rem-bg: #FFF2EA;    --p4-rem-line: #F6D6C2;
+  --p4-mini-ink: #6E6355;   --p4-mini-bg: #F8F4EC;   --p4-mini-line: #EFE7DA;
+  --p4-est-ink: #C4482A;    --p4-est-bg: #FAF6EF;    --p4-est-line: #EFE7DA;
+  --p4-note-bg: #FAF7F1;
+  --p4-done-bg: #FBFAF7;    --p4-done-line: #D9D1C5; --p4-done-ink: #9A9388;
+  /* ===== 情绪与身心（分析页首屏 · ui_mood.js）语义色 =====
+     m* = 心情 5 档色阶（1 低落 → 5 开心；日历格 / 图例 / 分布条共用），
+     mood/sleep/mental/energy/pleasure = 近 14 天折线色。 */
+  --mo-mood: #D9628A;        --mo-mood-soft: #FBE3EA;   --mo-mood-ink: #B23A5E;
+  --mo-sleep: #5B9BD5;       --mo-mental: #6E9A5E;      --mo-energy: #E9A23B;   --mo-pleasure: #8E7CC3;
+  --mo-l5: #8CBF7C;          --mo-l4: #C7DBB4;          --mo-l3: #EEE4C8;
+  --mo-l2: #F0D3B0;          --mo-l1: #E3B4AC;
+  --mo-empty: #F6F1E7;       --mo-track: #F1EADC;       --mo-grid: #EFE7D8;
+  --mo-tagbar: #E3A4B8;
+  --mo-orig-bg: rgba(255,253,248,.55); --mo-orig-line: #D9CDB8;
+  --mo-orig-ink: #9A8B76;    --mo-orig-chip-bg: #EFE7D8; --mo-orig-chip-ink: #8B7A62;
+  --mo-note-bg: #FBF6EC;     --mo-note-ink: #6B5B43;    --mo-amber: #E9A23B;
   /* 计时圆盘公转点 / 自由计时紫晕：只存分量，alpha 留在使用点（各处透明度不同）。
      原为 7 处 rgba(255,138,80,x) / rgba(139,122,189,x) 的字面量。 */
   --fx-glow-rgb: 255,138,80;
@@ -246,6 +268,45 @@
   --surface-recess: #E5E0D5;  /* 凹：轨道/按压/惰性/嵌套容器 · 对卡片 1.32:1 */
   --surface-chip: #F0EADF;    /* 凸：徽章/悬停底/控件默认底 · 对卡片 1.20:1 */
   --ink-strong: #1A2438;
+
+  /* ===== 段位页 · 方案 A「深空段位」hero（1.7.10）=====
+     这是一整块固定的「夜空」场景（深底浅字），和页面浅底深字相反，
+     所以和 --sc-* 场景色板一样只定义一份、不随浅/深色主题翻转 ——
+     直接复用 --text/--surface 会在深色模式下同色相撞成 1.x:1。
+     17_rank_team.css 只引用这组令牌，不写裸色值（见 check_css_tokens）。 */
+  --rank-space-1: #3A2B55;            /* 夜空顶部（偏紫） */
+  --rank-space-2: #1C2238;            /* 中段深蓝 */
+  --rank-space-3: #141A2C;            /* 底部最深 */
+  --rank-space-ink: #FFF8EC;          /* 段位名主字 */
+  --rank-space-ink-2: #EDE7DC;        /* 正文/按钮字 */
+  --rank-space-mute: #B7AEC9;         /* 说明/赛季标签 */
+  --rank-space-mute-2: #A79EBB;       /* 更弱的 chip 说明 */
+  --rank-space-gold: #E9A23B;         /* 星级/进度/副段位 */
+  --rank-space-gold-2: #FFCF7A;       /* 进度条末端高光 */
+  --rank-space-gold-rgb: 233,162,59;  /* 奖章光晕的 RGB 分量 */
+  --rank-space-line-rgb: 255,255,255; /* 玻璃描边/星尘的 RGB 分量（alpha 留在使用点） */
+  --rank-space-shadow: rgba(20,26,44,.8);
+
+  /* ===== 种树页 · 方案 S3「夜森林」舞台（1.8.0）=====
+     与 --sc-* / --rank-space-* 同性质：一整块**固定的深色场景**（夜色森林），
+     不随浅/深色主题翻转 —— 直接复用 --text/--surface 会在深色模式下同色相撞成 1.x:1。
+     15_tree.css 只引用这组令牌，不写裸色值（见 check_css_tokens）。 */
+  --nf-1: #3D5F49;            /* 舞台顶部林间微光 */
+  --nf-2: #243C2F;            /* 中段深绿 */
+  --nf-3: #14251D;            /* 底部最深 */
+  --nf-ink: #EAF2E4;          /* 舞台主字 / 说明 */
+  --nf-name: #FFF8EC;         /* 树名（宋体） */
+  --nf-ink-2: #C3D5C0;        /* 树种条 / 陪伴开关字 */
+  --nf-mute: #A3B8A3;         /* 弱说明（树龄 / 阶段 / 季节推荐） */
+  --nf-mute-2: #9FB59E;       /* 更弱（更多 / 收起） */
+  --nf-gold: #E9C97A;         /* 星光 / 季节牌 / 当前树种 / 阶段名 */
+  --nf-gold-ink: #20372A;     /* 金底上的字 */
+  --nf-grass-1: #4E7249;      /* 草地高光 / 开关开态 */
+  --nf-moon-1: #FFF7D2;       /* 月亮内圈 */
+  --nf-moon-2: #D7B45C;       /* 月亮外圈 */
+  --nf-line-rgb: 255,255,255; /* 舞台内玻璃描边 / 星点 RGB（alpha 留在使用点） */
+  --nf-glow-rgb: 233,201,122; /* 树/月的暖光 RGB */
+  --nf-shadow-rgb: 14,32,23;  /* 舞台投影 RGB */
 }
 
 body {

@@ -79,6 +79,10 @@ function lifeGoalDetailPhaseSection(g, sums) {
   h += '<div class="lg-ph-cardh"><span class="lg-ph-name">' + escapeHtml(_lgDetailPhaseLabel(cur)) + '</span>'
     + '<span class="lg-ph-badge">' + escapeHtml(badge) + '</span></div>';
   if (meta) h += '<div class="lg-ph-meta">' + escapeHtml(meta) + '</div>';
+  /* 押金可见性：押过金的阶段显示「已押 100🪙 / 已返 / 已退」，并就近给金币明细入口 */
+  const depTag = (typeof lifePhaseDepositTagHtml === 'function') ? lifePhaseDepositTagHtml(cur) : '';
+  if (depTag) h += '<div class="lg-pp-dep">' + depTag
+    + '<button class="lg-cplan-link" data-act="openCoinLedger">📒 金币明细</button></div>';
   h += '<div class="lg-dt-acts">';
   h += '<button class="lg-btn primary" data-act="openLifePhasePage" data-args=\'' + goArg + '\'>进入训练页 ›</button>';
   if (draft) h += '<button class="lg-btn" data-act="lifePhaseActivate" data-args=\'' + JSON.stringify([draft.id]) + '\'>开始这一阶段</button>';
