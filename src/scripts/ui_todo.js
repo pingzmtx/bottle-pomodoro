@@ -214,7 +214,7 @@ function addNewTodoSubRow(v) {
     '<span style="color:var(--text-light);font-size:var(--fs-note);flex-shrink:0;">·</span>' +
     '<input type="text" class="newsub-inp" value="' +
     _subValSafe(v) +
-    '" placeholder="子任务内容…" style="flex:1;min-width:0;padding:var(--sp-8) var(--sp-10);font-size:var(--fs-body);border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);" onkeydown="if(event.key===\'Enter\'){event.preventDefault();addNewTodoSubRow();}">' +
+    '" placeholder="子任务内容…" style="flex:1;min-width:0;padding:var(--sp-8) var(--sp-10);font-size:var(--fs-body);border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);" data-keydown="addNewTodoSubRow" data-keys="Enter">' +
     '<span onclick="removeNewTodoSubRow(this)" style="cursor:pointer;color:var(--text-light);font-size:var(--fs-body);padding:var(--sp-4) var(--sp-8);flex-shrink:0;line-height:1;" title="删除这行">✕</span>';
   box.appendChild(row);
   const inp = row.querySelector('input');
@@ -315,7 +315,7 @@ function renderAddTodoExtraChips() {
       escapeHtml(b.start.slice(0, 10)) + ' ' + escapeHtml(b.start.slice(11)) + '–' + escapeHtml(b.end.slice(11)) +
       (i === 0 ? '<span class="tf-chip-tag">第1段</span>' : '') +
       '<b class="tf-chip-x" role="button" tabindex="0" aria-label="删除这一段" title="删除这一段" ' +
-      'onclick="event.stopPropagation();tbRemoveDraftExtraBlock(\'' + b.start + '\')">×</b></span>';
+      'data-act="tbRemoveDraftExtraBlock" data-act-args=\'[' + escapeHtml(JSON.stringify(b.start)) + ']\' data-stop="1">×</b></span>';
   }).join('');
 }
 /* 草稿第 1 段 ↔ 弹窗里那两个 datetime-local 框的双向同步。
@@ -634,8 +634,8 @@ function repeatUIHtml(prefix, r, id, opts) {
   h += '</select><span class="repeat-hint">选「最后一天」＝每月末；选 31 号遇小月自动落到月末</span></div>';
   /* 每隔 N 天：数字 + 单位同一行读成一句话 */
   h += '<div class="repeat-field" id="' + repeatElId(prefix, 'IvWrap') + '" style="display:' + show('interval') + ';">';
-  h += '<span class="repeat-label">间隔天数</span><div class="repeat-inline"><input class="tf-input tf-input--num" id="' + repeatElId(prefix, 'Iv') + '" max="365" min="1" type="number" value="' + iv + '" ' + onchg + '><span class="repeat-unit">天一次</span></div>';
-  h += '<span class="repeat-hint">从提醒那天算起，每隔这么多天回到未完成</span></div>';
+  h += '<span class="repeat-label">每隔</span><div class="repeat-inline"><input class="tf-input tf-input--num" id="' + repeatElId(prefix, 'Iv') + '" max="365" min="1" type="number" value="' + iv + '" ' + onchg + '><span class="repeat-unit">天</span></div>';
+  h += '<span class="repeat-hint">从提醒那天算起，中间空这么多天，再回到未完成（隔 2 天 = 每 3 天一次）</span></div>';
   /* 重复到哪天为止：不填 = 一直重复 */
   h += '<div class="repeat-field" id="' + repeatElId(prefix, 'UntilWrap') + '">';
   h += '<span class="repeat-label">重复到哪天</span><input type="date" class="tf-input" id="' + repeatElId(prefix, 'Until') + '" value="' + ((rr && rr.until) || '') + '" ' + onchg + '>';
@@ -1783,8 +1783,8 @@ function renderTodos() {
   if (_carryN) {
     const _cHead =
       '<div class="todo-group-head' + (_carryFolded ? ' is-fold' : '') + '" data-id="__grp_carry__" ' +
-      'role="button" tabindex="0" onclick="toggleCarryFold()" ' +
-      'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleCarryFold();}" ' +
+      'role="button" tabindex="0" data-act="toggleCarryFold" ' +
+      'data-keydown="toggleCarryFold" data-keys="Enter Space" ' +
       'title="' + (_carryFolded ? '展开' : '收起') + '之前没完成的（' + _carryN + ' 条）">' +
       '⏮ 之前没完成的 <span class="tgh-count">' + _carryN + '</span>' +
       '<span class="tgh-arrow">' + (_carryFolded ? '▸' : '▾') + '</span></div>';
@@ -1820,8 +1820,8 @@ function renderTodos() {
     const _shown = _names.slice(0, 2).join('、') + (_names.length > 2 ? ' 等 ' + _names.length + ' 条' : '');
     _pushHead('__eye_rep_off__',
       '<div class="todo-eye-hint" data-id="__eye_rep_off__" role="button" tabindex="0" ' +
-      'onclick="toggleTodoDoneHidden()" ' +
-      'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleTodoDoneHidden();}" ' +
+      'data-act="toggleTodoDoneHidden" ' +
+      'data-keydown="toggleTodoDoneHidden" data-keys="Enter Space" ' +
       'title="今天不轮到的周期任务，点这里看全部">👁 今天不做的周期任务 ' + _todoRepOffCount + ' 条' +
       (_shown ? '：' + escapeHtml(_shown) : '') + '</div>', 'ge' + _todoRepOffCount);
   }
@@ -1836,9 +1836,8 @@ function renderTodos() {
          两个并列元素的话第二个（逐条清单）会被直接丢掉。 */
       '<div class="todo-eye-wrap" data-id="__eye_off__">' +
       '<div class="todo-eye-hint" role="button" tabindex="0" ' +
-      'onclick="' + (_many ? 'toggleTodoEyeHint()' : 'eyesOnAllTodos()') + '" ' +
-      'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();' +
-      (_many ? 'toggleTodoEyeHint()' : 'eyesOnAllTodos()') + ';}" ' +
+      'data-act="' + (_many ? 'toggleTodoEyeHint' : 'eyesOnAllTodos') + '" ' +
+      'data-keydown="' + (_many ? 'toggleTodoEyeHint' : 'eyesOnAllTodos') + '" data-keys="Enter Space" ' +
       'title="' + (_many ? '点开可以逐条放回；一条都不想看就直接全部放回' : '点一下把它放回列表；明天它也会自己回来') + '">' +
       '👁 ' + _eyeWhen + '先不看 ' + _todoEyeOffCount + ' 条 · ' +
       (_many ? (_todoEyeHintOpen ? '收起清单' : '点这里逐条放回') : '点这里放回') +
@@ -2064,10 +2063,10 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
       const _gapTxt = (function () {
         const _days = todoStallDays(t, _lastByTodoId[String(t.id)], _todayKey);
         if (!_days) return '';
-        return '<span style="font-size:var(--fs-body);color:var(--text-light);flex-shrink:0;" title="距离上次专注 ' + _days + ' 天">⏳ 搁置 ' + _days + ' 天</span>';
+        return '<span class="p1-kv p1-stall" title="距离上次专注 ' + _days + ' 天">搁置 <b>' + _days + ' 天</b></span>';
       })();
       const previewHtml =
-        !isExpanded && t.detail ? `<div class="todo-detail-preview">${escapeHtml(t.detail)}</div>` : '';
+        !isExpanded && t.detail ? `<div class="todo-detail-preview"><b class="p1-note-k">📝 备注</b>${escapeHtml(t.detail)}</div>` : '';
       /* 折叠态也要能看见「还排了别的时段」。
          只列**另排段**：主段的时间标题行已经写了，再列一遍是重复；
          段数不写数字（「N 段」显得臃肿），直接把时段摊出来。 */
@@ -2147,14 +2146,14 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
     <span class="tf-sub-prog-bar" role="progressbar" aria-valuenow="${_sp.pct}" aria-valuemin="0" aria-valuemax="100" title="${_sp.pct}% 完成"><i style="width:${_sp.pct}%"></i></span>${
       t.done
         ? ''
-        : `<button class="tf-sub-prog-btn" onclick="event.stopPropagation();toggleAllTodoSubs(${idArg(t.id)},${_sp.done < _sp.total ? 1 : 0})">${_sp.done < _sp.total ? '全部勾选' : '全部取消'}</button>`
+        : `<button class="tf-sub-prog-btn" data-act="toggleAllTodoSubs" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},${_sp.done < _sp.total ? 1 : 0}]' data-stop="1">${_sp.done < _sp.total ? '全部勾选' : '全部取消'}</button>`
     }
   </div>`
         : '';
       /* 添加子任务只在编辑模式露出，免得每一行都挂个输入框。 */
       const subsAddHtml = isEditing
         ? `<div class="tf-sub-add">
-    <input class="tf-input" type="text" id="todo_sub_input_${t.id}" placeholder="添加子任务…" onkeydown="if(event.key==='Enter')addTodoSub(${idArg(t.id)})">
+    <input class="tf-input" type="text" id="todo_sub_input_${t.id}" placeholder="添加子任务…" data-keydown="addTodoSub" data-keydown-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-keys="Enter">
     <button class="btn-small" onclick="addTodoSub(${idArg(t.id)})">＋ 添加</button>
   </div>`
         : '';
@@ -2222,11 +2221,11 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
                复制任务 / 顺延到明天已移除，
                不是隐藏按钮 —— 底层函数也一并删掉，不留死代码。 */
             (_rpRule && _rpDue && !_skippedToday)
-              ? `<button class="btn-small" onclick="event.stopPropagation();skipTodoOccurrence(${idArg(t.id)})" title="今天不做，推到下次；不记完成、不计番茄">⏭ 跳过本次</button>`
+              ? `<button class="btn-small" data-act="skipTodoOccurrence" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="今天不做，推到下次；不记完成、不计番茄">⏭ 跳过本次</button>`
               : ''
           }
-          <button class="btn-small tf-eye${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? ' is-on' : ''}" onclick="event.stopPropagation();toggleTodoEyesOff(${idArg(t.id)})" title="${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? '再点一下取消「今天先不看」' : '今天先不看这条：和右上角那个眼睛是同一套——打开它，点过的就一并收起；只影响今天，明天自动回来，不记完成、不改下次到期'}" aria-pressed="${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? 'true' : 'false'}" aria-label="今天先不看">👁</button>
-          <button class="btn-small" onclick="event.stopPropagation();toggleTodoEdit(${idArg(t.id)})" style="padding:var(--sp-6) var(--sp-16);">⚙ 设置</button>
+          <button class="btn-small tf-eye${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? ' is-on' : ''}" data-act="toggleTodoEyesOff" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? '再点一下取消「今天先不看」' : '今天先不看这条：和右上角那个眼睛是同一套——打开它，点过的就一并收起；只影响今天，明天自动回来，不记完成、不改下次到期'}" aria-pressed="${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? 'true' : 'false'}" aria-label="今天先不看">👁</button>
+          <button class="btn-small" data-act="toggleTodoEdit" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" style="padding:var(--sp-6) var(--sp-16);">⚙ 设置</button>
         </div>
       </div>`
         : '';
@@ -2255,7 +2254,7 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
         return `<span class="tf-chip tf-chip--dayplan" title="这一天单独排：${escapeHtml(_segsTxt)}；改它不影响别的日子">📌 ${ds.slice(5)} ` +
           escapeHtml(_segsTxt) +
           `<b class="tf-chip-x" role="button" tabindex="0" aria-label="恢复这一天的默认排期" title="恢复这一天的默认排期" ` +
-          `onclick="event.stopPropagation();tbDayPlanClear(${idArg(t.id)}, '${ds}')">×</b></span>`;
+          `data-act="tbDayPlanClear" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},${escapeHtml(JSON.stringify(ds))}]' data-stop="1">×</b></span>`;
       }).join('');
       const _dpDefaultDate = /^\d{4}-\d{2}-\d{2}$/.test(String(_vdate)) ? _vdate : getTodayStr();
       const _dayPlanRow = (isEditing && _rpRule)
@@ -2273,8 +2272,8 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
                 <input class="tf-input tf-input--time" type="time" id="todo_dp_end_${t.id}" value="${_dpTplE}" title="这天到几点结束">
               </div>
               <div class="tf-dp-line">
-                <button class="btn-small" style="padding:var(--sp-6) var(--sp-14)" onclick="event.stopPropagation();tbDayPlanApply(${idArg(t.id)})" title="把这段时间排到这一天：这天的排期整组换成这个时间，模板和别的日子都不动。">排到这天</button>
-                <button class="btn-small" style="padding:var(--sp-6) var(--sp-12);margin-left:var(--sp-6)" onclick="event.stopPropagation();tbDayPlanArm(${idArg(t.id)})" title="不用手输：去日程表点两格，那一天就按你点的那段排（只改你点的那天）">在日程表选</button>
+                <button class="btn-small" style="padding:var(--sp-6) var(--sp-14)" data-act="tbDayPlanApply" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="把这段时间排到这一天：这天的排期整组换成这个时间，模板和别的日子都不动。">排到这天</button>
+                <button class="btn-small" style="padding:var(--sp-6) var(--sp-12);margin-left:var(--sp-6)" data-act="tbDayPlanArm" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="不用手输：去日程表点两格，那一天就按你点的那段排（只改你点的那天）">在日程表选</button>
               </div>
             </div>
             <div class="tf-hint" style="font-size:var(--fs-caption);color:var(--text-light);margin-top:var(--sp-4)">只改这一天，别的日子不动；点 📌 上的 × 恢复成模板时间。</div>
@@ -2299,7 +2298,7 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
         return `<span class="tf-chip tf-chip--block" title="${escapeHtml(_title)}">` +
           escapeHtml(_txt) +
           `<b class="tf-chip-x" role="button" tabindex="0" aria-label="删除这一段" title="${_isRepPlan ? '删除这一段（所有重复日都不再排这一段）' : '删除这一段'}" ` +
-          `onclick="event.stopPropagation();todoBlockRemove(${idArg(t.id)}, '${b.start}')">×</b></span>`;
+          `data-act="todoBlockRemove" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},${escapeHtml(JSON.stringify(b.start))}]' data-stop="1">×</b></span>`;
       }).join('');
       const editPanel = isEditing
         ? `<div class="tf-edit">
@@ -2326,7 +2325,7 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
           <div>
             <div class="tf-chips">
               ${_blockChips}
-              ${t.done ? '' : `<span class="tf-chip tf-chip--action" onclick="event.stopPropagation();todoExtraArm(${idArg(t.id)})" title="收起设置，在日程表上点两格选一段；点完自动回来">＋ 加一段排期</span>`}
+              ${t.done ? '' : `<span class="tf-chip tf-chip--action" data-act="todoExtraArm" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="收起设置，在日程表上点两格选一段；点完自动回来">＋ 加一段排期</span>`}
             </div>
             <div class="tf-hint" style="font-size:var(--fs-caption);color:var(--text-light);margin-top:var(--sp-4)">${_isRepPlan
               ? escapeHtml(_rpLabelTxt) + '都按这个时间来；某一天不一样，用下面的「单日」。'
@@ -2369,12 +2368,12 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
         ${subsAddHtml}
         <div class="tf-actions">
           <span class="todo-move" style="display:flex;gap:var(--sp-4);">
-            <button class="btn-small move-btn" onclick="event.stopPropagation();moveTodo(${idArg(t.id)},-1)" title="上移">↑</button>
-            <button class="btn-small move-btn" onclick="event.stopPropagation();moveTodo(${idArg(t.id)},1)" title="下移">↓</button>
+            <button class="btn-small move-btn" data-act="moveTodo" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},-1]' data-stop="1" title="上移">↑</button>
+            <button class="btn-small move-btn" data-act="moveTodo" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},1]' data-stop="1" title="下移">↓</button>
           </span>
           <span style="flex:1;"></span>
-          <button class="btn-small" onclick="event.stopPropagation();toggleTodoEdit(${idArg(t.id)})" style="padding:var(--sp-6) var(--sp-14);">完成</button>
-          <button class="btn-small btn-danger" onclick="event.stopPropagation();showDeleteConfirm(${idArg(t.id)})" style="padding:var(--sp-6) var(--sp-16);">删除</button>
+          <button class="btn-small" data-act="toggleTodoEdit" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" style="padding:var(--sp-6) var(--sp-14);">完成</button>
+          <button class="btn-small btn-danger" data-act="showDeleteConfirm" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" style="padding:var(--sp-6) var(--sp-16);">删除</button>
         </div>
       </div>`
         : '';
@@ -2400,12 +2399,10 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
          同一份信息只有一个出口。已完成的不算逾期（做完了就不报警）。
          判据用**正在看的那天**（_vdate）而不是 today：切到过去某天时按那天的状态算。 */
       const _dueOver = !!(t.deadline && String(t.deadline).slice(0, 10) < _vdate && !t.done);
-      const _dueC = t.deadline
-        ? `<div class="todo-due-line${_dueOver ? ' overdue' : ''}">`
-          + `📅 ${escapeHtml(String(t.deadline).slice(0, 10))}`
-          + (t.done ? '' : (_dueOver ? ' · 已逾期' : ''))
-          + `</div>`
-        : '';
+      const _dlTxt = t.deadline ? String(t.deadline).slice(0, 10) : '';
+      const _dueToday = !!(_dlTxt && !t.done && _dlTxt === _vdate);
+      const _dueDays = _dueOver ? Math.max(1, Math.round((new Date(_vdate + 'T00:00:00') - new Date(_dlTxt + 'T00:00:00')) / 86400000)) : 0;
+      const _dueC = _dlTxt ? `<div class="todo-due-line${_dueOver ? ' overdue' : ''}${_dueToday ? ' due-today' : ''}">📅 ${escapeHtml(_dlTxt)}${t.done ? '' : (_dueOver ? ' · 已逾期 ' + _dueDays + ' 天' : (_dueToday ? ' · 今天 23:59 截止' : ''))}</div>` : '';
       /* 标题行里的「逾期」小标已并入上面那行 —— 置空而不是删变量，
          模板里的 ${_dueT} 位置还在，将来谁要恢复也一眼看得到它在干什么。 */
       const _dueT = '';
@@ -2417,10 +2414,8 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
       const _arrow = (_hasSubs || isExpanded)
         ? `<button class="todo-expand-btn" onclick="toggleTodoExpand(${idArg(t.id)})" title="展开详情与设置">${isExpanded ? '▴' : '▾'}</button>`
         : '';
-      return `<div class="todo-item ${t.done ? 'done' : ''}${_skippedToday ? ' skipped' : ''}" data-id="${t.id}"${_tbColStyle} draggable="${sortBy === 'manual' ? 'true' : 'false'}" title="${sortBy === 'manual' ? '可拖拽排序' : ''}"><div class="todo-checkbox ${t.done ? 'checked' : ''}" onclick="toggleTodo(${idArg(t.id)})">${_cbHtml}</div><div class="todo-content" onclick="todoRowTap(${idArg(t.id)}, event)"><div class="todo-title-row">${t.tag ? `<span class="todo-tag" style="${tagColorStyle(t.tag)}">${_tagSafe(t.tag)}</span>` : ''}${quadBadgeHtml(t)}<div class="todo-text">${escapeHtml(t.title)}${_repBadge}</div>${_dueT}${_timeT}${_actualT}${pomoText ? `<span class="todo-pomodoros-info" title="${_pomoTitle}">预计${pomoText}</span>` : ''}${_spentTxt ? `<span class="todo-pomodoros-actual">⌚${_spentTxt}</span>` : ''}${_gapTxt}</div>${_dueC}${previewHtml}${_segInline}${isExpanded ? '' : subsListHtml}</div>${_arrow}
-      <div class="todo-detail-expanded ${isExpanded ? 'show' : ''}">
-        ${viewPanel}${editPanel}
-      </div></div>`;
+      /* 卡片结构/样式按方案 P4（见 ui_todo_card.js）；本函数只负责算数据与展开面板。 */
+      return todoCardP4Html(t, {isExpanded: isExpanded, isEditing: isEditing, repBadge: _repBadge, dueHtml: _dueC, remindHtml: _timeT, actualHtml: _actualT, pomoText: pomoText, spentTxt: _spentTxt, gapHtml: _gapTxt, previewHtml: previewHtml, segInline: _segInline, subsListHtml: subsListHtml, subProgHtml: _subProgHtml, beginBtn: _beginBtn, arrow: _arrow, viewPanel: viewPanel, editPanel: editPanel, skippedToday: _skippedToday, sortBy: sortBy});
   }
 }
 /* 番茄快捷按钮：点一下把预计番茄数设为 n，并即时重画 */
@@ -3113,28 +3108,26 @@ function refreshTodoTitleBadges(t, tagOverride) {
   if (!row) return;
   const tr = row.querySelector('.todo-title-row');
   if (!tr) return;
-  const textEl = tr.querySelector('.todo-text');
-  /* 标签徽章。tagOverride 是「编辑面板里边打字边预览」用的临时值：
-     传了就用它渲染，不碰 t.tag —— 预览不能改数据，用户没保存就退出不该留脏值。 */
+  const textEl = row.querySelector('.todo-text');
+  const mainEl = row.querySelector('.p1-main') || tr;
+  /* 标签徽章（P4 分类描边签）：tagOverride 是「编辑面板里边打字边预览」的临时值，不写数据 */
   const tagVal = tagOverride === undefined ? t.tag : tagOverride;
-  let tagEl = tr.querySelector('.todo-tag');
+  let tagEl = row.querySelector('.todo-tag');
   if (tagVal) {
     if (!tagEl) {
       tagEl = document.createElement('span');
-      tagEl.className = 'todo-tag';
-      const anchor = tr.querySelector('.quad-badge') || textEl;
-      if (anchor) anchor.parentNode.insertBefore(tagEl, anchor);
-      else tr.insertBefore(tagEl, tr.firstChild);
+      tagEl.className = 'todo-tag p1-cat';
+      if (textEl) textEl.parentNode.insertBefore(tagEl, textEl);
+      else mainEl.insertBefore(tagEl, mainEl.firstChild);
     }
     if (tagEl.textContent !== tagVal) tagEl.textContent = tagVal;
-    tagEl.style.cssText = tagColorStyle(tagVal);
+    tagEl.style.cssText = (typeof todoTagCatStyle === 'function') ? todoTagCatStyle(tagVal) : tagColorStyle(tagVal);
   } else if (tagEl) {
     tagEl.remove();
   }
-  /* 象限徽章：就地改 class/title/文本，绝不替换节点。
-     替换节点会让这一行重新布局，肉眼看到"闪一下"（用户 10-15 反馈）。
-     徽章内容只由 quad 决定，三项属性改完就等于换了一枚徽章，且不产生回流。 */
-  const oldQuad = tr.querySelector('.quad-badge');
+  /* 象限徽章：P4 起住在警示/徽章行（.p1-badges），就地改 class/title/文本，绝不替换节点 */
+  let badgeRow = row.querySelector('.p1-badges');
+  const oldQuad = row.querySelector('.quad-badge');
   const q = (t.quad && typeof quadMeta === 'function') ? quadMeta(t.quad) : null;
   if (q) {
     if (oldQuad) {
@@ -3142,8 +3135,13 @@ function refreshTodoTitleBadges(t, tagOverride) {
       if (oldQuad.className !== wantCls) oldQuad.className = wantCls;
       if (oldQuad.title !== q.label) oldQuad.title = q.label;
       if (oldQuad.textContent !== q.short) oldQuad.textContent = q.short;
-    } else if (textEl) {
-      textEl.insertAdjacentHTML('beforebegin', quadBadgeHtml(t));
+    } else {
+      if (!badgeRow) {
+        badgeRow = document.createElement('div');
+        badgeRow.className = 'p1-badges';
+        tr.parentNode.insertBefore(badgeRow, tr.nextSibling);
+      }
+      badgeRow.insertAdjacentHTML('afterbegin', quadBadgeHtml(t));
     }
   } else if (oldQuad) {
     oldQuad.remove();

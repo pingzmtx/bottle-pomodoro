@@ -143,7 +143,7 @@ function habitRepeatLabelCompact(h) {
   else if (n.mode === 'weekdays') s = '工作日';
   else if (n.mode === 'weekly') s = '周' + (n.weekdays || []).map(function (d) { return REPEAT_WEEK_CN[d - 1]; }).join('');
   else if (n.mode === 'monthly') s = n.dom === 0 ? '每月末' : '每月' + n.dom + '日';
-  else s = '每' + n.interval + '天';
+  else s = '隔' + n.interval + '天';
   if (n.until) s += ' 至 ' + n.until; /* 有截止日的很少，直接跟着，别丢信息 */
   return s;
 }

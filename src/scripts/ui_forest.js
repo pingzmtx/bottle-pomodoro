@@ -133,7 +133,7 @@
     if (lv.length > CAP) icons += '<span class="fs-more">+' + (lv.length - CAP) + '</span>';
     var tip = dateStr + ' · ' + (rec ? rec.trees + ' 棵（' + forestDaySpecies(lv) + '）· ' + fmtTomatoNum(rec.pomoSum) + ' 🍅 · 专注 ' + fmtDurMin(rec.minutes) : '没有专注');
     return (
-      '<div class="fs-day fs-s' + st + (dateStr === todayStr ? ' is-today' : '') +
+      '<div class="fs-day s3-fcell fs-s' + st + (dateStr === todayStr ? ' is-today today' : '') +
       '" title="' + escapeHtml(tip) + '">' +
       '<span class="fs-plot">' + (icons || '<span class="fs-bare"></span>') + '</span>' +
       '<span class="fs-date">' + escapeHtml(dateStr.slice(5).replace('-', '/')) + '</span>' +
@@ -181,7 +181,7 @@
             ? '还没到'
             : '这个月没有专注');
       html +=
-        '<div class="fs-day fs-mo fs-s' + st + (m === nowMonth ? ' is-today' : '') +
+        '<div class="fs-day s3-fcell fs-mo fs-s' + st + (m === nowMonth ? ' is-today today' : '') +
         '" title="' + escapeHtml(tip) + '">' +
         '<span class="fs-plot">' + (icons || '<span class="fs-bare"></span>') + '</span>' +
         '<span class="fs-mo-name">' + (m + 1) + ' 月</span>' +
@@ -239,11 +239,11 @@
     var msHtml =
       '<span class="tf-acc">森林里程碑已并入成就页 · 已达成 ' +
       unlockedN + '/' + milestones.length + '</span>' +
-      '<button class="btn-small" data-act="switchView" data-act-args=\'["stats"]\' data-after="switchStatsSubTab" data-after-args=\'["ach"]\'>🏆 去成就页</button>';
+      '<button class="btn-small s3-goach" data-act="switchView" data-act-args=\'["stats"]\' data-after="switchStatsSubTab" data-after-args=\'["ach"]\'>🏆 去成就页</button>';
     var winHtml = WINS_ALL
       .map(function (w) {
-        return '<button type="button" class="fs-win' + (w === win ? ' on' : '') +
-          '" onclick="forestSetWin(' + w + ')">' + (w === YEAR ? '一年' : w + ' 天') + '</button>';
+        return '<button type="button" class="fs-win s3-fwinbtn' + (w === win ? ' on' : '') +
+          '" data-act="forestSetWin" data-act-args=\'' + JSON.stringify([w]) + '\'>' + (w === YEAR ? '一年' : w + ' 天') + '</button>';
       })
       .join('');
 
@@ -266,24 +266,24 @@
        改档位时若忘了同步这里，面板就会指着一张对不上的图说规则（这类"说明与实现脱节"最难自查）。 */
     var spLegend = (typeof FOREST_TREE_LEVELS !== 'undefined' ? FOREST_TREE_LEVELS : [])
       .map(function (l) {
-        return '<span class="tf-sp">' + l.icon + (l.atMin > 0 ? '≥' + l.atMin + '分' : '&lt;' + (FOREST_TREE_LEVELS[1] ? FOREST_TREE_LEVELS[1].atMin : 10) + '分') + '</span>';
+        return '<b class="tf-sp">' + l.icon + (l.atMin > 0 ? '≥' + l.atMin + '分' : '&lt;' + (FOREST_TREE_LEVELS[1] ? FOREST_TREE_LEVELS[1].atMin : 10) + '分') + '</b>';
       })
       .join('');
 
     el.innerHTML =
-      '<div class="tree-forest-title">🌲 我的森林<span class="tf-acc">累计 ' +
+      '<div class="s3-fhead"><h4>🌲 我的森林</h4><span>累计 ' +
       treeCount + ' 棵 · ' + fmtTomatoNum(totalPomos) + ' 🍅</span></div>' +
-      '<div class="tf-species-line"><span class="tf-acc">时长决定种出什么</span>' + spLegend +
-      '<span class="tf-acc">满 60 分钟一次收 ' + (FOREST_TREES_MAX > 1 ? '2~' + FOREST_TREES_MAX : '1') + ' 棵</span></div>' +
-      '<div class="tf-today">今日：<b>' + todayHtml + '</b><span class="tf-acc">' + todayAcc + '</span></div>' +
-      '<div class="tf-next">' +
+      '<div class="s3-fspec">时长决定种出什么 ' + spLegend +
+      '<em>满 60 分钟一次收 ' + (FOREST_TREES_MAX > 1 ? '2~' + FOREST_TREES_MAX : '1') + ' 棵</em></div>' +
+      '<div class="s3-ftoday">今日：<b>' + todayHtml + '</b><span>' + todayAcc + '</span></div>' +
+      '<div class="s3-fnext">' +
       (next
         ? '下一片：<b>' + escapeHtml(next.label) + '</b> 还差 ' + (next.trees - treeCount) + ' 棵'
         : '🎉 全部森林成就已达成 · 累计专注 ' + escapeHtml(fmtDurMin(minSum))) +
       '</div>' +
-      '<div class="fs-wins">' + winHtml + '</div>' +
-      '<div class="fs-grid' + (isYear ? ' is-year' : '') + '" data-terra="' + terra + '">' + cells + '</div>' +
-      '<div class="tf-chips">' + msHtml + '</div>';
+      '<div class="s3-fwin fs-wins">' + winHtml + '</div>' +
+      '<div class="s3-fgrid fs-grid' + (isYear ? ' is-year' : '') + '" data-terra="' + terra + '">' + cells + '</div>' +
+      '<div class="s3-fchips tf-chips">' + msHtml + '</div>';
   }
 
   /* 接管：包装 01e5 的原实现。原函数仍在（删掉本文件即回退到旧面板），

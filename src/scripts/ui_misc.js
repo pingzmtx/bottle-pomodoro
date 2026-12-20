@@ -134,6 +134,8 @@ function renderQualityStack(SC) {
       _qc.innerHTML =
         '<div style="text-align:center;color:var(--text-light);font-size:var(--fs-body);padding:40px 0;">暂无数据</div>';
     } else {
+      /* ECharts（Apache-2.0）：完成质量堆叠柱；失败/折叠未展开用下面手写兜底 */
+      if (typeof ecQuality === 'function' && ecQuality(SC, _qc)) return;
       _qc.innerHTML =
         '<div class="q7-row">' +
         SC.day7
@@ -569,7 +571,9 @@ function renderRankTrendChart(SC) {
         SC.rankData.stars +
         ' ⭐</span>' +
         '</div>';
-      _rb.innerHTML = header + svg;
+      /* ECharts（Apache-2.0）：上分趋势折线 + 段位参考线；失败/折叠未展开 → 手写 header + SVG */
+      if (!(typeof ecRankTrend === 'function' && ecRankTrend(_rb, header, points, _tierLine, minVal, maxVal, svg)))
+        _rb.innerHTML = header + svg;
     }
   }
   /* 专注段数：努力积分 + 分段难度 */
@@ -626,6 +630,8 @@ function renderDurDistribution(SC) {
   if (_dc) {
     const labels = ['<15分', '15-25分', '25-35分', '35+分'];
     const max = Math.max.apply(null, SC.durBuckets.concat([1]));
+    /* ECharts（Apache-2.0）：画得成就清容器重画；失败/折叠未展开则保留下面的手写兜底 */
+    if (typeof ecDur === 'function' && ecDur(SC, _dc)) return;
     _dc.innerHTML =
       '<div style="display:flex;align-items:flex-end;height:130px;gap:var(--sp-8);justify-content:center;">' +
       SC.durBuckets
@@ -656,6 +662,8 @@ function renderWeek8Chart(SC) {
         })
         .concat([1])
     );
+    /* ECharts（Apache-2.0）：每周节奏柱；失败/折叠未展开用下面手写兜底 */
+    if (typeof ecWeek8 === 'function' && ecWeek8(SC, _w8)) return;
     _w8.innerHTML =
       '<div class="w8-row">' +
       SC.week8

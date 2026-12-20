@@ -120,18 +120,26 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // config.js 单独走 network-first：它要能被随时改动，落到下面 cache-first 会永远读旧值
-  if (url.pathname.slice(-10) === '/config.js') {
+  // config.js / update.json 走 network-first：它们要能被随时改动/发公告，
+  // 落到下面 cache-first 会永远读旧值（远程更新公告最多滞后一个缓存周期）。
+  // 缓存键去掉查询串（?t= 时间戳只用于绕过浏览器缓存，不是不同资源）。
+  const isLiveJson = url.pathname.slice(-10) === '/config.js' || url.pathname.slice(-12) === '/update.json';
+  if (isLiveJson) {
     e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const key = new Request(url.origin + url.pathname);
       try {
         const fresh = await fetch(req, { cache: 'no-cache' });
-        const cache = await caches.open(CACHE);
-        cache.put(req, fresh.clone());
+        if (fresh && fresh.status === 200 && fresh.type === 'basic') cache.put(key, fresh.clone());
         return fresh;
       } catch (err) {
-        const cache = await caches.open(CACHE);
-        return (await cache.match(req)) || new Response('window.TF_CONFIG=window.TF_CONFIG||{};',
-          { headers: { 'Content-Type': 'application/javascript' } });
+        const hit = await cache.match(key);
+        if (hit) return hit;
+        if (url.pathname.slice(-10) === '/config.js') {
+          return new Response('window.TF_CONFIG=window.TF_CONFIG||{};',
+            { headers: { 'Content-Type': 'application/javascript' } });
+        }
+        return new Response('', { status: 504 });
       }
     })());
     return;

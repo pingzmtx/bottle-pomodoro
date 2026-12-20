@@ -211,6 +211,22 @@
                · 交流论坛 → 用户自建的外部站点（外站，只能 http），地址的真源在
                  scripts/ui_forum.js 的 FORUM_URL，这里同样只写动作名，不写 URL。
                两处都不抄 URL：改域名那天只有一处要改。 -->
+        <div class="setting-row" data-act="remoteCheckUpdate" style="cursor:pointer">
+          <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">🔄</span>
+          <div class="setting-label">检查更新
+            <div class="setting-desc">当前版本 <span id="aboutVersion">2026.12.20.6</span> · 连网检查新版本</div>
+          </div>
+          <span style="flex-shrink:0; color:var(--text-light); font-size:var(--fs-title); line-height:1">›</span>
+        </div>
+
+        <div class="setting-row" data-act="remoteOpenNotices" style="cursor:pointer">
+          <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">📢</span>
+          <div class="setting-label">更新公告
+            <div class="setting-desc">开发者发布的最新消息与版本说明</div>
+          </div>
+          <span style="flex-shrink:0; color:var(--text-light); font-size:var(--fs-title); line-height:1">›</span>
+        </div>
+
         <div class="setting-row" data-act="openForum" style="cursor:pointer">
           <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">💬</span>
           <div class="setting-label">交流论坛
@@ -308,7 +324,7 @@
        改成 opacity:0.85 + 独立的 --text-light（对比度 4.6:1，过 WCAG AA 小字线）。 -->
   <div data-page-node-id="lDPZLRg1P1lrGM9aXIUdIB" class="app-foot" style="text-align:center; font-size:var(--fs-caption); line-height:1.7; color:var(--text-light); opacity:0.85; padding:var(--sp-14) var(--sp-16) var(--sp-4); user-select:none"><!--pnid:Qzrn6uDwCcbQryw38NWx6S-->
     🍅 番茄专注 · 由 B 站「瓶子满天星」制作 · © 2026 · 基于 MIT 协议开源
-    <br><!--ver-tag-->构建版本 <span id="buildVer">—</span>
+    <br><!--ver-tag-->当前版本 <span id="buildVer">—</span>
   </div>
 </main>
 

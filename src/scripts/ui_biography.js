@@ -316,7 +316,11 @@ function renderBioSection() {
     const g = appData.diaries[d] && appData.diaries[d].gratitude;
     return g && Array.isArray(g.items) && g.items.some(function (x) { return String(x || '').trim(); });
   });
-  if (!list.length && !_hasProgress && !_hasGratitude) {
+  /* 只写了新「📔 今日日记」（心情 / 标签 / 条目）而没写进步、感恩、旧传记时，这一块也要出来 */
+  const _hasTodayDiary = Object.keys(appData.diaries || {}).some(function (k) {
+    return typeof diaryHasContent === 'function' && diaryHasContent(appData.diaries[k]);
+  });
+  if (!list.length && !_hasProgress && !_hasGratitude && !_hasTodayDiary) {
     mainBox.style.display = 'none';
     return;
   }
@@ -363,6 +367,16 @@ function renderBioSection() {
     if (fb.sleepTime || fb.wakeTime) {
       segs.push('😴 睡眠：' + (fb.sleepTime || '—') + ' 睡 / ' + (fb.wakeTime || '—') + ' 起');
     }
+    /* 📔 今日日记（2026-12）：只写了心情/条目、没写复盘的日期，原来在这张卡上整条消失 */
+    const mt = diaryMoodText(d.mood);
+    if (mt) segs.push('😊 心情：' + mt);
+    const tg = (Array.isArray(d.tags) ? d.tags : []).map(function (x) { return diaryTodayTag(x); }).filter(Boolean);
+    if (tg.length) segs.push('🏷️ 标签：' + tg.join(' '));
+    const en = (Array.isArray(d.entries) ? d.entries : []).map(function (x) {
+      const t = String((x && x.text) || '').trim();
+      return t ? ((x.t ? String(x.t) + ' ' : '') + t) : '';
+    }).filter(Boolean);
+    if (en.length) segs.push('📔 今日日记：' + en.join(' / '));
     if (segs.length) diaryItems.push({ source: 'diary', date: date, title: '日记', text: segs.join('\n'), bioIndex: -1 });
   });
   let pool = bioItems.concat(progItems).concat(gratItems);

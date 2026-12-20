@@ -1017,3 +1017,27 @@ body.kb-open .bottom-nav { display: none; }
   #addTodoModal .ats-card { margin: 0 var(--sp-8); }
   #addTodoModal .ats-sec { padding-left: var(--sp-12); padding-right: var(--sp-12); }
 }
+
+/* ---------- 远程检查更新 / 更新公告（ui_remote_update.js） ---------- */
+.remote-update-modal, .remote-notice-modal { max-width: 420px; }
+.remote-update-body, .remote-notice-list {
+  max-height: 60vh;
+  overflow-y: auto;
+  text-align: left;
+  font-size: var(--fs-body);
+  color: var(--text);
+  line-height: 1.7;
+}
+.remote-update-line { font-size: var(--fs-caption); color: var(--text-light); margin-bottom: var(--sp-6); }
+.remote-update-line b { color: var(--primary-ink); }
+.remote-update-sub { font-size: var(--fs-caption); font-weight: var(--fw-bold); color: var(--text); margin: var(--sp-10) 0 var(--sp-4); }
+.remote-update-list { margin: 0; padding-left: var(--sp-20); color: var(--text-light); font-size: var(--fs-caption); line-height: 1.7; }
+.remote-update-list li { margin-bottom: var(--sp-4); }
+.remote-notice-item { padding: var(--sp-10) 0; border-bottom: 1px solid var(--hairline); }
+.remote-notice-item:last-child { border-bottom: 0; }
+.remote-notice-title { font-size: var(--fs-title); font-weight: var(--fw-bold); color: var(--text); }
+.remote-notice-date { font-size: var(--fs-micro); color: var(--text-light); margin: var(--sp-2) 0 var(--sp-6); }
+.remote-notice-content { font-size: var(--fs-caption); color: var(--text-light); line-height: 1.7; word-break: break-word; }
+.remote-notice-content b { color: var(--text); }
+.remote-notice-link { margin-top: var(--sp-8); }
+.remote-modal-btns { justify-content: center; margin-top: var(--sp-12); }

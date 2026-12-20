@@ -30,6 +30,13 @@
       ],
       "note": "成就表 88→64 重排的一次性迁移标记。首次运行清孤儿 id，并在有历史记录时静默补记已达成项（不推送、不写传记）。"
     },
+    "archive": {
+      "owner": "archive_data",
+      "writers": [
+        "archive_data"
+      ],
+      "note": "档案子页数据（profiles/records/settings）惰性初始化在 archive_data.js，默认空库；导出/导入由 backup_zip.js 遍历 appData 全键自动完成。"
+    },
     "bioBackfillDone": {
       "owner": "engine_data",
       "writers": [
@@ -56,8 +63,7 @@
     "biographies": {
       "owner": "engine_data",
       "writers": [
-        "engine_data",
-        "engine_immersive"
+        "engine_data"
       ],
       "note": "传记条目（番茄树成长故事）"
     },
@@ -81,11 +87,20 @@
     "diaries": {
       "owner": "ui_addrecord",
       "writers": [
+        "engine_data",
+        "sync",
         "ui_addrecord",
-        "ui_biography",
-        "sync"
+        "ui_biography"
       ],
-      "note": "日记"
+      "note": "日记（含 📔 今日日记 的 mood/tags/entries；ui_diary_today 是「只写心情/标签/条目」的写入口）"
+    },
+    "diaryTags": {
+      "owner": "ui_diary_today",
+      "writers": [
+        "engine_data",
+        "ui_diary_today"
+      ],
+      "note": "日记标签库（今日日记「＋ 标签」管理：点选/新增/删除）"
     },
     "enhSettings": {
       "owner": "ui_timerpanel",
@@ -143,17 +158,17 @@
       "owner": "ui_habit",
       "writers": [
         "engine_data",
-        "ui_habit",
-        "sync"
+        "sync",
+        "ui_habit"
       ],
       "note": "习惯分类（展开的文件夹）"
     },
     "habitLogs": {
       "owner": "ui_habit",
       "writers": [
+        "engine_data",
         "sync",
-        "sync_p2p_payload",
-        "ui_habit"
+        "sync_p2p_payload"
       ],
       "note": "打卡日志 {habitId: [YYYY-MM-DD,...]}。本机 key 是 h.id（30+ 处 UI 在读），只在负载里换成习惯 uid；写入口是 ui_habit 的打卡/取消，同步侧只做并集落地。"
     },
@@ -161,9 +176,9 @@
       "owner": "ui_habit",
       "writers": [
         "engine_data",
-        "ui_habit",
         "sync",
-        "sync_p2p_payload"
+        "sync_p2p_payload",
+        "ui_habit"
       ],
       "note": "习惯跳过日 { habitId: ['YYYY-MM-DD', ...] }。Loop 的 `-` 语义：这天既不加分也不减分、不算破链。与 habitLogs 分开存 —— 跳过不是打卡，混进日志会让「打了几个」虚高。写入口只有 _habitSetSkip 一处。"
     },
@@ -228,8 +243,8 @@
       "owner": "engine_data",
       "writers": [
         "engine_data",
-        "ui_lifegoal",
-        "sync"
+        "sync",
+        "ui_lifegoal"
       ],
       "note": "人生领域（健康/事业/关系/成长，四条固定）。首次进目标页时自动补齐，之后只读。"
     },
@@ -244,8 +259,7 @@
       "owner": "engine_data",
       "writers": [
         "engine_data",
-        "ui_lifegoal",
-        "ui_goal_io"
+        "ui_lifegoal"
       ],
       "note": "目标排序（uid 数组，不是 id）。单独存而不是放 sortIndex：筛选态拖拽时只合并可见段，不会打乱隐藏段。★ 五期修过一个 bug：迁移代码原来拿 g.id 比 uid，每次启动都把这张表清空。"
     },
@@ -253,9 +267,8 @@
       "owner": "engine_data",
       "writers": [
         "engine_data",
-        "ui_lifegoal",
         "sync",
-        "ui_goal_phase"
+        "ui_lifegoal"
       ],
       "note": "人生目标（年/月/愿望）。进度**不存**在这里，由 goal_progress.js 现算 —— 存了就会出现卡片和复盘两套数字。01eF 只写 status / checkpoints / lastReviewedAt（收尾与季度检查点）。"
     },
@@ -265,11 +278,7 @@
         "engine_data",
         "sync",
         "ui_goal_phase",
-        "ui_lifegoal",
-        "ui_goal_io",
-        "ui_goal_detail",
-        "ui_goal_training",
-        "engine_day_rollover"
+        "ui_lifegoal"
       ],
       "note": "训练阶段表（v4.0）。非 draft 阶段进 plan 分母、draft 不进；log 是唯一打卡账本，doneDays/restDays/currentDayNo 等派生量不存、由 goal_phases.js 现算。 写入者：ui_goal_phase（阶段开/停/清空/编辑）、ui_goal_io（导入落库）、ui_lifegoal（删目标的级联与撤销）、ui_goal_detail / ui_goal_training（打卡账本）。"
     },
@@ -280,6 +289,13 @@
         "ui_lifereview_year"
       ],
       "note": "年初寄语 { '2026': '……' }，在九向弹层底部编辑，只在目标页出现，不参与任何统计。"
+    },
+    "lifeYearReward": {
+      "owner": "ui_goal_verdict",
+      "writers": [
+        "ui_goal_verdict"
+      ],
+      "note": "年度全部目标完成奖励领取记录 { '2026': { at, txId } }，每年只发一次"
     },
     "lifeYearTheme": {
       "owner": "engine_data",
@@ -304,6 +320,13 @@
       ],
       "note": "（待补：这个域是什么？给未来的自己留一句）"
     },
+    "metaAt": {
+      "owner": "engine_data",
+      "writers": [
+        "engine_data"
+      ],
+      "note": "「某一块数据最后一次真被改动」的时间戳旁表 {域键: ms}。只在内容指纹（_canon）变了、落盘前才打戳；同步按它做整块 LWW（远端更新 → 整块覆盖，顶层浅合并保留本地独有键）。本身不参与同步，是推导出来的旁证。"
+    },
     "mustDoFromPrev": {
       "owner": "engine_tree_rank",
       "writers": [
@@ -317,13 +340,6 @@
         "engine_data"
       ],
       "note": "（待补：这个域是什么？给未来的自己留一句）"
-    },
-    "metaAt": {
-      "owner": "engine_data",
-      "writers": [
-        "engine_data"
-      ],
-      "note": "「某一块数据最后一次真被改动」的时间戳旁表 {域键: ms}。只在内容指纹（_canon）变了、落盘前才打戳；同步按它做整块 LWW（远端更新 → 整块覆盖，顶层浅合并保留本地独有键）。本身不参与同步，是推导出来的旁证。"
     },
     "mustDoUI": {
       "owner": "ui_timerpanel",
@@ -416,8 +432,8 @@
       "owner": "engine_data",
       "writers": [
         "engine_data",
-        "ui_lifereview",
-        "sync"
+        "sync",
+        "ui_lifereview"
       ],
       "note": "复盘（三期 + 五期周复盘）。存的是**当时的快照**（pct/measured/habitPct），不是目标本身 —— 以后改目标、删目标，历史数字不能变。周复盘（cadence:week）只有 focus/next 两句话，不分领域、快照为空。"
     },
@@ -433,8 +449,8 @@
       "owner": "ui_tree",
       "writers": [
         "engine_data",
-        "ui_tree",
-        "sync"
+        "sync",
+        "ui_tree"
       ],
       "note": "自我奖励愿望清单（自己给自己设的兑换项）"
     },
@@ -542,7 +558,8 @@
         "engine_tree_shop",
         "journey_渐进解锁",
         "ui_misc",
-        "ui_tree"
+        "ui_tree",
+        "ui_tree_growth"
       ],
       "note": "番茄树养成 / 金币 / 商店经济（金币写入口已收敛到 coinEarn/coinSpend，见 ADR #5）"
     },
@@ -590,8 +607,8 @@
       "owner": "engine_data",
       "writers": [
         "engine_data",
-        "ui_lifecycle",
-        "sync"
+        "sync",
+        "ui_lifecycle"
       ],
       "note": "本周重点（二期）。刻意不进 todos：塞进去会牵连日历、时间块、统计的口径。按 weekKey（ISO 周）归组，不按日期，跨年那一周也不会裂开。"
     },
@@ -606,8 +623,8 @@
     "wishes": {
       "owner": "engine_data",
       "writers": [
-        "ui_lifewish",
-        "sync"
+        "sync",
+        "ui_lifewish"
       ],
       "note": "人生愿望清单（Bucket List）。★ 刻意不参与任何进度计算：不进九宫格、不进进度一览、没有完成率。写 30 条实现 3 条，那 3 条是成就，不是 10%。也没有截止日期/分类/优先级 —— 一加就变成第四个待办列表。"
     },
@@ -617,13 +634,6 @@
         "ui_worry"
       ],
       "note": "烦恼瓶：{balls:[{rot,dx,dy}], sealed:[{n,t}], sound}。只存纸团的视觉参数，从不存用户写的文字 —— 这是它相对日记的全部价值，不要在这里加 text/content 字段。"
-    },
-    "lifeYearReward": {
-      "owner": "ui_goal_verdict",
-      "writers": [
-        "ui_goal_verdict"
-      ],
-      "note": "年度全部目标完成奖励领取记录 { '2026': { at, txId } }，每年只发一次"
     }
   }
 }

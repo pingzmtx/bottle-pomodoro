@@ -1,0 +1,97 @@
+classDiagram
+    class ArchiveProfile {
+      +String id
+      +String kind
+      +String name
+      +String unit
+      +String cat
+      +String color
+      +String icon
+      +String agg
+      +String freq
+      +String chart
+      +String desc
+      +Array dims
+      +String createdAt
+      +String archivedAt
+      +Boolean pin
+      +Number order
+    }
+    class ArchiveRecord {
+      +String id
+      +String pid
+      +String date
+      +Object vals
+      +String note
+    }
+    class ArchiveSettings {
+      +Number weekStart
+      +Number decimals
+      +Boolean goalFeedback
+      +Boolean seedDemo
+      +Boolean migratedFromLegacy
+    }
+    class ArchiveStore {
+      +Object state
+      +ensureArchiveData() Object
+      +archiveLoad() Object
+      +archiveSave() void
+      +archiveMigrateLegacy() void
+      +archiveUpsertProfile(p ArchiveProfile) void
+      +archiveDeleteProfile(id String) void
+      +archiveUpsertRecord(r ArchiveRecord) void
+      +archiveDeleteRecords(ids Array) void
+    }
+    class EchartsBridge {
+      +Object EC_MAP
+      +ecOK() Boolean
+      +ecVar(name String, fallback String) String
+      +ecTheme() Object
+      +ecDrop(key String) void
+      +ecChart(key String, el Element) Object
+      +ecSize(el Element, defH Number) Boolean
+      +ecLineArea(key String, el Element, labels Array, data Array, color String, opt Object) Boolean
+      +ecBar(key String, el Element, cats Array, series Array, opt Object) Boolean
+      +ecHeatmap(key String, el Element, x Array, y Array, data Array, opt Object) Boolean
+      +ecPaintArea(key String, el Element, labels Array, data Array, color String, opt Object, fallbackFn Function) Boolean
+    }
+    class ArchiveCharts {
+      +renderProfileTrend(pid String, el Element) Boolean
+      +renderProfileBar(pid String, el Element) Boolean
+      +renderArchiveHeatmap(pid String, el Element) Boolean
+      +disposeAll() void
+    }
+    class ArchiveUI {
+      +openArchive() void
+      +closeArchive() void
+      +switchArchiveTab(tab String) void
+      +renderArchiveHome() void
+      +renderArchiveStats() void
+      +renderArchiveRecords() void
+      +archiveCreateProfile() void
+      +archiveEditProfile(id String) void
+      +archiveAddRecord(pid String) void
+      +archiveHandleAct(act String, args Array) void
+    }
+    class StatsChartRepair {
+      +refreshStatCharts() void
+      +onBlockToggle(e Event) void
+      +onThemeChange() void
+      +onResize() void
+    }
+    class BackupPipe {
+      +_backupCollectBackup() Object
+      +normalizeBackupData(data Object) void
+      +_backupMergeShard(src Object, ctx Object, stats Object) Object
+    }
+
+    ArchiveStore *-- ArchiveProfile : profiles
+    ArchiveStore *-- ArchiveRecord : records
+    ArchiveStore *-- ArchiveSettings : settings
+    ArchiveUI --> ArchiveStore : CRUD / saveData
+    ArchiveUI --> ArchiveCharts : render
+    ArchiveCharts --> EchartsBridge : ecLineArea/ecBar/ecHeatmap/ecDrop
+    StatsChartRepair --> EchartsBridge : ecDrop
+    StatsChartRepair ..> ArchiveUI : 独立修复统计页
+    BackupPipe --> ArchiveStore : appData.archive 自动进出
+    EchartsBridge <.. ArchiveUI : ecPaintArea 兜底回调

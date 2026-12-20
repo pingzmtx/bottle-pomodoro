@@ -261,18 +261,11 @@ function startNewSeason(si) {
   UIFX.renderRankSystem();
   if (hadSeason) UIFX.showRankFeedback('🎊 新赛季开始！段位已重置，起始星数:' + newStars);
 }
-/* 超额星分段递减（0~6 个 1:1，6~12 每2个1⭐，12+ 每4个1⭐，硬顶10）：超额越多星越多，重度用户不被封顶 */
+/* 超额星线性：超出今日目标后每多 1 个🍅 +1⭐（半个🍅累计，满 1 个才结 1⭐），每天上限 10⭐ */
 function calcExcessStars(ex) {
   ex = Math.max(0, ex || 0);
-  let s = 0,
-    r = ex;
   /* 超额点数每满 1 点才结算 1 星（向下取整）：半个番茄 0.5 点不产生 0.5 星，星星恒为整数 */
-  s += Math.floor(Math.min(r, 6));
-  r -= Math.min(r, 6);
-  s += Math.floor(Math.min(r, 6) / 2);
-  r -= Math.min(r, 6);
-  s += Math.floor(Math.min(r, 8) / 4);
-  return Math.min(s, 10);
+  return Math.min(10, Math.floor(ex));
 }
 function onPomodoroCompleteRank() {
   const rs = appData.rankSystem;
@@ -299,16 +292,17 @@ function onPomodoroCompleteRank() {
   const volHave = rs.dailyTask.volumeBonus || 0;
   const volNew = volumeBonusShould() - volHave;
   const roundBase = rs.dailyTask.roundBase || 0;
-  /* roundGot 只统计「超额星」：爆发星 / 赌注星也计入 starsGainedToday，需剔除，否则会少发超额星。
-     爆发实际发放为 14 档 +2⭐ / 10 档 +1⭐（见下方 burst 发放处），剔除值必须与之一致。 */
+  /* roundGot 只统计「超额星」：爆发星 / 赌注星 / 连胜星也计入 starsGainedToday，需剔除，
+     否则会少发超额星。爆发实际发放为 10 档 +1⭐ 与 14 档 +2⭐（两段可同时命中，共 +3⭐），
+     剔除值必须与之一致。 */
   const _bstBurst = rs.dailyTask.burst
-    ? rs.dailyTask.burst.includes(14)
-      ? 2
-      : rs.dailyTask.burst.includes(10)
-        ? 1
-        : 0
+    ? (rs.dailyTask.burst.includes(10) ? 1 : 0) + (rs.dailyTask.burst.includes(14) ? 2 : 0)
     : 0;
-  const _bstBet = rs.dailyTask.boosted && rs.dailyTask.boosted.claimed ? 5 : 0;
+  const _bstBet = rs.dailyTask.boosted && rs.dailyTask.boosted.claimed
+    ? (getBetTier(rs.dailyTask.boosted.level) || { reward: 5 }).reward
+    : 0;
+  /* 连胜星当天已发进 starsGainedToday（claimDate === today → 1⭐），算超额前必须剔除 */
+  const _bstStreak = rs.streak && rs.streak.claimDate === today ? 1 : 0;
   /* 完成今日任务奖励：按目标难度给星（目标4→1⭐、8→2⭐、12→3⭐），每天一次 */
   let doneNew = 0;
   if (todayFull >= target && !rs.dailyTask.doneRewarded) {
@@ -326,6 +320,7 @@ function onPomodoroCompleteRank() {
       _bstBurst -
       _bstBet -
       _bstDone -
+      _bstStreak -
       (rs.dailyTask.extToday || 0)
   );
   const roundShould = calcExcessStars(excess);

@@ -253,19 +253,20 @@
   if (typeof lifePhaseEditBatchToggle === 'function') lifePhaseEditBatchToggle();
   if (typeof lifePhaseEditBatchType === 'function') lifePhaseEditBatchType('text');
   if (typeof lifePhaseEditBatchField === 'function') lifePhaseEditBatchField('title', '看网课第 # 节');
-  /* R9：按重复规则选天（interval 从第 2 天起每隔 1 天 → 命中第 2–6 天） */
+  /* R9：按重复规则选天（interval 从第 2 天起每隔 1 天 = 中间空 1 天 → 命中第 2、4、6 天） */
   if (typeof lifePhaseEditBatchRuleMode === 'function') lifePhaseEditBatchRuleMode('interval');
   if (typeof lifePhaseEditBatchRuleFrom === 'function') lifePhaseEditBatchRuleFrom(2);
   if (typeof lifePhaseEditBatchRuleIv === 'function') lifePhaseEditBatchRuleIv(1);
   if (typeof lifePhaseEditBatchNum === 'function') lifePhaseEditBatchNum('startNo', 1);
   var iBody = document.getElementById('lifePhaseEditBody');
-  ok('I2a 规则实时预览：将写入第 2–6 天（共 5 天）', !!iBody && String(iBody.textContent || '').indexOf('将写入第 2、3、4、5、6 天（共 5 天）') >= 0,
+  ok('I2a 规则实时预览：将写入第 2、4、6 天（共 3 天）', !!iBody && String(iBody.textContent || '').indexOf('将写入第 2、4、6 天（共 3 天）') >= 0,
     iBody ? String(iBody.textContent).slice(0, 200) : '');
   if (typeof lifePhaseEditBatchApply === 'function') lifePhaseEditBatchApply();
   var bDays = (_phEdit && _phEdit.days) || [];
-  ok('I2 批量按规则写入第 2–6 天，标题按 # 递增', bDays.length === 6
-    && bDays[0].tasks.length === 1 && bDays[1].tasks.length === 2 && bDays[2].tasks.length === 2 && bDays[5].tasks.length === 2
-    && bDays[1].tasks[1].title === '看网课第 1 节' && bDays[2].tasks[1].title === '看网课第 2 节' && bDays[5].tasks[1].title === '看网课第 5 节',
+  ok('I2 批量按规则写入第 2、4、6 天，标题按 # 递增', bDays.length === 6
+    && bDays[0].tasks.length === 1 && bDays[1].tasks.length === 2 && bDays[2].tasks.length === 1 && bDays[3].tasks.length === 2
+    && bDays[4].tasks.length === 1 && bDays[5].tasks.length === 2
+    && bDays[1].tasks[1].title === '看网课第 1 节' && bDays[3].tasks[1].title === '看网课第 2 节' && bDays[5].tasks[1].title === '看网课第 3 节',
     JSON.stringify(bDays.map(function (d) { return d.tasks.map(function (x) { return x.title; }); })));
   if (typeof lifePhaseEditBatchToggle === 'function') lifePhaseEditBatchToggle();
   if (typeof lifePhaseEditBatchMode === 'function') lifePhaseEditBatchMode('copy');
@@ -276,8 +277,8 @@
   if (typeof lifePhaseEditBatchRuleIv === 'function') lifePhaseEditBatchRuleIv(6);
   if (typeof lifePhaseEditBatchApply === 'function') lifePhaseEditBatchApply();
   var cDays = (_phEdit && _phEdit.days) || [];
-  ok('I3 复制第 3 天到第 5 天（含批量加的那条编号 2）', cDays[4].tasks.length === 4
-    && cDays[4].tasks[2].title === '读第 3 课' && cDays[4].tasks[3].title === '看网课第 2 节' && cDays[5].tasks.length === 2,
+  ok('I3 复制第 3 天到第 5 天（只复制 1 条）', cDays[4].tasks.length === 2
+    && cDays[4].tasks[1].title === '读第 3 课' && cDays[5].tasks.length === 2,
     JSON.stringify(cDays.map(function (d) { return d.tasks.length; })));
   var iBodyPre = document.getElementById('lifePhaseEditBody');
   ok('I4a 工具按钮是「批量删除任务」（不是删天）', !!iBodyPre
@@ -292,16 +293,16 @@
     iBodySel ? String(iBodySel.textContent || '').slice(0, 120) : '');
   if (typeof lifePhaseEditSelTask === 'function') {
     lifePhaseEditSelTask(1, 0); lifePhaseEditSelTask(1, 1);
-    lifePhaseEditSelTask(4, 2); lifePhaseEditSelTask(4, 3);
-    lifePhaseEditSelTask(5, 1); lifePhaseEditSelTask(5, 1); /* 点两下 = 取消勾选 */
+    lifePhaseEditSelTask(5, 0); lifePhaseEditSelTask(5, 1);
+    lifePhaseEditSelTask(3, 1); lifePhaseEditSelTask(3, 1); /* 点两下 = 取消勾选 */
   }
-  ok('I4c 跨天勾 4 条任务（第 2 天 2 条 + 第 5 天最后 2 条），再点一下可取消',
+  ok('I4c 跨天勾 4 条任务（第 2 天 2 条 + 第 6 天 2 条），再点一下可取消',
     String((document.getElementById('lifePhaseEditBody') || {}).textContent || '').indexOf('已选 4 条任务') >= 0,
     String((document.getElementById('lifePhaseEditBody') || {}).textContent || '').slice(0, 120));
   if (typeof lifePhaseEditDeleteSelected === 'function') lifePhaseEditDeleteSelected();
   var dDays = (_phEdit && _phEdit.days) || [];
-  ok('I4 多选删除 4 条任务：天数仍是 6 天，第 2 天变 0 项、第 5 天剩 2 项（未保存前阶段未动）',
-    dDays.length === 6 && dDays[1].tasks.length === 0 && dDays[4].tasks.length === 2 && dDays[5].tasks.length === 2
+  ok('I4 多选删除 4 条任务：天数仍是 6 天，第 2、6 天变 0 项、第 4 天剩 2 项（未保存前阶段未动）',
+    dDays.length === 6 && dDays[1].tasks.length === 0 && dDays[3].tasks.length === 2 && dDays[5].tasks.length === 0
     && appData.lifePhases.filter(function (x) { return x.id === pg2.id; })[0].days[1].tasks.length === 1,
     JSON.stringify(dDays.map(function (d) { return d.tasks.length; })));
   if (typeof lifePhaseEditSelAll === 'function') { lifePhaseEditSelAll(); lifePhaseEditSelAll(); }
@@ -310,8 +311,8 @@
   if (typeof lifePhaseSaveEdit === 'function') lifePhaseSaveEdit();
   var savedP = appData.lifePhases.filter(function (x) { return x.id === pg2.id; })[0] || {};
   var savedTaskN = (savedP.days || []).reduce(function (n, d) { return n + ((d && d.tasks) || []).length; }, 0);
-  ok('I5 保存后：仍 6 天、总任务从 13 变 9（删了 4 条任务）',
-    (savedP.days || []).length === 6 && savedP.totalDays === 6 && savedTaskN === 9 && savedP.days[1].tasks.length === 0,
+  ok('I5 保存后：仍 6 天、总任务从 10 变 6（删了 4 条任务）',
+    (savedP.days || []).length === 6 && savedP.totalDays === 6 && savedTaskN === 6 && savedP.days[1].tasks.length === 0,
     JSON.stringify([savedP.totalDays, savedTaskN]));
   if (typeof closeLifePhaseEditModal === 'function') closeLifePhaseEditModal();
 

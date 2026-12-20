@@ -158,32 +158,18 @@ function renderDailyFocusSummary(dateStr) {
   else if (poms >= 1) advise = '起步了！连续是上瘾的关键，保持住 🎯';
   else advise = '状态不错，满血开工 🌟';
   const dtxt = isToday ? '今日专注总结' : ds.slice(0, 4) + '年' + ds.slice(5) + ' 专注总结';
+  const fmtN = function (v) { return String(v); };
+  const sub = pomoMin !== focusMin
+    ? '<em class="jr-stat-sub">🍅 折算 ' + fmtDurMin(pomoMin) + '</em>'
+    : '';
   box.innerHTML =
-    '<div class="week-chart" style="margin:0;"><h3>📖 ' +
-    dtxt +
-    '</h3>' +
-    '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-8);margin-bottom:var(--sp-10);">' +
-    '<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-input);padding:var(--sp-8);text-align:center;"><div style="font-size:var(--fs-sub);font-weight:900;color: var(--primary-ink);">' +
-    fmtTomatoNum(poms) +
-    '</div><div style="font-size:var(--fs-caption);color:var(--text-light);">🍅 番茄</div></div>' +
-    '<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-input);padding:var(--sp-8);text-align:center;"><div style="font-size:var(--fs-sub);font-weight:900;color: var(--blue-ink);">' +
-    fmtDurMin(focusMin) +
-    '</div><div style="font-size:var(--fs-caption);color:var(--text-light);">⏱️ 专注时长</div>' +
-    (pomoMin !== focusMin
-      ? '<div style="font-size:var(--fs-caption);color:var(--text-light);">🍅 折算 ' + fmtDurMin(pomoMin) + '</div>'
-      : '') +
+    '<div class="jr-stats">' +
+    '<div class="jr-stat"><b>' + fmtTomatoNum(poms) + '</b><div class="jr-stat-l">🍅 番茄</div></div>' +
+    '<div class="jr-stat"><b>' + fmtDurMin(focusMin) + '</b><div class="jr-stat-l">⏱️ 专注时长</div>' + sub + '</div>' +
+    '<div class="jr-stat"><b>' + doneTodos + '</b><div class="jr-stat-l">✅ 完成任务</div></div>' +
+    '<div class="jr-stat"><b>' + intN + '</b><div class="jr-stat-l">🔔 打断次数</div></div>' +
     '</div>' +
-    '<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-input);padding:var(--sp-8);text-align:center;"><div style="font-size:var(--fs-sub);font-weight:900;color: var(--green-ink);">' +
-    doneTodos +
-    '</div><div style="font-size:var(--fs-caption);color:var(--text-light);">✅ 完成任务</div></div>' +
-    '<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-input);padding:var(--sp-8);text-align:center;"><div style="font-size:var(--fs-sub);font-weight:900;color: var(--yellow-ink);">' +
-    intN +
-    '</div><div style="font-size:var(--fs-caption);color:var(--text-light);">🔔 打断次数</div></div>' +
-    '</div>' +
-    '<div style="font-size:var(--fs-body);color:var(--text);background:var(--card);border-left:4px solid var(--primary);padding:var(--sp-8) var(--sp-12);border-radius:var(--radius-sm);">💡 建议：' +
-    advise +
-    '</div>' +
-    '</div>';
+    '<div class="jr-advice">💡 建议：' + advise + '</div>';
 }
 /* [瓶子专注 · 作者 瓶子满天星 · ©2026 · MIT] */
 /* ===== renderStats 区块拆分 =====
@@ -192,7 +178,7 @@ function renderDailyFocusSummary(dateStr) {
 function renderStatsEmpty() {
     let _emptyHtml =
       '<div style="text-align:center;padding:36px var(--sp-10);color:var(--text-light);font-size:var(--fs-title);line-height:1.8;">📊 还没有专注记录<br>完成第一个番茄后，这里会出现统计图表</div>';
-    ['trendChart', 'trendLegend', 'moodChart'].forEach(function (id) {
+    ['trendChart', 'trendLegend'].forEach(function (id) {
       let el = document.getElementById(id);
       if (el) el.innerHTML = _emptyHtml;
     });
@@ -400,7 +386,48 @@ function renderTrendChart(day7) {
           '<title>' + full + '</title>' + dayOnly + '</text>';
       });
       tSvg += '</svg>';
-      trendEl.innerHTML = tSvg;
+      /* ECharts（Apache-2.0）：近7天趋势（完整/半个/专注分钟右轴/打断）；失败或折叠未展开用手写兜底。
+         外部图例 #trendLegend 保留不动，颜色与这里一致。 */
+      let _ec = false;
+      try {
+        if (typeof ecChart === 'function' && typeof ecTheme === 'function') {
+          const T = ecTheme();
+          const _c = ecChart('trendChart', trendEl);
+          if (_c) {
+            const _mk = function (key, data, color, yIdx, dash) {
+              return {
+                name: key, type: 'line', data: data, smooth: 0.25, symbol: 'circle', symbolSize: 5,
+                yAxisIndex: yIdx || 0, connectNulls: false,
+                lineStyle: { width: 2.2, color: color, type: dash || 'solid' },
+                itemStyle: { color: color }
+              };
+            };
+            _c.setOption({
+              animationDuration: 420, backgroundColor: 'transparent',
+              textStyle: { color: T.text },
+              grid: { left: 30, right: 34, top: 14, bottom: 24 },
+              tooltip: { trigger: 'axis', backgroundColor: T.tipBg, borderWidth: 0, textStyle: { color: '#fff', fontSize: 12 }, confine: true },
+              xAxis: { type: 'category', data: trendData.map(function (d) { return d.label; }), boundaryGap: false,
+                axisLine: { lineStyle: { color: T.axis } }, axisTick: { show: false }, axisLabel: { color: T.text, fontSize: 10, hideOverlap: true } },
+              yAxis: [
+                { type: 'value', min: 0, name: '🍅', nameTextStyle: { color: T.text, fontSize: 10 }, splitLine: { lineStyle: { color: T.grid, type: 'dashed' } }, axisLabel: { color: T.text, fontSize: 10 } },
+                { type: 'value', min: 0, name: '分', nameTextStyle: { color: T.text, fontSize: 10 }, splitLine: { show: false }, axisLabel: { color: T.text, fontSize: 10 } }
+              ],
+              series: [
+                _mk('完整', trendData.map(function (d) { return d.full; }), ecVar('--c-full', T.green)),
+                _mk('半个', trendData.map(function (d) { return d.half; }), ecVar('--c-half', T.yellow), 0, 'dashed'),
+                _mk('专注分钟', trendData.map(function (d) { return d.minutes; }), ecVar('--c-min', T.primary), 1, 'dotted'),
+                _mk('打断', trendData.map(function (d) { return d.interrupts; }), ecVar('--c-int', T.red), 0, 'dashed')
+              ]
+            }, true);
+            /* trendChart 容器有 overflow-x:auto，ECharts 首次量宽会停在 100px；
+               显式按容器实际宽度 resize，避免曲线被压扁。 */
+            try { _c.resize({ width: trendEl.clientWidth, height: trendEl.clientHeight }); } catch (e) { if (window.__silent) window.__silent(e, 'echarts:trendResize'); }
+            _ec = true;
+          }
+        }
+      } catch (e) { if (window.__silent) window.__silent(e, 'echarts:trend'); }
+      if (!_ec) trendEl.innerHTML = tSvg;
       // 图例按实际线型渲染，保证和曲线对得上
       let legendEl = document.getElementById('trendLegend');
       if (legendEl) {
@@ -517,8 +544,16 @@ function renderPeriodHeatmap(SC) {
     }
     let hcEl = document.getElementById('heatmapContainer');
     if (!hcEl) return;
-    hcEl.style.display = 'grid';
-    hcEl.innerHTML = heatHtml;
+    /* ECharts（Apache-2.0）：时段热力图；失败/折叠未展开用下面手写兜底 */
+    let _ec = false;
+    try {
+      if (typeof ecHeatmap === 'function') {
+        const _hd = [];
+        for (let wd = 0; wd < 7; wd++) for (let p = 0; p < 4; p++) _hd.push([p, wd, heatData[wd][p] || 0]);
+        _ec = ecHeatmap('heatmapContainer', hcEl, periods, weekdays.map(function (w) { return '周' + w; }), _hd, { left: 34, bottom: 22 });
+      }
+    } catch (e) { if (window.__silent) window.__silent(e, 'echarts:heatmap'); }
+    if (!_ec) { hcEl.style.display = 'grid'; hcEl.innerHTML = heatHtml; }
     /* 口径说明：不写清楚的话，用户会以为是全历史数据，
        然后困惑"我明明三千个番茄，怎么格子里只有 20"。 */
     const noteEl = document.getElementById('heatmapNote');
@@ -539,102 +574,8 @@ function renderPeriodHeatmap(SC) {
 }
 
 function renderMoodBlock(mood7) {
-    // 身心状态折线图
-    const moodDays = mood7;
-    /* 身心摘要：近7天各维度均值 + 首个/末个对比趋势 */
-    (function () {
-      const msEl = document.getElementById('moodSummary');
-      if (!msEl) return;
-      const _avg = function (key) {
-        const v = moodDays
-          .filter(function (m) {
-            return m[key] != null;
-          })
-          .map(function (m) {
-            return m[key];
-          });
-        return v.length
-          ? Math.round(
-              (v.reduce(function (a, b) {
-                return a + b;
-              }, 0) /
-                v.length) *
-                10
-            ) / 10
-          : null;
-      };
-      const _trend = function (key) {
-        const arr = moodDays
-          .filter(function (m) {
-            return m[key] != null;
-          })
-          .map(function (m) {
-            return m[key];
-          });
-        if (arr.length < 2) return null;
-        const a = arr[0],
-          b = arr[arr.length - 1];
-        return b > a ? '↑' : b < a ? '↓' : '→';
-      };
-      const dims = [
-        ['sleep', '😴 睡眠', _avg('sleep'), _trend('sleep')],
-        ['mental', '🧠 精神', _avg('mental'), _trend('mental')],
-        ['energy', '🔋 电量', _avg('energy'), _trend('energy')],
-        ['pleasure', '😊 愉悦', _avg('pleasure'), _trend('pleasure')]
-      ];
-      let h = '';
-      dims.forEach(function (d) {
-        if (d[2] == null) return;
-        const tc = d[3] === '↑' ? 'var(--green)' : d[3] === '↓' ? 'var(--primary)' : 'var(--text-light)';
-        h +=
-          '<span style="display:inline-flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-8);border-radius:var(--radius-md);background:var(--card);border:1px solid var(--border);">' +
-          d[1] +
-          ' ' +
-          d[2] +
-          '<b style="color:' +
-          tc +
-          ';">' +
-          d[3] +
-          '</b></span>';
-      });
-      msEl.innerHTML = h || '';
-    })();
-    const mc = document.getElementById('moodChart');
-    const W = mc.clientWidth || 300,
-      H = 160,
-      pad = 20;
-    const colors = {
-      sleep: 'var(--c-sleep)',
-      mental: 'var(--c-mental)',
-      energy: 'var(--c-energy)',
-      pleasure: 'var(--c-pleasure)'
-    };
-    const dashes = { sleep: 'dash-long', mental: 'dash-dot', energy: 'dash-dashdot', pleasure: '' };
-    const keys = ['sleep', 'mental', 'energy', 'pleasure'];
-    let svg = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}">`;
-    keys.forEach(key => {
-      const pts = moodDays
-        .map((d, i) => {
-          if (d[key] == null) return null;
-          const x = pad + (i * (W - pad * 2)) / (moodDays.length - 1);
-          const y = H - pad - ((d[key] - 1) / 9) * (H - pad * 2);
-          return { x, y };
-        })
-        .filter(p => p);
-      if (pts.length > 1) {
-        const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
-        svg += `<path d="${path}" fill="none" stroke="${colors[key]}" stroke-width="2" class="${dashes[key]}"/>`;
-      }
-      pts.forEach(p => {
-        svg += `<circle cx="${p.x}" cy="${p.y}" r="4" fill="${colors[key]}" stroke="var(--card)" stroke-width="1.5"/>`;
-      });
-    });
-    moodDays.forEach((d, i) => {
-      const x = pad + (i * (W - pad * 2)) / (moodDays.length - 1);
-      svg += `<text x="${x}" y="${H - 4}" text-anchor="middle" style="font-size:var(--fs-caption);font-weight:600" fill="var(--text-light)">${d.label}</text>`;
-    });
-    svg += '</svg>';
-    mc.innerHTML = svg;
+  /* 旧「🧠 身心状态趋势」折线已并入 🧠 情绪与身心 面板（ui_mood.js）：只画面板 */
+  try { if (typeof renderMoodPanel === 'function') renderMoodPanel(); } catch (e) { if (window.__silent) window.__silent(e, '01e7:moodPanel'); }
 }
 
 function renderStats() {
@@ -686,6 +627,8 @@ function renderStats() {
   if (!appData.records || appData.records.length === 0) {
     renderStatsEmpty();
     renderTreeSection(); /* 周/月简报砍掉 */
+    /* 情绪面板的数据来自日记（不是番茄记录）：一个番茄都没做过，心情照样要画出来 */
+    if (typeof renderMoodPanel === 'function') renderMoodPanel();
   } else {
     /* 近7天趋势折线图（SVG）已拆至 renderTrendChart(day7) */
     renderTrendChart(SC.day7);

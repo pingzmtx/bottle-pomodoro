@@ -377,10 +377,11 @@ eq('匹配 monthly 31 号在 2 月落到月末', P.todoRepeatMatches({ mode: 'mo
 eq('匹配 monthly 31 号在 4 月底(30)也命中', P.todoRepeatMatches({ mode: 'monthly', dom: 31 }, '2026-04-30'), true);
 eq('匹配 monthly 30 号在 31 天月当天命中', P.todoRepeatMatches({ mode: 'monthly', dom: 30 }, '2026-10-30'), true);
 eq('匹配 monthly 30 号超长同样收口到月末', P.todoRepeatMatches({ mode: 'monthly', dom: 30 }, '2026-02-28'), true);
-/* ★ interval 锚点：从锚点起每 N 天，不是"从今天起每 N 天" */
+/* ★ interval 锚点：「每隔 N 天」= 中间空 N 天，命中日期差 N+1 天（不是 N 天） */
 eq('匹配 interval 2 锚点日命中', P.todoRepeatMatches({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-11'), true);
-eq('匹配 interval 2 隔天不命中', P.todoRepeatMatches({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-12'), false);
-eq('匹配 interval 2 两天后命中', P.todoRepeatMatches({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-13'), true);
+eq('匹配 interval 2 隔一天不命中', P.todoRepeatMatches({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-12'), false);
+eq('匹配 interval 2 隔两天命中（锚点 +3）', P.todoRepeatMatches({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-14'), true);
+eq('匹配 interval 2 第 3 天不命中（不是 +2）', P.todoRepeatMatches({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-13'), false);
 eq('匹配 interval 锚点之前不命中', P.todoRepeatMatches({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-09'), false);
 eq('匹配 非法规则不命中', P.todoRepeatMatches(null, '2026-10-11'), false);
 
@@ -390,8 +391,8 @@ eq('next daily 含当天', P.nextTodoRepeatDate({ mode: 'daily' }, '2026-10-11',
 eq('next weekdays 周日 → 次日周一', P.nextTodoRepeatDate({ mode: 'weekdays' }, '2026-10-11', false), '2026-10-12');
 eq('next weekly [一] 周日 → 次日周一', P.nextTodoRepeatDate({ mode: 'weekly', weekdays: [1] }, '2026-10-11', false), '2026-10-12');
 eq('next monthly 31 号', P.nextTodoRepeatDate({ mode: 'monthly', dom: 31 }, '2026-10-11', false), '2026-10-31');
-eq('next interval 锚点起每2天', P.nextTodoRepeatDate({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-11', false), '2026-10-13');
-eq('next interval 无锚点则锚在 from 当天', P.nextTodoRepeatDate({ mode: 'interval', interval: 3 }, '2026-10-11', false), '2026-10-14');
+eq('next interval 锚点起隔2天（锚点+3）', P.nextTodoRepeatDate({ mode: 'interval', interval: 2, anchor: '2026-10-11' }, '2026-10-11', false), '2026-10-14');
+eq('next interval 无锚点则锚在 from 当天（隔3天 → +4）', P.nextTodoRepeatDate({ mode: 'interval', interval: 3 }, '2026-10-11', false), '2026-10-15');
 eq('next 非法规则 → null', P.nextTodoRepeatDate({ mode: 'nope' }, '2026-10-11', false), null);
 eq('next 垃圾日期 → null', P.nextTodoRepeatDate({ mode: 'daily' }, '??', false), null);
 /* 幂等：同一规则连算两次结果一致（复位逻辑靠这个做闸门） */
@@ -534,7 +535,7 @@ eq('label daily', P.todoRepeatLabel({ mode: 'daily' }), '每天');
 eq('label weekdays', P.todoRepeatLabel({ mode: 'weekdays' }), '工作日');
 eq('label weekly 多选按序', P.todoRepeatLabel({ mode: 'weekly', weekdays: [3, 1, 5] }), '每周一、三、五');
 eq('label monthly', P.todoRepeatLabel({ mode: 'monthly', dom: 31 }), '每月31日');
-eq('label interval', P.todoRepeatLabel({ mode: 'interval', interval: 2 }), '每2天');
+eq('label interval', P.todoRepeatLabel({ mode: 'interval', interval: 2 }), '隔2天');
 eq('label 非法 → 空串(不是 undefined)', P.todoRepeatLabel(null), '');
 
 /* —— 专注记录 CSV 表格（唯一定义处：recordsCsvTable）——
@@ -1380,6 +1381,37 @@ eq('diaryOverviewParts planSnapshot 不算缺省字段',
 ok('clipText 超长补省略号', P.clipText('一二三四五', 3) === '一二三…' && P.clipText('ab', 3) === 'ab');
 eq('diaryFieldAt 任一层缺失返回 undefined', P.diaryFieldAt({ a: 1 }, 'b.c'), undefined);
 
+/* —— 日记「📔 今日日记」：mood / tags / entries（2026-12）—— */
+eq('diaryMoodLevel 1~5 原样', [1, 2, 3, 4, 5].map(P.diaryMoodLevel).join(','), '1,2,3,4,5');
+eq('diaryMoodLevel 字符串数字也认', P.diaryMoodLevel('4'), 4);
+eq('diaryMoodLevel 缺省/0/越界 → 0（= 没记，不补默认值）',
+  [undefined, null, 0, 9, -1, 'x'].map(P.diaryMoodLevel).join(','), '0,0,0,0,0,0');
+eq('diaryMoodEmoji 有值给 emoji、没记给空串',
+  P.diaryMoodEmoji(5) + '|' + P.diaryMoodEmoji(0), '🤩|');
+eq('diaryMoodText 有值给「emoji + 中文名」、没记给空串',
+  P.diaryMoodText(1) + '|' + P.diaryMoodText(undefined), '😞 低落|');
+eq('diaryEntriesText 非数组 / 空数组且没心情 → 空串',
+  P.diaryEntriesText(null, 0, 20) + '|' + P.diaryEntriesText([], 0, 20), '|');
+eq('diaryEntriesText 只有心情没条目 → 只出心情',
+  P.diaryEntriesText([], 2, 20), '😕 有点累');
+eq('diaryEntriesText 只有条目没心情 → 「N 条 · 时间 摘要」',
+  P.diaryEntriesText([{ t: '08:12', text: '早读有点困' }], 0, 20), '1 条 · 08:12 早读有点困');
+eq('diaryEntriesText 条目没时间戳 → 不留前导空格',
+  P.diaryEntriesText([{ t: '', text: '随手一记' }], 0, 20), '1 条 · 随手一记');
+eq('diaryEntriesText 首条是字符串/脏对象 → 不吐 [object Object]',
+  P.diaryEntriesText(['裸字符串'], 0, 20), '1 条');
+eq('diaryEntriesText 摘要按 clip 截断（时间也算在摘要里）',
+  P.diaryEntriesText([{ t: '09:00', text: '一二三四五六七八九十' }], 0, 8), '1 条 · 09:00 一二…');
+eq('diaryListText 元素是对象时取它的 text（不是 [object Object]）',
+  P.diaryListText([{ t: '08:00', text: ' 甲 ' }, { text: null }, null, '乙'], 10), '甲 · 乙');
+eq('diaryListText 非数组 → 空串', P.diaryListText('写错了形状', 10), '');
+eq('diaryOverviewParts 只写 tags 的那天也有行（不会被当空日记）',
+  P.diaryOverviewParts({ tags: ['#专注'] }).rows[0].label, '🏷️ 标签');
+eq('diaryOverviewParts 只有 entries（无 mood）也成行',
+  P.diaryOverviewParts({ entries: [{ t: '20:00', text: '晚安' }] }).rows[0].text, '1 条 · 20:00 晚安');
+eq('diaryOverviewParts mood / tags / entries 都进 rows、不进 extra',
+  P.diaryOverviewParts({ mood: 3, tags: ['#专注'], entries: [{ t: '07:00', text: 'x' }] }).extra.length, 0);
+
 /* —— 计划「排期快照」：历史那天的预计块不能依赖会被删掉的对象 —— */
 eq('todoMainDateOf 取 remindAt 的日期', P.todoMainDateOf({ remindAt: '2026-10-16 18:28' }), '2026-10-16');
 eq('todoMainDateOf 无 remindAt 时用 estEnd', P.todoMainDateOf({ estEnd: '2026-10-15 20:00' }), '2026-10-15');
@@ -1492,9 +1524,16 @@ eq('diaryListText 非数组 → 空（老数据 gratitude 是字符串也不炸�
 eq('日记载体不是对象 → 全空', P.diaryOverviewParts('坏数据').rows.length, 0);
 eq('未登记字段是数字/布尔也照样显示',
   P.diaryOverviewParts({ moodScore: 8 }).extra[0].text, '8');
-eq('未登记字段是空数组 → 不显示', P.diaryOverviewParts({ tags: [] }).extra.length, 0);
+eq('未登记字段是空数组 → 不显示', P.diaryOverviewParts({ labels: [] }).extra.length, 0);
 eq('未登记字段是字符串数组 → 用 · 连接',
-  P.diaryOverviewParts({ tags: [' 甲 ', '', '乙'] }).extra[0].text, '甲 · 乙');
+  P.diaryOverviewParts({ labels: [' 甲 ', '', '乙'] }).extra[0].text, '甲 · 乙');
+/* tags / entries / mood 自 2026-12 起是**登记字段**（📔 今日日记）：走 rows，不许再落进 extra */
+eq('tags 已登记 → 进 rows（🏷️ 标签），不再当未登记字段',
+  P.diaryOverviewParts({ tags: ['#专注', '#熬夜'] }).rows[0].text, '#专注 · #熬夜');
+eq('entries 对象数组 → 「N 条 · 心情 · 首条摘要」，不许吐 [object Object]',
+  P.diaryOverviewParts({ mood: 4, entries: [{ t: '08:12', text: '早读有点困' }] }).rows[0].text,
+  '1 条 · 🙂 不错 · 08:12 早读有点困');
+eq('只写心情也成行（entries 空）', P.diaryOverviewParts({ mood: 5 }).rows[0].text, '🤩 开心');
 eq('未登记字段是 null → 跳过', P.diaryOverviewParts({ note: null }).extra.length, 0);
 eq('反馈写成"today"时用 🌙 前缀',
   P.diaryOverviewParts({ feedback: { sleepTime: '01:10', sleepDay: 'today' } }).feedback.indexOf('🌙') === 0, true);
@@ -2035,7 +2074,8 @@ eq('成长点·today 是脏值 → 0（不抛错）',
   eq('间隔·打卡日自己一定算该做', P.habitDueOn(h, '2026-09-04', {}, logs), true);
   eq('间隔·打卡之间的空档不虚增该做日', P.habitDueOn(h, '2026-09-05', {}, logs), false);
   var st = P.habitStats(h, logs, '2026-10-05', 30);
-  eq('间隔·30 天窗口内 8 次打卡 / 10 个该做点 → 80%', st.rate, 0.8);
+  /* 每隔 3 天 = 中间空 3 天（日期差 4）；每 3 天打一次比要求更勤，窗口内 8 次打卡 / 9 个该做点（含 10-02 一个漏点） */
+  eq('间隔·30 天窗口内 8 次打卡 / 9 个该做点 → 88.9%', st.rate, 8 / 9);
   eq('间隔·连续 = 10（含窗口外的）', st.cur, 10);
   eq('间隔·漏一次只少一天连续，不是清零',
     P.habitCurrentStreak(['2026-09-01', '2026-09-04', '2026-09-13'], '2026-09-14', h), 1);

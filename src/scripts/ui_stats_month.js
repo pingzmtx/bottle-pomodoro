@@ -4,7 +4,7 @@
  * 职责：月度/年度统计（年选择器、逐月表、逐年统计）、专注传记文案与里程碑（bioText / bioTotalPomos / 回填）
  * 症状：月度统计空白 · 年份切不了 · 年度数字对不上
  * 归位：2026-11-14 由 ui_stats.js 按域拆出（拆分前同一文件，行为未变）
- * 函数索引（TOC）：renderMonthlyStat/yrYearNum/yrMapYearNum/yrMapAnchorDate/yrMapShift/statYearsList/statYearPomoMap/openYearPicker/renderYearPickGrid/pickStatYear/renderYearlyStat/renderYearMonthTable（+10 更多）
+ * 函数索引（TOC）：renderMonthlyStat/yrYearNum/yrMapYearNum/yrMapAnchorDate/yrMapShift/statYearsList/statYearPomoMap/openYearPicker/renderYearPickGrid/pickStatYear/renderYearlyStat/renderYearMonthTable（+11 更多）
  * ============================================================ */
 
 function renderMonthlyStat() {
@@ -24,7 +24,10 @@ function renderMonthlyStat() {
     } else if (i % 3 === 0 || i === dims - 1) return c.m + 1 + '-' + (i + 1);
     return null;
   };
-  el.innerHTML = buildAreaChartSvg(data, { yMax: yMax, labelFn: labelFn });
+  /* ECharts 收口：隐藏/失败由 ecPaintArea 回收僵尸实例后回调写手写 SVG（ecDrop 在其内部先调） */
+  const _labels = data.map(function (_, i) { return labelFn(i) || ''; });
+  if (typeof ecPaintArea === 'function') ecPaintArea('monStatBox', el, _labels, data.slice(), ecVar('--primary-ink', '#8B5CF6'), { labelInterval: dims > 20 ? 4 : 2 }, function () { el.innerHTML = buildAreaChartSvg(data, { yMax: yMax, labelFn: labelFn }); });
+  else { if (typeof ecDrop === 'function') ecDrop('monStatBox'); el.innerHTML = buildAreaChartSvg(data, { yMax: yMax, labelFn: labelFn }); }
   /* 摘要：番茄/时长/日均/活跃 + 与上月对比 */
   const pm = monthStats(c.y, c.m - 1 < 0 ? 11 : c.m - 1);
   const delta = pm.min > 0 ? Math.round(((st.min - pm.min) / pm.min) * 100) : st.min > 0 ? '(上月无记录)' : '';
@@ -166,7 +169,10 @@ function renderYearlyStat() {
   const labelFn = function (i) {
     return i % 2 === 0 || i === 11 ? i + 1 + '月' : null;
   };
-  el.innerHTML = buildAreaChartSvg(data, { yMax: yMax, labelFn: labelFn });
+  /* ECharts 收口：隐藏/失败由 ecPaintArea 回收僵尸实例后回调写手写 SVG（ecDrop 在其内部先调） */
+  const _labels = data.map(function (_, i) { return labelFn(i) || ''; });
+  if (typeof ecPaintArea === 'function') ecPaintArea('yrStatBox', el, _labels, data.slice(), ecVar('--primary-ink', '#8B5CF6'), { labelInterval: 1 }, function () { el.innerHTML = buildAreaChartSvg(data, { yMax: yMax, labelFn: labelFn }); });
+  else { if (typeof ecDrop === 'function') ecDrop('yrStatBox'); el.innerHTML = buildAreaChartSvg(data, { yMax: yMax, labelFn: labelFn }); }
   /* 摘要 */
   const total = ms.reduce(function (s, m) {
     return s + m.min;
@@ -688,3 +694,12 @@ function bioInitFlags() {
 /* 2026-11-14：停用「每天/每周自动新增」的传记（用户明确要求）。
    函数体完整保留（含里程碑规则），改这一行即可恢复；历史数据一条不删，
    只是不再进列表（见 renderBioSection 里 bioItems 的过滤）。 */
+
+/* 统计页可见性重绘：折叠展开 / 切回 data tab / 换肤 / resize 后调用。
+   仅在容器可见时重画，避免隐藏期间又一次把兜底 SVG 写进 ECharts 容器。 */
+function refreshStatCharts() {
+  var m = document.getElementById('monStatBox');
+  var y = document.getElementById('yrStatBox');
+  if (m && m.offsetParent !== null) renderMonthlyStat();
+  if (y && y.offsetParent !== null) renderYearlyStat();
+}

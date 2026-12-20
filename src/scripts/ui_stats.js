@@ -41,7 +41,6 @@ function ensureBlockAnalysis() {
     ['weekCompareBox', 'week', '周对比'],
     ['statsTrend', 'trend', '趋势'],
     ['heatmapBox', 'heat', '热力'],
-    ['moodBox', 'mood', '身心'],
     ['qualityBox', 'quality', '质量'],
     ['durBox', 'dur', '时长'],
     ['week8Box', 'week8', '节奏'],
@@ -153,7 +152,7 @@ function renderStatsJumpNav(SC) {
        空跳转比没有更糟。要恢复板块时，两处一起加回来。 */
     ['durBox', '⏱ 时长', '专注时长分布'],
     ['qualityBox', '🍅 质量', '番茄完成质量（完整率/中断）'],
-    ['moodBox', '🧠 身心', '身心状态（睡眠/精神/电量）'],
+    ['moodHome', '🧠 身心', '情绪与身心（心情 / 标签 / 反馈 / 身心趋势）'],
     ['heatmapBox', '🕐 热力', '24 小时专注热力图'],
     ['statsTrend', '📈 趋势', '近 7 天趋势'],
     ['weekCompareBox', '⚖️ 周对比', '本周 vs 上周'],

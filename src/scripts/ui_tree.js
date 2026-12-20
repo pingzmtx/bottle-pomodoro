@@ -2,7 +2,7 @@
 /* ============================================================
  * 01e5 · 番茄树/商店/成长渲染域 ｜症状：树/商店界面不刷新 · 天气道具点了没反应
  * 由 engine_ui.js 按渲染域拆出（可回退）
- * 函数索引（TOC）：renderTreeShopWeather/renderTreeShopProp/renderTreeShopFun/renderTreeShop/_nextSelfRewardId/addSelfReward/claimSelfReward/removeSelfReward/switchShopTab/initShopWheel/openCoinLedger/renderCoinLedger（+40 更多）
+ * 函数索引（TOC）：renderTreeShopWeather/renderTreeShopProp/renderTreeShopFun/renderTreeShop/_nextSelfRewardId/addSelfReward/claimSelfReward/removeSelfReward/switchShopTab/initShopWheel/openCoinLedger/renderCoinLedger（+39 更多）
  * ============================================================ */
 function renderTreeShopWeather(tr) {
   /* () 已拆自 renderTreeShop：场景天气 区块原样搬移 */
@@ -1239,8 +1239,8 @@ function renderTreeSpeciesPicker() {
         '</span>' +
         (unlocked
           ? planted
-            ? '<span style="font-size:var(--fs-tiny);color: var(--green-ink);">🌱' + stage.emoji + '</span>'
-            : '<span style="font-size:var(--fs-tiny);color:var(--text-light);">点我查看</span>'
+            ? '<span style="font-size:var(--fs-tiny);color: var(--nf-gold);">🌱' + stage.emoji + '</span>'
+            : '<span style="font-size:var(--fs-tiny);color:var(--nf-mute);">点我查看</span>'
           : ' 🔒') +
         '</div>';
     }
@@ -1613,202 +1613,6 @@ function renderTreeUnlockNotice(mlEl, points) {
   }
 }
 
-function renderTreeGrowthMeta() {
-  const points = appData.tree.points;
-  const species = appData.tree.species || 'tomato';
-  const stages = getCurrentTreeStages();
-  const stage = getTreeStage(points);
-  const nextStage = stages.find(s => s.min > points);
-  const title = getTreeTitle(appData.tree.peakPoints || 0);
-  const album = ensureTreeAlbum();
-  /* 树种图鉴：5 棵树各自的 9 阶收集 */
-  renderSpeciesAlbum();
-  /* 陪伴开关状态：当前树种===陪伴树种时勾选，小树阶段(40🍅)以下或枯死时禁用 */
-  const cb = document.getElementById('treeCompanionToggle');
-  if (cb) {
-    const canCompanion = (appData.tree.points || 0) >= 40 && !appData.tree.dead;
-    cb.checked = !appData.tree.dead && (appData.tree.timerTreeSpecies || '') === species;
-    cb.disabled = !canCompanion;
-    const lbl = document.getElementById('treeCompanionLabel');
-    if (lbl) {
-      lbl.style.opacity = canCompanion ? '1' : '0.5';
-      lbl.title = appData.tree.dead
-        ? '树已枯死，重种或复活后才能开启陪伴'
-        : canCompanion
-          ? '勾选后这棵树会去计时页陪伴你'
-          : '需要进化到小树(40🍅)才能开启陪伴';
-    }
-  }
-  /* 树龄（陪伴天数）：长线主轴，先于年轮画。
-     跨周年时顺带结一次「年度回顾」（幂等：同一年只写一条）。 */
-  renderTreeAgeLine();
-  checkTreeAnnual();
-  /* 年轮（满级后无限成长目标） */
-  const stars = getEternalStars(points);
-  const esEl = document.getElementById('treeEternalStars');
-  if (esEl) {
-    if (stars > 0) {
-      esEl.style.display = '';
-      esEl.innerHTML = treeEternalStarsHtml(stars); /* 年轮 HTML 构建提顶层 helper */
-    } else {
-      esEl.style.display = 'none';
-    }
-  }
-  /* 封树成林入口 + 林地（超长线收藏：养到「永恒树心」后可以封存，开启新的一代） */
-  renderTreeSealBtn();
-  renderTreeGrove();
-  renderTreeLifeLog();
-  /* 浇水按钮 + 露珠徽章 */
-  const today = getTodayStr();
-  const wb = document.getElementById('treeWaterBtn');
-  if (wb) {
-    if (appData.tree.dead) {
-      wb.textContent = '🥀 已枯死';
-      wb.disabled = true;
-      wb.classList.add('done');
-    } else {
-      /* 复活/重种后必须把 disabled 复位：只置 true 不置 false，
-         会让按钮在同一会话里永远点不动（刷新才恢复）——「复活后无法浇水」的真因 */
-      wb.disabled = false;
-      const watered = appData.tree.lastWaterDate === today;
-      wb.textContent = watered ? '💧 今日已浇' : '💧 浇水';
-      wb.classList.toggle('done', watered);
-    }
-  }
-  const dc = document.getElementById('treeDewCount');
-  if (dc)
-    dc.innerHTML =
-      '<b>💧 露珠徽章 ×' +
-      (appData.tree.dewBadges || 0) +
-      '</b>' +
-      (appData.tree.waterStreak ? ' · 连续浇水 ' + appData.tree.waterStreak + ' 天' : '');
-  /* 每日任务条（自动发放，显示进度） */
-  const dt = checkTreeDailyTasks();
-  const taskEl = document.getElementById('treeDailyTasks');
-  if (taskEl) {
-    const waterDone = appData.tree.lastWaterDate === today;
-    const full1Done = countTomatoPoints(today) >= 1;
-    const ptsDone = countTomatoPoints(today) >= 3;
-    const rw = (dt && dt.rewarded) || [];
-    const mk = function (done, label, rewarded) {
-      return (
-        '<span class="tree-task' +
-        (done ? ' done' : '') +
-        '"' +
-        (rewarded ? ' title="已领奖"' : ' title="完成可得 ' + COIN_DAILYTASK_REWARD + ' 金币"') +
-        '>' +
-        (done ? (rewarded ? '✅' : '🟢') : '⬜') +
-        ' ' +
-        label +
-        ' <b class="tree-task-coin' + (rewarded ? ' got' : '') + '">+' + COIN_DAILYTASK_REWARD + '🪙</b>' +
-        '</span>'
-      );
-    };
-    taskEl.innerHTML =
-      '<div class="tree-task-title">📋 树每日任务</div><div class="tree-task-row">' +
-      mk(waterDone, '浇水', rw.includes('water')) +
-      mk(full1Done, '1个番茄', rw.includes('full1')) +
-      mk(ptsDone, '3个番茄', rw.includes('pts3')) +
-      '</div>';
-  }
-  /* 进度 + 里程碑刻度（25%/50%/75%） */
-  /* 进度 + 里程碑刻度（25%/50%/75%）· 三分支文案计算提 calcTreeProgressText */
-  const _prog = calcTreeProgressText(points, stage, nextStage, appData.tree.dead, appData.tree.deadDate, stars);
-  const progressText = _prog.progressText;
-  const pct = _prog.pct;
-  const tp = document.getElementById('treeProgress');
-  if (tp) tp.textContent = progressText;
-  const tpf = document.getElementById('treeProgressFill');
-  if (tpf) tpf.style.width = pct + '%';
-  /* 枯死操作区显示 */
-  const deadActions = document.getElementById('treeDeadActions');
-  if (deadActions) deadActions.style.display = appData.tree.dead ? 'block' : 'none';
-  /* 进度条 25/50/75 刻度 */
-  const wrap = document.querySelector('.tree-progress-wrap');
-  if (wrap) {
-    wrap.querySelectorAll('.tree-tick').forEach(function (t) {
-      t.remove();
-    });
-    [25, 50, 75].forEach(function (q) {
-      const tk = document.createElement('div');
-      tk.className = 'tree-tick';
-      tk.style.left = q + '%';
-      wrap.appendChild(tk);
-    });
-  }
-  /* 果实区域：纯展示，每进化一个阶段获得1个🍅 */
-  const fruitDisplay = document.getElementById('treeFruitDisplay');
-  if (fruitDisplay) {
-    const fc = appData.tree.fruitCount || 0;
-    if (fc > 0) {
-      fruitDisplay.innerHTML =
-        '<span class="tree-fruit-icon">🍅</span><span class="tree-fruit-count">x' +
-        fc +
-        '</span><span style="font-size:var(--fs-title);color:var(--text-light);margin-left:var(--sp-4);">每进化一阶段+1</span>';
-    } else {
-      fruitDisplay.innerHTML = '<div class="tree-fruit-empty">累计种出40个🍅番茄时您的树可以到计时界面陪伴你哦</div>';
-    }
-  }
-  /* 成长图鉴：9 阶段收集进度 */
-  const grid = document.getElementById('treeAlbumGrid');
-  if (grid) {
-    grid.innerHTML = stages
-      .map(function (s, i) {
-        const lit = album.includes(i + 1);
-        return (
-          '<div class="tree-album-cell' +
-          (lit ? ' lit' : '') +
-          '" title="' +
-          (lit ? '' : '未解锁 ') +
-          s.name +
-          '">' +
-          s.emoji +
-          '</div>'
-        );
-      })
-      .join('');
-  }
-  const ap = document.getElementById('treeAlbumProgress');
-  if (ap) ap.textContent = album.length + '/9';
-  const af = document.getElementById('treeAlbumFill');
-  if (af) af.style.width = Math.min(100, (album.length / 9) * 100) + '%';
-  const at = document.getElementById('treeAlbumTip');
-  if (at) at.textContent = album.length >= 9 ? '🎉 已达成「万物园丁」成就！' : '集齐 9 个成长阶段点亮全部格子';
-  /* 里程碑历史 */
-  const mlEl = document.getElementById('treeMilestoneList');
-  if (mlEl) {
-    const milestones = appData.tree.milestones || [];
-    if (milestones.length > 0) {
-      const recent = milestones.slice(-5).reverse();
-      let mlHtml =
-        '<div class="tml-header" onclick="var b=this.nextElementSibling;b.classList.toggle(\'show\');">📜 进化记录（' +
-        milestones.length +
-        '次）</div>';
-      mlHtml += '<div class="tml-body">';
-      recent.forEach(function (m) {
-        mlHtml +=
-          '<div class="tree-milestone-entry"><span>' +
-          m.emoji +
-          ' ' +
-          m.stage +
-          '</span><span>' +
-          m.date +
-          '</span></div>';
-      });
-      mlHtml += '</div>';
-      mlEl.innerHTML = mlHtml;
-    } else {
-      mlEl.innerHTML = '';
-    }
-  }
-  /* 解锁通知（串行解锁：预告下一棵树）· 提 renderTreeUnlockNotice */
-  renderTreeUnlockNotice(mlEl, points);
-  /* 打开树页时先刷新连续天数快照，断连横幅才不会误报 / 才不会不消失 */
-  snapshotStreakHistory();
-  renderStreakBreakBanner();
-  renderGrowthBuffBar();
-  renderForestPanel();
-}
 /* 森林成长面板 —— 借鉴 Forest「把专注种成一片森林」的长期心智：
    每天一片地、地里按**番茄**种树，攒的是「林子有多密」，而不是「一棵树有多大」。
    树的口径 / 里程碑 / 展示窗口全在 pure_core.js，
@@ -1898,7 +1702,7 @@ function renderTreeSection() {
      次数由 records 派生，先同步再画 —— 否则补记/删记录/改类型后这里会显示过期值。 */
   syncLotteryCount();
   const lcEl = document.getElementById('treeLotteryCount');
-  if (lcEl) lcEl.textContent = '×' + (appData.tree.lotteryCount || 0);
+  if (lcEl) lcEl.textContent = '×' + (appData.tree.lotteryCount || 0) + ' 次机会';
   const lbEl = document.getElementById('treeLotteryBtn');
   if (lbEl) lbEl.classList.toggle('disabled', (appData.tree.lotteryCount || 0) <= 0);
   /* 神秘际遇：展开时刷新任务状态 */

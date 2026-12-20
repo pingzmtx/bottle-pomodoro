@@ -469,8 +469,12 @@ eq('91. 每周日（开始日 2026-12-14 周一）→ 第 7、14、21、28 天',
   B.lifeBatchPickDays({ mode: 'weekly', weekdays: [7] }, 30, '2026-12-14'), [7, 14, 21, 28]);
 eq('92. 工作日 → 跳过周末',
   B.lifeBatchPickDays({ mode: 'weekdays' }, 10, '2026-12-14'), [1, 2, 3, 4, 5, 8, 9, 10]);
-eq('93. 每隔 7 天、从第 7 天起（anchor=第 7 天日期）→ 第 7、14、21、28 天',
-  B.lifeBatchPickDays({ mode: 'interval', interval: 7, anchor: '2026-12-20' }, 30, '2026-12-14'), [7, 14, 21, 28]);
+eq('93. 每隔 7 天、从第 7 天起（anchor=第 7 天日期）→ 第 7、15、23 天（中间空 7 天）',
+  B.lifeBatchPickDays({ mode: 'interval', interval: 7, anchor: '2026-12-20' }, 30, '2026-12-14'), [7, 15, 23]);
+eq('93b. 每隔 2 天（从第 1 天起）→ 第 1、4、7、10 天，不是 1、3、5 天',
+  B.lifeBatchPickDays({ mode: 'interval', interval: 2, anchor: '2026-12-14' }, 10, '2026-12-14'), [1, 4, 7, 10]);
+eq('93c. 每隔 1 天（从第 1 天起）→ 第 1、3、5 天（隔一天一次）',
+  B.lifeBatchPickDays({ mode: 'interval', interval: 1, anchor: '2026-12-14' }, 5, '2026-12-14'), [1, 3, 5]);
 eq('94. 每周但一天没勾 → 空', B.lifeBatchPickDays({ mode: 'weekly', weekdays: [] }, 30, '2026-12-14'), []);
 eq('95. 非法规则 / 非法锚点 / 0 天 → 空',
   [B.lifeBatchPickDays(null, 30, '2026-12-14'), B.lifeBatchPickDays({ mode: 'daily' }, 30, 'bad'), B.lifeBatchPickDays({ mode: 'daily' }, 0, '2026-12-14')],

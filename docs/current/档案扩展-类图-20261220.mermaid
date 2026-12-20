@@ -1,0 +1,122 @@
+classDiagram
+    class Archive {
+        +profiles: ArchiveProfile[]
+        +records: ArchiveRecord[]
+        +settings: object
+    }
+    class ArchiveProfile {
+        +id: string
+        +kind: string
+        +name: string
+        +unit: string
+        +cat: string
+        +color: string
+        +icon: string
+        +freq: string
+        +chart: string
+        +agg: string
+        +createdAt: string
+        +pin: boolean
+        +order: number
+        +archivedAt: string
+        +dims: Dim[]
+        +rateMode: string
+        +opts: Opt[]
+        +habitId: string
+        +habitCache: HabitCache
+    }
+    class Dim {
+        +id: string
+        +name: string
+        +unit: string
+        +target: number
+        +tdir: string
+    }
+    class Opt {
+        +id: string
+        +name: string
+    }
+    class HabitCache {
+        +dates: string[]
+        +at: string
+    }
+    class ArchiveRecord {
+        +id: string
+        +pid: string
+        +date: string
+        +vals: object
+        +data: RecordData
+        +note: string
+        +__derived: number
+    }
+    class RecordData {
+        +text: string
+        +tags: string[]
+        +optionId: string
+        +optionIds: string[]
+    }
+    class ArchiveData {
+        +ensureArchiveData()
+        +archiveCommit(next)
+        +archiveUpsertProfile(p)
+        +archiveUpsertRecord(r)
+        +archiveSnapshotHabit(pid)
+        +archiveHabitUnlink(pid)
+        +archiveConvertHabitToRecords(pid)
+    }
+    class ProtoExt {
+        +ARC_KIND_EXT
+        +ARC_VIEW_EXT
+        +arcKindMeta(k)
+        +arcIsExt(p)
+        +arcHabitState(p)
+        +arcHabitDates(p)
+        +arcHabitToggle(pid, date)
+        +arcRecsOf(pid)
+        +arcSkipSet(hid)
+        +arcCheckinStats(p)
+        +arcOpts(p)
+        +arcRecordContent(p, r)
+    }
+    class ProtoExtUI {
+        +arcExtSheet(p, rec, opts)
+        +arcExtDetail(sc, p)
+        +arcExtCard(p)
+        +arcQuickCheckin(p, el)
+        +arcCheckinCalendar(p)
+        +arcTimelineHtml(p, items)
+        +arcPieOption(p)
+        +arcDensityOption(p)
+        +arcOptsBlock(d, editing)
+        +arcCardMenu(p)
+        +openCatSheet()
+    }
+    class Core {
+        +KINDS
+        +VIEWS
+        +VIEW_HINT
+        +VIEW_ORDER
+        +recsOf(pid)
+        +dimRecs(p, dim)
+        +goalProgress(p, dim)
+        +renderChart(el, key, opt)
+    }
+    class HabitModule {
+        +toggleHabit(id, dateStr)
+        +appData.habits
+        +appData.habitLogs
+        +appData.habitSkips
+    }
+
+    Archive "1" *-- "many" ArchiveProfile
+    Archive "1" *-- "many" ArchiveRecord
+    ArchiveProfile "1" *-- "many" Dim
+    ArchiveProfile "1" *-- "many" Opt
+    ArchiveProfile "1" *-- "0..1" HabitCache
+    ArchiveRecord "0..1" *-- "1" RecordData
+    ArchiveData ..> Archive : 唯一写者
+    ProtoExt ..> Core : 加载期 Object.assign 桥
+    ProtoExt ..> Archive : 只读 habitLogs/habitSkips/habits
+    ProtoExt ..> HabitModule : toggleHabit(唯一写入口)
+    ProtoExtUI ..> ProtoExt : 绘制与统计派生
+    ProtoExtUI ..> ArchiveData : save() → archiveCommit
