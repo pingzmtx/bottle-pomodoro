@@ -1,14 +1,26 @@
 {
-  "versionCode": 143,
-  "versionName": "2026.12.23.1",
-  "apkUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/download/v2026.12.23.1/bottle-focus-2026.12.23.1.apk",
-  "releaseUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.23.1",
+  "versionCode": 144,
+  "versionName": "2026.12.23.2",
+  "apkUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/download/v2026.12.23.2/bottle-focus-2026.12.23.2.apk",
+  "releaseUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.23.2",
   "publishedAt": "2026-12-23",
   "changelog": [
-    "超额完成加星恢复为分段递减：超出今日目标后的前 6 个🍅 每 1 个 +1⭐；第 7~12 个每 2 个 +1⭐；第 13 个起每 4 个 +1⭐（半个🍅累计，满 1 个才结 1⭐）；每天最多 +10⭐",
-    "段位页「今日拿星 · 明细」与升星途径里的超额星说明同步改为分段递减写法"
+    "计划详情全新改版：点开计划就是「全部 / 子任务 / 时间 / 更多」四页签抽屉，卡片式样式对齐「＋ 新增计划」；「全部」一屏看到全部内容，其余页签按需只看一类",
+    "子任务输入框常驻：输完不用点「添加」，直接点完成 / 收起 / 切页签 / 点别处都会自动把刚输入的字加进子任务",
+    "「⏰ 加到手机闹钟」升级：可自定义时间、默认带出提醒时间与排期开始时间，支持一次设多个系统闹钟（安卓端静默批量新建）",
+    "「＋ 新增计划」弹窗补齐后来功能：写进系统日历、加到手机闹钟（多时间/自定义）、人生目标",
+    "安卓端闹钟新增 SET_ALARM 权限与批量设置（EXTRA_SKIP_UI=true，不再逐个手动点保存）"
   ],
   "announcements": [
+    {
+      "id": "2026-12-23-plan-sheet-alarm",
+      "title": "计划详情改版 + 手机闹钟可以设多个了",
+      "date": "2026-12-23",
+      "content": "点开一条计划，现在直接进入「全部 / 子任务 / 时间 / 更多」四页签抽屉：\n\n· 「全部」一屏看完全部内容，其它页签按需只看子任务、时间提醒或更多属性；\n· 子任务输入框常驻，输完不点「添加」也不会丢，离开输入框 / 点完成 / 切页签都会自动入列；\n· 手机闹钟可以自己选时间，默认带出提醒时间和排期开始时间，还能一次设多个；\n· 「＋ 新增计划」弹窗也补上了写进日历、加到手机闹钟、人生目标。\n\n安卓端需要更新到这一版安装包才能一次设多个系统闹钟。",
+      "link": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.23.2",
+      "linkText": "查看发布页",
+      "active": true
+    },
     {
       "id": "2026-12-23-excess-stars",
       "title": "超额完成加星已改回分段递减",

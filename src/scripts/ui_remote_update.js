@@ -8,7 +8,7 @@
  * ============================================================ */
 
 /* 网页端兜底版本号（日期制：年.月.日.序号）；原生 App 以 hello 返回的 appVersion 为准 */
-const APP_RELEASE_VERSION = '2026.12.23.1';
+const APP_RELEASE_VERSION = '2026.12.23.2';
 const REMOTE_MANIFEST_WEB_URL = 'update.json';
 const REMOTE_MANIFEST_PAGES_URL = 'https://pingzmtx.github.io/bottle-pomodoro/update.json';
 const REMOTE_MANIFEST_CDN_URL = 'https://cdn.jsdelivr.net/gh/pingzmtx/bottle-pomodoro@main/update.json';

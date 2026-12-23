@@ -4,7 +4,7 @@
 > 本文件是**技术宪法**（代码怎么组织、哪些坑不能踩）。两份一起读。
 >
 > 任何 AI 进入本项目、开始任何改动前，必须先读完本文件并遵守。
-> 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/`（118 个 JS + 29 个模板片段）是唯一真源，
+> 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/`（121 个 JS + 29 个模板片段）是唯一真源，
 > `tools/build.py` 产出 `public/`（35 个文件：ES 模块 `assets/{app,base,core,engine}.js` + 事件委托），
 > `tools/promote.py --apply` 再把 `public/` 同步到仓库根（`index.html` / `assets/` / `sw.js`… = GitHub Pages 发布层）。
 > 单文件 `index.html` 已停用，只剩 `build.py --single` 现场生成的本地预览态。安卓宿主在 `bottle-android/`（当前发布工程，1.x / 64 个 Kotlin 文件）；
@@ -458,7 +458,7 @@ python3 tools/check_case_fragility.py --write  # 迁移减少了才更新基线
 
 ## 5. 交付门槛（不满足不交付）
 
-- `python3 tools/build.py --lint`：9 槽 / 118 文件一致 + 逐文件 `node --check` 语法 0 错 ✓
+- `python3 tools/build.py --lint`：9 槽 / 121 文件一致 + 逐文件 `node --check` 语法 0 错 ✓
 - `python3 tools/build.py --check`：src 与 index 逐字节一致 ✓
 - **§3.5 自我审查已做**：三问有答案、有实测数字、修 bug 有反证（交付说明里写明）✓
 - `python3 tools/verify.py --e2e`：**全段**全绿（lint/build/check/layer/toc/size/ids/unit/catch/promise/**casefix**/e2e/smoke）

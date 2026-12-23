@@ -266,7 +266,8 @@ function _readAddTodoDraft() {
     quad: readAddTodoQuad(),
     repeat: readRepeatUI('addTodo'),
     subs: collectNewTodoSubs(),
-    blocks: normExtraBlocks(_addBlockDraft)
+    blocks: normExtraBlocks(_addBlockDraft),
+    ext: (typeof addTodoExtRead === 'function') ? addTodoExtRead() : null
   };
 }
 function _applyAddTodoDraft(d) {
@@ -291,6 +292,7 @@ function _applyAddTodoDraft(d) {
   }
   _addBlockDraft = normExtraBlocks(d.blocks);
   renderAddTodoExtraChips();
+  if (typeof addTodoExtApply === 'function') addTodoExtApply(d.ext);
 }
 /* 弹窗里「已排的段」清单：用户从网格回来后，必须能看见自己刚排了几段、分别是几点。
    没有这块，他只能凭记忆点「确定」——那和没做这个功能差不多。
@@ -317,6 +319,8 @@ function renderAddTodoExtraChips() {
       '<b class="tf-chip-x" role="button" tabindex="0" aria-label="删除这一段" title="删除这一段" ' +
       'data-act="tbRemoveDraftExtraBlock" data-act-args=\'[' + escapeHtml(JSON.stringify(b.start)) + ']\' data-stop="1">×</b></span>';
   }).join('');
+  /* 排期变了 → 弹窗里的「手机闹钟」默认候选（排期开始）跟着刷新 */
+  if (typeof renderAddTodoAlarmList === 'function') renderAddTodoAlarmList();
 }
 /* 草稿第 1 段 ↔ 弹窗里那两个 datetime-local 框的双向同步。
    单向会出事：从网格排完段回来，框里必须显示这段；用户在框里改，清单也得跟着变。 */
@@ -492,6 +496,8 @@ function openAddTodoModal(draft) {
   const _rp = document.getElementById('addTodoRepeatBox');
   if (_rp) _rp.innerHTML = repeatUIHtml('addTodo', null); /* 每次打开回到「不重复」 */
   renderAddTodoQuad(); /* 四象限回到「不限」 */
+  /* 后来补进弹窗的三块（日历/手机闹钟/人生目标）一起回到初始态（要在 draft 回填之前） */
+  if (typeof addTodoExtReset === 'function') addTodoExtReset();
   /* 从选段模式回来：把标题/标签/象限/番茄/重复/子任务/排期段原样填回去。 */
   if (draft) _applyAddTodoDraft(draft);
   syncAddTodoPomoQuick();
@@ -781,6 +787,7 @@ function applyTodoRepeat(t, r) {
   }
 }
 function confirmAddTodo() {
+  const _ext = (typeof addTodoExtRead === 'function') ? addTodoExtRead() : null;
   const parsed = parseTodoShortSyntax(document.getElementById('addTodoTitle').value);
   const title = parsed.title;
   if (!title) {
@@ -826,6 +833,11 @@ function confirmAddTodo() {
   };
   /* 重复周期：'' / null = 一次性任务（老行为） */
   applyTodoRepeat(newTodo, _repFinal);
+  /* 后来补进弹窗的三块：人生目标 / 手机闹钟清单（勾了才带；日历标记在保存后直接调桥） */
+  if (_ext) {
+    if (_ext.goalId) newTodo.lifeGoalId = _ext.goalId;
+    if (_ext.alarmOn && _ext.alarms && _ext.alarms.length) newTodo.alarmTimes = _ext.alarms;
+  }
   appData.todos.push(newTodo);
   /* 标签库：收集用过的标签供下次快速复用 */
   if (tag) {
@@ -840,11 +852,22 @@ function confirmAddTodo() {
   refreshTodoSelect();
   closeModal('addTodoModal');
   _addBlockDraft = []; /* 已落盘，草稿使命结束；下次打开从空开始 */
+  /* 写进日历 / 加到手机闹钟：保存成功后再调桥（失败只提示，不回滚刚建好的计划） */
+  if (_ext && _ext.writeCal && typeof planSysCal === 'function') {
+    try { planSysCal(newTodo.id); } catch (e) { if (window.__silent) window.__silent(e, '01e:addCal'); }
+  }
+  if (_ext && _ext.alarmOn && _ext.alarms && _ext.alarms.length && typeof todoAlarmSetAll === 'function') {
+    try { todoAlarmSetAll(newTodo.id); } catch (e2) { if (window.__silent) window.__silent(e2, '01e:addAlarm'); }
+  }
+  if (typeof addTodoExtReset === 'function') addTodoExtReset();
   const extra = [];
   if (deadline) extra.push('最晚完成日 ' + (deadline.length >= 10 ? deadline.slice(5) : deadline));
   if (remindAt) extra.push((remindAt.length > 5 ? remindAt.slice(5, 10) + ' ' + fmtClockHM(remindAt) : remindAt) + ' 提醒');
   if (newTodo.repeat) extra.push('🔄 ' + todoRepeatLabel(newTodo.repeat));
   if (newTodo.blocks && newTodo.blocks.length) extra.push('排期 ' + newTodo.blocks.length + ' 段');
+  if (_ext && _ext.writeCal) extra.push('📅 写进日历');
+  if (_ext && _ext.alarmOn && _ext.alarms && _ext.alarms.length) extra.push('⏰ 手机闹钟 ' + _ext.alarms.length + ' 个');
+  if (_ext && _ext.goalId) extra.push('挂到人生目标');
   showToast('计划已添加' + (extra.length ? '（' + extra.join(' · ') + '）' : ''));
 }
 /* 新建计划时「属于哪天」：正在看哪天就归哪天，看今天则不写。
@@ -1093,7 +1116,12 @@ function executeDelete() {
 function todoRowTap(id, ev) {
   const t = ev && ev.target;
   if (t && t.closest && t.closest('button, a, input, .tf-sub, .todo-checkbox')) return;
-  toggleTodoExpand(id);
+  /* 点正文直接打开可编辑的页签抽屉（不再「展开只读 → 再点设置」两级跳） */
+  if (expandedTodos[id] === true) { toggleTodoExpand(id); return; }
+  if (typeof todoSubCommit === 'function') todoSubCommit(id);
+  expandedTodos[id] = true;
+  editingTodos[id] = true;
+  renderTodos();
 }
 
 /* =====「今天先不看」：眼睛按钮 =====
@@ -1175,7 +1203,8 @@ function eyesOnAllTodos() {
   showToast('已放回 ' + n + ' 条', true);
 }
 function toggleTodoExpand(id) {
-  /* 收起前先把展开区里未落盘的编辑落盘（只保存不重建，避免「展开态渲染 → 收起态渲染」两次重建打架） */
+  /* 收起前先把子任务草稿入列 + 把展开区里未落盘的编辑落盘（只保存不重建，避免两次重建打架） */
+  if (expandedTodos[id] && typeof todoSubCommit === 'function') todoSubCommit(id);
   if (expandedTodos[id]) forceSaveTodoDetail(id, true);
   expandedTodos[id] = !expandedTodos[id];
   if (!expandedTodos[id]) delete editingTodos[id];
@@ -1184,6 +1213,7 @@ function toggleTodoExpand(id) {
 /* 展开区里「详情」与「设置（编辑）」两种模式的切换。
    详情模式是只读的，编辑控件全部收走；点「设置」才展开表单。 */
 function toggleTodoEdit(id) {
+  if (editingTodos[id] && typeof todoSubCommit === 'function') todoSubCommit(id);
   if (editingTodos[id]) forceSaveTodoDetail(id, true);
   editingTodos[id] = !editingTodos[id];
   renderTodos();
@@ -1353,17 +1383,20 @@ function toggleTodoSub(id, si) {
   renderTodos();
   if (timerState.linkedTodoId === id) renderTimerSubs();
 }
-function addTodoSub(id) {
+function addTodoSub(id, directVal) {
   const t = appData.todos.find(function (x) {
     return idEq(x.id, id);
   });
   if (!t) return;
   const inp = document.getElementById('todo_sub_input_' + id);
-  const v = inp ? inp.value.trim() : '';
+  let _v = (directVal != null) ? String(directVal) : (inp ? inp.value : '');
+  if (!_v && typeof todoSubDraftGet === 'function') _v = todoSubDraftGet(id);
+  const v = String(_v || '').trim();
   if (!v) {
     showToast('请输入子任务内容');
     return;
   }
+  if (typeof todoSubDraftClear === 'function') todoSubDraftClear(id);
   if (!t.subs) t.subs = [];
   t.subs.push({ id: Date.now() + Math.floor(Math.random() * 999), uid: newUid('sub'), updatedAt: Date.now(), title: v, done: false, pomodoros: null });
   /* 新子任务自己带 uid（保持不动）；父待办必须同时打戳入队，否则这条子任务发不出去 */
@@ -2150,11 +2183,13 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
     }
   </div>`
         : '';
-      /* 添加子任务只在编辑模式露出，免得每一行都挂个输入框。 */
-      const subsAddHtml = isEditing
+      /* 子任务输入常驻（不用再点设置/滑到底）：输完不点添加，离开输入框/切页签/点完成都会自动入列。
+         草稿表在 ui_todo_sheet.js（todoSubDraftGet/Set/Flush）；重绘后草稿值原样回填。 */
+      const _subDraftTxt = (typeof todoSubDraftGet === 'function') ? todoSubDraftGet(t.id) : '';
+      const subsAddHtml = isExpanded
         ? `<div class="tf-sub-add">
-    <input class="tf-input" type="text" id="todo_sub_input_${t.id}" placeholder="添加子任务…" data-keydown="addTodoSub" data-keydown-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-keys="Enter">
-    <button class="btn-small" onclick="addTodoSub(${idArg(t.id)})">＋ 添加</button>
+    <input class="tf-input" type="text" id="todo_sub_input_${t.id}" value="${escapeHtml(_subDraftTxt)}" placeholder="添加子任务…（输完不用点按钮）" data-keydown="addTodoSub" data-keydown-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-keys="Enter" oninput="todoSubDraftSet(${idArg(t.id)},this.value)" onblur="todoSubDraftFlush(${idArg(t.id)})">
+    <button class="btn-small" data-stop="1" onmousedown="event.preventDefault()" onclick="addTodoSub(${idArg(t.id)})">＋ 添加</button>
   </div>`
         : '';
       /* 「🍅 开始」按钮 = 开专注的**唯一**入口（0.6.36）。
@@ -2172,211 +2207,19 @@ function renderTodoRowHtml(t, sortBy, _lastByTodoId, _todayKey, _dateStr) {
           /* 进行中：按钮自己变成状态条（点它去计时页，不重开、不覆盖） */
           ? `<button class="btn-small tf-begin is-live" data-act="todoFocusView" data-stop="1" title="这一轮专注挂在这条计划上，点它去计时页看">${escapeHtml(_focusLiveText(_beginLive))} · 查看</button>`
           : `<button class="btn-small tf-begin" data-act="todoFocusMenu" data-act-args='[${_beginArg}]' data-stop="1" title="开一轮专注：番茄 / 正计时 / 倒计时">🍅 开始</button>`);
-      /* 详情模式（只读）：把「这条任务是什么」摊开看，不放任何输入框。
-         编辑控件（备注框 / 日期 / 标签 / 番茄）统一收进「设置」，点一下才出现。 */
-      const viewPanel = isExpanded && !isEditing
-        ? `<div class="tf-view">
-        <div class="tf-view-note">
-          <div class="tf-note-txt${t.detail ? '' : ' tf-view-note--empty'}">${
-            t.detail ? escapeHtml(t.detail) : '还没有备注，点「设置」补一条'
-          }</div>
-        </div>
-        ${_segView}
-        <div class="tf-view-meta">
-          <span class="tf-meta-item${t.remindAt && !t.reminded ? ' on' : ''}">⏰ ${
-            t.remindAt ? escapeHtml(fmtClockHM(String(t.remindAt).replace('T', ' '))) : '未设提醒/开始'
-          }</span>${
-            /* 0.8（R3/C1①）：提醒行旁「⏰ 加到手机闹钟」。
-               渲染与置灰全在 plan_sys.js 里判（设备有没有时钟、提醒过没过、加没加过），
-               这里只负责给它一个位置 —— 判定只写一处，才不会出现"卡片说能加、
-               点下去说没有时钟 App"这种自相矛盾。 */
-            (typeof planSysAlarmBtn === 'function') ? planSysAlarmBtn(t) : ''
-          }
-          <span class="tf-meta-item">🏷 ${t.tag ? escapeHtml(t.tag) : '无标签'}</span>
-          <span class="tf-meta-item${_rpRule ? ' on' : ''}" title="${_rpRule && _rpRule.until ? '重复到 ' + _rpRule.until + ' 为止' : '一直重复'}${_rpRule && _rpRule.subsMode === 'clear' ? ' · 次日子任务清空' : (_rpRule && _rpRule.subsMode === 'clearDone' ? ' · 次日子任务只留未完成' : ' · 次日子任务全部重置')}">🔄 ${_rpRule ? todoRepeatLabel(_rpRule) : '不重复'}${_rpRule && _rpRule.subsMode === 'clear' ? ' · 子任务次日清空' : (_rpRule && _rpRule.subsMode === 'clearDone' ? ' · 子任务次日只留未完成' : '')}${_skippedToday ? ' · 本次已跳过' : ''}</span>
-          <span class="tf-meta-item" title="任务的预计番茄数">预计 ${
-            _estPomos > 0 ? formatPomodoros(_estPomos) : '未设'
-          }</span>
-          <span class="tf-meta-item${_est.auto ? ' on' : ''}"${
-            _rpRule ? ' title="重复计划的结束时刻跟着模板走，没有固定日期"' : ''
-          }>🏁 ${
-            _est.end
-              ? escapeHtml(_rpRule
-                  ? ((_est.end.split(' ')[1] || _est.end) + '（每次）')
-                  : _est.end)
-              : '未设结束'
-          }</span>
-        </div>
-        ${_subProgHtml}
-        ${subsListHtml}
-        <div class="tf-actions">
-          ${_beginBtn}
-          ${
-            /* 0.8（R3/C2①）：「📅 写进日历」。三态（可写 / 已写入 / 置灰+原因）
-               同样全在 plan_sys.js 里判；这里只放进操作区。 */
-            (typeof planSysCalBtn === 'function') ? planSysCalBtn(t) : ''
-          }
-          ${
-            /* 只保留「跳过本次」：重复任务今天不做时说一声，不记完成、不计番茄。
-               复制任务 / 顺延到明天已移除，
-               不是隐藏按钮 —— 底层函数也一并删掉，不留死代码。 */
-            (_rpRule && _rpDue && !_skippedToday)
-              ? `<button class="btn-small" data-act="skipTodoOccurrence" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="今天不做，推到下次；不记完成、不计番茄">⏭ 跳过本次</button>`
-              : ''
-          }
-          <button class="btn-small tf-eye${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? ' is-on' : ''}" data-act="toggleTodoEyesOff" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? '再点一下取消「今天先不看」' : '今天先不看这条：和右上角那个眼睛是同一套——打开它，点过的就一并收起；只影响今天，明天自动回来，不记完成、不改下次到期'}" aria-pressed="${(typeof todoEyesOff === 'function' && todoEyesOff(t, _todoEyesDay())) ? 'true' : 'false'}" aria-label="今天先不看">👁</button>
-          <button class="btn-small" data-act="toggleTodoEdit" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" style="padding:var(--sp-6) var(--sp-16);">⚙ 设置</button>
-        </div>
-      </div>`
-        : '';
-      /* 编辑模式：标题 / 备注 / 最晚完成日 / 提醒 / 标签 / 预计番茄 / 子任务添加 + 上移下移删除 */
-      /* 排期段 = 全部段，一段一个 chip，点 × 删这一段。
-         ★ 起没有「主段 / 另排」之分：段之间只有先后，没有主次。
-           加段时就不允许重叠，所以这里也不必再标"重叠"。 */
-      /* ===== 单独某天的排期（dayPlan）= 重复计划"哪天不一样"的唯一出口 =====
-       * 「每天」的重复计划只有一套模板，哪天想改就得连以后一起改。
-       * 这一行只动**那一天**：选日期 + 起止 → 那天换成独立一套；× 就回到模板。
-       * 只给重复计划显示 —— 一次性计划的段本来就能随便排到任何一天。 */
-      const _dpAll = todoDayPlanNormAll(t);
-      const _dpDays = Object.keys(_dpAll);
-      /* ★ 默认值取**模板第一段**的时刻：
-         大多数情况只是"把这天挪到别的时间"，预填模板时间只要改个日期 + 调时分，
-         不用从 19:00 开始凭空填。没有模板段时退回 19:00–20:00。 */
-      const _dpTpl0 = (todoBlocksOf(t, appData.settings) || [])[0];
-      const _dpTplS = _dpTpl0 ? (tbMinToHHMM(tbHHMMToMin(_dpTpl0.start)) || '19:00') : '19:00';
-      const _dpTplE = _dpTpl0 ? (tbMinToHHMM(tbHHMMToMin(_dpTpl0.end)) || '20:00') : '20:00';
-      const _dpChips = _dpDays.map((ds) => {
-        const _segsTxt = _dpAll[ds].map((b) => {
-          const _s1 = tbHHMMToMin(b.start), _e1 = tbHHMMToMin(b.end);
-          /* ★ 用 24 小时制：tbMinLabel 跟系统设置走 12 小时制，19:00 会印成「7:00」 */
-          return (_s1 == null ? '' : tbMinToHHMM(_s1)) + '–' + (_e1 == null ? '' : tbMinToHHMM(_e1));
-        }).join(' / ');
-        return `<span class="tf-chip tf-chip--dayplan" title="这一天单独排：${escapeHtml(_segsTxt)}；改它不影响别的日子">📌 ${ds.slice(5)} ` +
-          escapeHtml(_segsTxt) +
-          `<b class="tf-chip-x" role="button" tabindex="0" aria-label="恢复这一天的默认排期" title="恢复这一天的默认排期" ` +
-          `data-act="tbDayPlanClear" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},${escapeHtml(JSON.stringify(ds))}]' data-stop="1">×</b></span>`;
-      }).join('');
-      const _dpDefaultDate = /^\d{4}-\d{2}-\d{2}$/.test(String(_vdate)) ? _vdate : getTodayStr();
-      const _dayPlanRow = (isEditing && _rpRule)
-        ? `<div class="tf-row">
-          <div class="tf-label">单日</div>
-          <div>
-            <div class="tf-chips">
-              ${_dpChips || '<span class="tf-chip tf-chip--muted">还没有哪一天单独排过</span>'}
-            </div>
-            <div class="tf-dp-form">
-              <input class="tf-input tf-input--date" type="date" id="todo_dp_date_${t.id}" value="${_dpDefaultDate}" title="哪一天要不一样">
-              <div class="tf-dp-line">
-                <input class="tf-input tf-input--time" type="time" id="todo_dp_start_${t.id}" value="${_dpTplS}" title="这天从几点开始">
-                <span class="tf-dp-dash">–</span>
-                <input class="tf-input tf-input--time" type="time" id="todo_dp_end_${t.id}" value="${_dpTplE}" title="这天到几点结束">
-              </div>
-              <div class="tf-dp-line">
-                <button class="btn-small" style="padding:var(--sp-6) var(--sp-14)" data-act="tbDayPlanApply" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="把这段时间排到这一天：这天的排期整组换成这个时间，模板和别的日子都不动。">排到这天</button>
-                <button class="btn-small" style="padding:var(--sp-6) var(--sp-12);margin-left:var(--sp-6)" data-act="tbDayPlanArm" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="不用手输：去日程表点两格，那一天就按你点的那段排（只改你点的那天）">在日程表选</button>
-              </div>
-            </div>
-            <div class="tf-hint" style="font-size:var(--fs-caption);color:var(--text-light);margin-top:var(--sp-4)">只改这一天，别的日子不动；点 📌 上的 × 恢复成模板时间。</div>
-          </div>
-        </div>`
-        : '';
-      const _isRepPlan = !!normTodoRepeat(t.repeat);
-      const _rpLabelTxt = _isRepPlan ? todoRepeatLabel(t.repeat) : '';
-      const _blockChips = todoBlocksOf(t, appData.settings).map((b) => {
-        const _sm = tbHHMMToMin(b.start);
-        const _em = tbHHMMToMin(b.end);
-        /* ★ 一次性任务写**完整年月日**（「展开或者设置的，还有添加那里，
-           要精确到年月日」）—— 隔天排期光有时分会分不清是哪天。
-           ★ 重复任务的模板段**不写日期**（同一天需求：「既然重复的，刨开那个单日排期，
-           为什么它还会精确到日呢？这会让人产生误解吧」）：日期是"从哪天起生效"的内部值，
-           每次都会平移，写出来就成了"只在这一天"。规则文案已经在「排期」标签里写明。 */
-        const _hhmm = (_sm == null ? '' : tbMinLabel(_sm)) + '–' + (_em == null ? '' : tbMinLabel(_em));
-        const _txt = _isRepPlan ? _hhmm : b.start.slice(0, 10) + ' ' + _hhmm;
-        const _title = _isRepPlan
-          ? '重复规则的默认排期（' + _rpLabelTxt + '）：' + _hhmm + '。要改某一天，用下面的「单日」。'
-          : escapeHtml(b.start) + ' – ' + escapeHtml(b.end);
-        return `<span class="tf-chip tf-chip--block" title="${escapeHtml(_title)}">` +
-          escapeHtml(_txt) +
-          `<b class="tf-chip-x" role="button" tabindex="0" aria-label="删除这一段" title="${_isRepPlan ? '删除这一段（所有重复日都不再排这一段）' : '删除这一段'}" ` +
-          `data-act="todoBlockRemove" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},${escapeHtml(JSON.stringify(b.start))}]' data-stop="1">×</b></span>`;
-      }).join('');
-      const editPanel = isEditing
-        ? `<div class="tf-edit">
-        <div class="tf-field">
-          <div class="tf-label">任务标题</div>
-          <input class="tf-input" type="text" id="todo_title_${t.id}" maxlength="40" value="${escapeHtml(t.title || '')}" placeholder="要做什么" oninput="scheduleTodoAutoSave(${idArg(t.id)})">
-        </div>
-        <div class="tf-field">
-          <div class="tf-label">详情备注</div>
-          <textarea id="todo_detail_${t.id}" placeholder="写点细节…（边写边自动保存）" oninput="scheduleTodoAutoSave(${idArg(t.id)})">${escapeHtml(t.detail || '')}</textarea>
-          ${/* 备注框下**不再**铺一行排期摘要：标题行已有首段、下方「排期」栏还有每段的 chip，
-               再抄一遍就是同一段时间出现三次。 */''}
-        </div>
-        <div class="tf-field">
-          <div class="tf-label">最晚完成日</div>
-          <input class="tf-input" type="date" id="todo_deadline_${t.id}" value="${t.deadline || ''}" oninput="scheduleTodoAutoSave(${idArg(t.id)})">
-        </div>
-        <div class="tf-field">
-          <div class="tf-label">提醒</div>
-          <input class="tf-input" type="datetime-local" id="todo_remind_${t.id}" value="${dtToInput(t.remindAt)}" title="到点响一声；和下面的排期没有关系，删掉排期也不会取消提醒" oninput="scheduleTodoAutoSave(${idArg(t.id)})">
-        </div>
-        <div class="tf-row">
-          <div class="tf-label">排期</div>
-          <div>
-            <div class="tf-chips">
-              ${_blockChips}
-              ${t.done ? '' : `<span class="tf-chip tf-chip--action" data-act="todoExtraArm" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" title="收起设置，在日程表上点两格选一段；点完自动回来">＋ 加一段排期</span>`}
-            </div>
-            <div class="tf-hint" style="font-size:var(--fs-caption);color:var(--text-light);margin-top:var(--sp-4)">${_isRepPlan
-              ? escapeHtml(_rpLabelTxt) + '都按这个时间来；某一天不一样，用下面的「单日」。'
-              : '一段一段加起来，就是这条计划要占的几块时间；排完在这里列出来。'}</div>
-          </div>
-        </div>
-        ${_dayPlanRow}
-        <div class="tf-row">
-          <div class="tf-label">标签</div>
-          <div class="tf-chips">
-            <input class="tf-input tf-input--chip" type="text" id="todo_tag_${t.id}" maxlength="8" value="${_tagSafe(t.tag)}" placeholder="+ 标签" oninput="liveTagPreview(${idArg(t.id)}, this.value);scheduleTodoAutoSave(${idArg(t.id)})">
-            <div class="todo-used-tags" id="todo_used_tags_${t.id}"></div>
-          </div>
-        </div>
-        <div class="tf-row">
-          <div class="tf-label">四象限</div>
-          ${quadChipsHtml(t.quad, 'setTodoQuad(' + idArg(t.id) + ',')}
-        </div>
-        ${/* 服务于哪个人生目标（可空）。用 typeof 防守：万一目标模块没加载，
-             任务面板照常能用，只是这一行不出现 —— 不能让一条任务因为
-             一个可选功能缺失就编辑不了。 */''}
-        ${(typeof lifeGoalPickerHtml === 'function')
-          ? `<div class="tf-row">
-          <div class="tf-label">目标</div>
-          <div class="tf-chips">${lifeGoalPickerHtml(t.id, t.lifeGoalId)}</div>
-        </div>` : ''}
-        <div class="tf-row">
-          <div class="tf-label">重复周期</div>
-          <div>${repeatUIHtml('todo_' + t.id + '_', t.repeat, t.id)}</div>
-        </div>
-        <div class="tf-row">
-          <div class="tf-label">番茄</div>
-          <div class="tf-chips">
-            ${ADD_TODO_POMO_STEPS.map((n) => `<span class="tf-chip${Number(t.pomodoros) === n ? ' on' : ''}" onclick="setTodoPomoQuick(${idArg(t.id)},${n})">${n}</span>`).join('')}
-            <input class="tf-input tf-input--num" type="number" id="todo_pomo_${t.id}" min="0" max="999" step="0.5" value="${t.pomodoros !== null && t.pomodoros !== undefined ? t.pomodoros : ''}" placeholder="0" oninput="scheduleTodoAutoSave(${idArg(t.id)})">
-            <span class="tf-unit">个🍅</span>
-          </div>
-        </div>
-        ${subsListHtml}
-        ${subsAddHtml}
-        <div class="tf-actions">
-          <span class="todo-move" style="display:flex;gap:var(--sp-4);">
-            <button class="btn-small move-btn" data-act="moveTodo" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},-1]' data-stop="1" title="上移">↑</button>
-            <button class="btn-small move-btn" data-act="moveTodo" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))},1]' data-stop="1" title="下移">↓</button>
-          </span>
-          <span style="flex:1;"></span>
-          <button class="btn-small" data-act="toggleTodoEdit" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" style="padding:var(--sp-6) var(--sp-14);">完成</button>
-          <button class="btn-small btn-danger" data-act="showDeleteConfirm" data-act-args='[${escapeHtml(JSON.stringify(t.id == null ? '' : t.id))}]' data-stop="1" style="padding:var(--sp-6) var(--sp-16);">删除</button>
-        </div>
-      </div>`
-        : '';
+      /* 详情 / 编辑面板 = 方案 A 的页签抽屉（ui_todo_sheet.js）：
+         标题备注常驻 + 页签「全部 / 子任务 / 时间 / 更多」，皮肤对齐「＋ 新增计划」的 ats 卡片。
+         这里只把已算好的片段交过去；旧 DOM 钩子（.tf-view/.tf-edit/.tf-actions/各输入 id）一个不少。 */
+      const _sheet = (typeof todoSheetHtml === 'function')
+        ? todoSheetHtml(t, {
+            isExpanded: isExpanded, isEditing: isEditing, pomoSteps: ADD_TODO_POMO_STEPS,
+            segView: _segView, subProgHtml: _subProgHtml, subsListHtml: subsListHtml, subsAddHtml: subsAddHtml,
+            beginBtn: _beginBtn, rpRule: _rpRule, rpDue: _rpDue, skippedToday: _skippedToday,
+            est: _est, estPomos: _estPomos, viewDate: _vdate
+          })
+        : { viewPanel: '', editPanel: '' };
+      const viewPanel = _sheet.viewPanel;
+      const editPanel = _sheet.editPanel;
       /* 每条计划挂上「自己的颜色」（与日程网格同一个色源）。
          ★ 只有**手动在网格里上过色**（t.tbColor）的任务才带色条。
            原来是无条件按 id 散列取色 —— 于是计划列表里每条任务都被涂上一个
