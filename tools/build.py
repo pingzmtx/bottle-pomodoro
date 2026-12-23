@@ -89,7 +89,7 @@ def split():
     而且它原有的守卫本身是坏的：比较 assemble()（3,005,857 字符，未压缩）
     与 index.html（261,283 字符，已压缩），永远不等 → 永远要求 --force；
     一旦 --force，就用压缩产物覆盖 src/template.html、把 manifest 写成 2 个空槽。
-    详见 docs/项目现状交底.md。
+    详见 docs/references/ARCHITECTURE.md。
     """
     sys.exit(
         "✗ build.py split 已废弃，且不做任何写盘动作。\n"

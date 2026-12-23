@@ -24,13 +24,7 @@ INCLUDE = [
     'AGENTS.md', 'DESIGN.md', 'ARCHITECTURE-DECISIONS.md', 'README.md',
     'release.sh',
     'src', 'tools', 'web',                  # 不给 public/：必须先自己 build，顺带证明包是自洽的
-    'docs/README.md', 'docs/项目现状交底.md', 'docs/references',
-    'docs/current/AI_SCAFFOLD.md',
-    'docs/current/数据领域地图与扩展指南-20261014.md',
-    'docs/current/企业级架构对标-20261014.md',
-    'docs/current/01d拆分方案.md', 'docs/current/01d第三批拆分方案.md',
-    # 本次任务是视觉升级，当前外观的截图对判断"改成什么样"有用，值得带上这 1.5MB
-    'docs/current/主题预览',
+    '如何构建与验证.md', 'docs/references', 'docs/AI_SCAFFOLD.md', 'docs/FACTS.md',
 ]
 EXCLUDE = ['.git/', '__pycache__', '.pyc', '.DS_Store', '.zip',
            'docs/archive', '来源材料',

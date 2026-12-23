@@ -5,7 +5,7 @@
 > 裁决总纲：v3「序」三条判据（可删性 / 变更成本 / 单点真相）；**加 abstraction 之前先找 duplication**。
 > 本文档只讲"怎么落地"，规则源头见 `AGENTS.md`（硬约束）与 `docs/references/ARCHITECTURE.md`（架构总览）。
 >
-> **2026-12-23 校**：现状已变为 ES 模块多文件站点（`src/scripts/` 118 个 JS、`src/template/` 29 个片段、`build.py` → `public/` → `promote.py --apply` 落仓库根）。文中示例的 `NN_主题.js` 序号前缀已全部摘掉，新文件直接以语义命名（如 `ui_memo.js`）并登记进 `src/manifest.json` 的槽；数据域现为 75 个（以 `docs/项目现状交底.md` 与 `src/data_ownership.json` 为准）。其余流程、纪律与门禁照旧。
+> **2026-12-23 校**：现状已变为 ES 模块多文件站点（`src/scripts/` 118 个 JS、`src/template/` 29 个片段、`build.py` → `public/` → `promote.py --apply` 落仓库根）。文中示例的 `NN_主题.js` 序号前缀已全部摘掉，新文件直接以语义命名（如 `ui_memo.js`）并登记进 `src/manifest.json` 的槽；数据域现为 75 个（以 `src/data_ownership.json` 与 `python3 tools/data_ownership.py --report` 为准）。其余流程、纪律与门禁照旧。
 
 ---
 
@@ -127,3 +127,28 @@ git status --short               # 干净后：R-段头注释 + 独立 commit（
 - [ ] 渲染的每条用户文本都过了 escapeHtml
 - [ ] 组件联动走 registerComponent（或说明为何不能走）
 - [ ] 改动带 R- 段头，`verify.py --e2e` 全绿，独立 commit
+
+
+---
+
+## 附：加一个新的数据域（8 步）
+
+每个数据域在 `src/data_ownership.json` 登记 `owner`（主写文件）与 `writers`（有权写的文件清单）；新增未登记的越界写入会被 `tools/data_ownership.py` 拦红（棘轮：老债冻结、新债立拦）。`engine_data.js` 对所有域都有写权（只写建字段/迁移/默认值，不写业务逻辑）。
+
+```js
+// ① 数据结构：加性字段（老存档没有也能跑）→ engine_data.js 迁移段
+if (!appData.health) appData.health = { logs: [], target: null, updatedAt: 0 };
+// ② 领域登记：src/data_ownership.json 加一条（不登记 = 门禁红）
+// "health": { "owner": "ui_health.js", "writers": ["engine_data.js", "ui_health.js"], "note": "健康域：…" }
+// ③ 计算下沉纯函数：pure_core.js（不碰 DOM / 不碰 appData，有 lint 守）
+// ④ 界面：新建 src/scripts/ui_health.js + src/template/26_view_health.html（模板片段须在 _order.json 登记）
+// ⑤ 跨模块扩展用现成注册口：tbOnViewSwitch / tbOnGridAfterRender / store.emit + 订阅；先问「这是谁的事」
+// ⑥ 落盘 / 备份 / 导入导出自动跟随 saveData 覆盖整个 appData；只有 CSV/统计才动 pure_core 表格构造
+// ⑦ 验证三件套：node tools/tests/unit_pure.js、tools/audit_<域>.py、tools/data_ownership.py
+// ⑧ 常用命令：data_ownership.py --report（域地图）/ --why <域>（写者明细）/ tools/impact.py --top（枢纽符号）
+```
+
+```bash
+python3 tools/data_ownership.py --report    # 域地图：谁拥有、谁在写（当前 75 个域）
+python3 tools/data_ownership.py --why tree  # 某个域的写者明细
+```

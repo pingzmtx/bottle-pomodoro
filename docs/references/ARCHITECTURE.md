@@ -4,7 +4,7 @@
 > 目标：**只读本文档 + `src/`，15 分钟内讲清架构**（评审 / 接手第一站）。
 > 代码事实以 `src/` 为唯一真源；文档若与代码冲突，以代码为准并顺手修本文档。
 > 数字以 `docs/FACTS.md`（`python3 tools/docs_facts.py --write` 自动生成）与工具实时输出为准。
-> 配套：`python3 tools/dep_report.py --map <关键词>` 定位函数 · `docs/current/AI_SCAFFOLD.md` 新增功能模板 · `AGENTS.md` 硬约束 · `docs/current/数据领域地图与扩展指南-20261014.md` 数据域。
+> 配套：`python3 tools/dep_report.py --map <关键词>` 定位函数 · `docs/AI_SCAFFOLD.md` 新增功能模板 · `AGENTS.md` 硬约束 · `docs/AI_SCAFFOLD.md`「加一个新的数据域」。
 
 ---
 
@@ -174,7 +174,7 @@ loadData()（IndexedDB 主存 → localStorage 镜像 → 默认值/迁移）
 - 设备 UI 态一律放 `appData.uiPrefs.*`，禁止新增散落的 localStorage 键。
 - `src/data_ownership.json` 为每个一级数据域登记 `owner` 与 `writers`（当前 `appData` **75 个域**，`python3 tools/data_ownership.py --report` 可查）。
 - 导出 `exportData()` 覆盖全部业务子树；导入走 `validateBackup` → 深度净化 → 应用；多端同步走 `sync.js` / `sync_p2p.js`。
-- 新增/修改数据域前必读 `docs/current/数据领域地图与扩展指南-20261014.md` 与 `src/data_ownership.json`。
+- 新增/修改数据域前必读 `docs/AI_SCAFFOLD.md`「加一个新的数据域」与 `src/data_ownership.json`。
 
 ---
 
@@ -191,7 +191,7 @@ loadData()（IndexedDB 主存 → localStorage 镜像 → 默认值/迁移）
 | 新设置项 | 跟随所属功能模块；设备偏好进 `uiPrefs` |
 | 新接口对外暴露 | 遵守模块头「耦合契约 / 对外白名单」，必要时更新 `src/window_whitelist.json` 与 TOC（`python3 tools/w6_toc.py`） |
 
-完整步骤见 `docs/current/AI_SCAFFOLD.md`。
+完整步骤见 `docs/AI_SCAFFOLD.md`。
 
 ---
 
