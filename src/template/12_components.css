@@ -1041,3 +1041,163 @@ body.kb-open .bottom-nav { display: none; }
 .remote-notice-content b { color: var(--text); }
 .remote-notice-link { margin-top: var(--sp-8); }
 .remote-modal-btns { justify-content: center; margin-top: var(--sp-12); }
+
+/* ===== 01eS · 计划详情抽屉（方案 A：全部 + 分类页签；皮肤对齐 #addTodoModal 的 ats 卡片） ===== */
+.todo-detail-expanded .tf-sheet {
+  margin-top: var(--sp-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.tf-tabs {
+  display: flex;
+  gap: var(--sp-4);
+  padding: var(--sp-8) var(--sp-8) var(--sp-6);
+  background: var(--bg);
+  border-bottom: 1px solid var(--hairline);
+}
+.tf-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--sp-6);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-light);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.tf-tab.on {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+  font-weight: var(--fw-semibold);
+}
+.tf-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-10);
+  padding: var(--sp-10) var(--sp-12);
+  background: var(--card);
+}
+.tf-sec { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
+.tf-sec:not(.tf-sec--base) { padding-top: var(--sp-10); border-top: 1px solid var(--hairline); }
+.tf-sec-title {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  color: var(--text-light);
+  letter-spacing: 0.02em;
+}
+/* 页签显隐：全部 = 全显示；分类只留「基础」+ 本分类 */
+.tf-sheet[data-tab="subs"] .tf-sec:not(.tf-sec--base):not([data-g~="subs"]),
+.tf-sheet[data-tab="time"] .tf-sec:not(.tf-sec--base):not([data-g~="time"]),
+.tf-sheet[data-tab="more"] .tf-sec:not(.tf-sec--base):not([data-g~="more"]) { display: none; }
+.tf-sheet-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  padding: var(--sp-8) var(--sp-10) var(--sp-10);
+  background: var(--bg);
+  border-top: 1px solid var(--hairline);
+}
+.tf-sheet-foot .tf-actions { margin: 0; padding: 0; border: 0; background: transparent; }
+.tf-actions--foot { align-items: center; }
+.tf-actions-gap { flex: 1 1 auto; }
+.tf-sheet .tf-sub-add { margin-top: var(--sp-4); }
+.tf-sheet .tf-row > div:not(.tf-label) { flex: 1 1 auto; min-width: 0; }
+.tf-sheet .tf-alarm-add .tf-input,
+.tf-input--dt { flex: 1 1 150px; width: auto; min-width: 0; max-width: 100%; }
+.tf-btn-sm { padding: var(--sp-6) var(--sp-12); }
+.tf-btn-sm--gap { margin-left: var(--sp-6); }
+.tf-hint--sm { font-size: var(--fs-caption); color: var(--text-light); margin-top: var(--sp-4); line-height: 1.55; }
+.tf-sheet .tf-done-btn { background: var(--primary); border-color: var(--primary); color: var(--on-fill); font-weight: var(--fw-semibold); }
+
+/* 手机闹钟清单（详情与新建共用视觉语言） */
+.tf-alarm-list, .ats-alarm-list { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-bottom: var(--sp-6); }
+.tf-alarm-item, .ats-alarm-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+}
+.tf-alarm-item.is-past, .ats-alarm-item.is-past { opacity: 0.5; }
+.tf-alarm-src, .ats-alarm-src { color: var(--text-light); font-size: var(--fs-micro); }
+.tf-alarm-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); margin-bottom: var(--sp-8); }
+.tf-alarm-add .tf-input { min-width: 0; }
+.tf-alarm-go { display: flex; align-items: center; gap: var(--sp-8); margin-bottom: var(--sp-4); }
+.tf-alarm-set { width: 100%; justify-content: center; }
+.tf-alarm-set[disabled] { opacity: 0.5; }
+
+/* 新建计划弹窗：日历 / 手机闹钟 / 人生目标（后来补齐的几块） */
+#addTodoModal .ats-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-8);
+  padding: var(--sp-8) 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#addTodoModal .ats-check-row + .ats-check-row { border-top: 1px solid var(--hairline); }
+#addTodoModal .ats-check-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+  flex: none;
+}
+#addTodoModal .ats-check-box { font-size: var(--fs-note); line-height: 1.3; }
+#addTodoModal .ats-check-txt { display: flex; flex-direction: column; min-width: 0; }
+#addTodoModal .ats-check-txt b { font-size: var(--fs-note); color: var(--text); font-weight: var(--fw-medium); }
+#addTodoModal .ats-check-txt i { font-style: normal; font-size: var(--fs-caption); color: var(--text-light); margin-top: 2px; line-height: 1.45; }
+#addTodoModal .ats-alarm-box { padding-top: var(--sp-8); border-top: 1px solid var(--hairline); margin-top: var(--sp-4); }
+#addTodoModal .ats-alarm-add { display: flex; align-items: center; gap: var(--sp-6); margin-bottom: var(--sp-6); }
+#addTodoModal .ats-alarm-in { flex: 1 1 auto; min-width: 0; }
+#addTodoModal .ats-mini-btn {
+  flex: none;
+  height: 34px;
+  padding: 0 var(--sp-10);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+#addTodoModal .ats-alarm-quick { display: flex; flex-wrap: wrap; gap: var(--sp-10); margin-bottom: var(--sp-4); }
+#addTodoModal .ats-alarm-empty { font-size: var(--fs-caption); color: var(--text-light); }
+#addTodoModal .ats-tip--warn { color: var(--primary); }
+#addTodoModal .ats-goal-box { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
+#addTodoModal .ats-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 var(--sp-10);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--card);
+  color: var(--text-light);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#addTodoModal .ats-chip.on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: var(--fw-medium);
+}

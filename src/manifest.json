@@ -112,7 +112,10 @@
         "archive_proto_ext_ui.js",
         "ui_stats_chart_fix.js",
         "ui_remote_update.js",
-        "engine_init.js"
+        "engine_init.js",
+        "plan_sys_alarm.js",
+        "ui_todo_add_ext.js",
+        "ui_todo_sheet.js"
       ],
       "parts": 30
     },

@@ -1,6 +1,6 @@
 # 🏗 ARCHITECTURE.md · 瓶子专注架构总览
 
-> 更新时间：**2026-12-23**（按当前 118 个源文件 / 29 个模板片段 / 9 个槽位重写）。
+> 更新时间：**2026-12-23**（按当前 121 个源文件 / 29 个模板片段 / 9 个槽位重写）。
 > 目标：**只读本文档 + `src/`，15 分钟内讲清架构**（评审 / 接手第一站）。
 > 代码事实以 `src/` 为唯一真源；文档若与代码冲突，以代码为准并顺手修本文档。
 > 数字以 `docs/FACTS.md`（`python3 tools/docs_facts.py --write` 自动生成）与工具实时输出为准。
@@ -12,7 +12,7 @@
 
 - **产品**：「瓶子专注」——番茄钟（Pomodoro）+ 游戏化专注管理；网页版 PWA 与 Android 壳共用同一套 `src/`。
 - **技术栈**：原生 HTML / CSS / JS（ES 模块），无框架、无后端、无外部 CDN；数据存本地（IndexedDB 主存 + localStorage 镜像）。
-- **源码规模**：`src/scripts/` 118 个 JS 文件（约 8.1 万行）、`src/template/` 29 个 HTML/CSS/字体片段（+ `_order.json`）；`src/template.html` 是片段拼出的**产物**。
+- **源码规模**：`src/scripts/` 121 个 JS 文件（约 8.1 万行）、`src/template/` 29 个 HTML/CSS/字体片段（+ `_order.json`）；`src/template.html` 是片段拼出的**产物**。
 - **构建产物**：`public/`（35 个文件）→ `tools/promote.py --apply` 同步到仓库根目录，GitHub Pages 直接发布根目录。
 - **Android**：Gradle 工程 `:app:syncWeb` 把 `public/` 打进 `assets/web/`，`:app:assembleRelease` 出 APK；App 内检查更新读取线上 `update.json`。
 
@@ -61,12 +61,12 @@ public/ (35 个文件，gitignore)
 ## 3. 五层结构（依赖只允许向下，`tools/w6_layer.py` 硬门禁）
 
 > 层级唯一来源：每个源文件头的 `// @layer: Lx`。数字越大 = 越靠上层；下层反向依赖上层 = FAIL。
-> 当前分布：**L0 8 / L1 92 / L2 10 / L3 4 / L4 4 = 118**。
+> 当前分布：**L0 8 / L1 94 / L2 11 / L3 4 / L4 4 = 121**。
 
 | 层 | 定位 | 允许依赖 | 主要成员 |
 |---|---|---|---|
 | **L0** | 纯函数 / 纯计算层 | 无 | `pure_core`、`time_util`、`goal_phases`、`goal_progress`、`goal_recall`、`goal_batch_days`、`goal_phase_doc`、`ui_echarts`（图表装配） |
-| **L1** | 核心引擎 + 界面 + 业务域 | L0、同层 | `engine_*`（数据/计时/结算/排期/树/段位/统计/沉浸/训练/bootstrap）、`ui_*`（页面与弹窗）、`archive_*`（档案）、`training_tasks`、`achievements`、`backup_zip`、`storage`、`dom_util`、`delegate`、`a11y` 之外的工具等（共 92 个） |
+| **L1** | 核心引擎 + 界面 + 业务域 | L0、同层 | `engine_*`（数据/计时/结算/排期/树/段位/统计/沉浸/训练/bootstrap）、`ui_*`（页面与弹窗）、`archive_*`（档案）、`training_tasks`、`achievements`、`backup_zip`、`storage`、`dom_util`、`delegate`、`a11y` 之外的工具等（共 94 个） |
 | **L2** | 增强 / 同步 / 主题 | L0、L1（只走白名单） | `enh571_自律增强`、`enh572_性能打磨`、`enh573_统计缓存`、`journey_渐进解锁`、`sync`、`sync_p2p`、`sync_p2p_payload`、`theme_主题引擎`、`plan_sys`、`awake_rec` |
 | **L3** | 横切基础设施 | L0 | `component_registry`、`a11y_无障碍`、`errRep_错误监控`、`uiFold_折叠记忆` |
 | **L4** | 胶水层 | L0~L3 | `hash路由`、`store通知`、`确认弹窗`、`默认态收敛` |
@@ -229,5 +229,5 @@ python3 tools/run_smoke.py --affected
 ```
 
 - 验证链段清单以 `AGENTS.md` 中由 `tools/gen_verify_chain.py` 生成的列表为准（当前 41 段）。
-- 当前快照（2026-12-23，`docs/FACTS.md`）：118 源文件 / 3001 顶层函数 / 138 条冒烟注册用例 / 1109 条 unit 断言 / 7 条 e2e / 空 catch 9 / 最大源文件 `pure_core.js` 3856 行 / `public/` 未压缩约 7.05 MB。
+- 当前快照（2026-12-23，`docs/FACTS.md`）：121 源文件 / 3046 顶层函数 / 138 条冒烟注册用例 / 1109 条 unit 断言 / 7 条 e2e / 空 catch 9 / 最大源文件 `pure_core.js` 3856 行 / `public/` 未压缩约 7.08 MB。
 - 专项工具：`tools/w6_layer.py`（分层）、`w6_toc.py`（函数索引）、`w6_size.py`（行数）、`dep_report.py`（影响面）、`id_audit.py`（DOM id）、`check_theme_tokens.py` / `check_css_tokens.py`（令牌）、`rs_viewport.py`（视口走查）、`bench.py`（性能）、`session_audit.py`（长会话）等，详见 `AGENTS.md` §2.9 命令表。

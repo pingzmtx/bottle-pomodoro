@@ -654,12 +654,29 @@
         </label>
         <label class="ats-row">
           <span class="ats-k">提醒</span>
-          <input id="addTodoRemind" class="ats-dt" type="datetime-local" title="到点响一声；和排期没有关系，不填就不响">
+          <input id="addTodoRemind" class="ats-dt" type="datetime-local" title="到点响一声；和排期没有关系，不填就不响" oninput="addTodoExtRemindChanged()">
         </label>
         <div class="ats-row ats-row--block">
           <span class="ats-k">重复</span>
           <div id="addTodoRepeatBox" class="ats-repeat"></div>
         </div>
+      </div>
+
+      <!-- 4b · 写进日历与手机闹钟（后来补进新建流程：以前只有计划展开的设置里才有） -->
+      <div class="ats-sec">日历与闹钟</div>
+      <div class="ats-card">
+        <label class="ats-check-row">
+          <input id="addTodoCalCheck" type="checkbox">
+          <span class="ats-check-box">📅</span>
+          <span class="ats-check-txt"><b>写进系统日历</b><i>保存后把这段排期 / 提醒写进手机日历</i></span>
+        </label>
+        <label class="ats-check-row">
+          <input id="addTodoAlarmOn" type="checkbox" onchange="addTodoExtOnChange()">
+          <span class="ats-check-box">⏰</span>
+          <span class="ats-check-txt"><b>保存后加到手机闹钟</b><i>默认带出提醒时间 + 排期开始，也可以自己加、加多个</i></span>
+        </label>
+        <div id="addTodoAlarmBox" class="ats-alarm-box"></div>
+        <div id="addTodoExtCapHint" class="ats-tip ats-tip--warn" style="display:none;"></div>
       </div>
 
       <!-- 5 · 怎么归类 + 做多少：属性 -->
@@ -674,6 +691,10 @@
           <input id="addTodoTag" class="ats-tag-in" maxlength="8" placeholder="如：学习" type="text">
           <div id="addTodoUsedTags" class="ats-tags"></div>
           <span class="ats-link" data-act="openTagManagerModal" role="button" tabindex="0">⚙ 管理标签</span>
+        </div>
+        <div class="ats-row ats-row--block">
+          <span class="ats-k">人生目标</span>
+          <div id="addTodoGoalBox" class="ats-goal-box"></div>
         </div>
         <div class="ats-row ats-row--block">
           <span class="ats-k">预计🍅</span>

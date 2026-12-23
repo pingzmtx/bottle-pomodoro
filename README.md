@@ -69,15 +69,15 @@
 | 层 | 数量 | 内容 |
 |---|---|---|
 | **L0 纯函数层** | 8 | `pure_core`（日期 / 折算 / 格式化）、`time_util`、目标计算 `goal_phases / goal_progress / goal_recall / goal_batch_days / goal_phase_doc`、`ui_echarts`（图表装配，无业务状态） |
-| **L1 核心引擎与界面** | 92 | 引擎：`engine_*`（数据、计时、结算、排期、树、段位、统计、沉浸、训练、初始化）；界面：`ui_*`（页面与弹窗）；档案：`archive_*`（data / proto_core / proto_charts / proto_home / proto_ext / proto_ext_ui / proto_boot / proto_style） |
-| **L2 增强与同步** | 10 | `enh571~573`、`journey_渐进解锁`、`sync / sync_p2p / sync_p2p_payload`、`theme_主题引擎`、`plan_sys`、`awake_rec` |
+| **L1 核心引擎与界面** | 94 | 引擎：`engine_*`（数据、计时、结算、排期、树、段位、统计、沉浸、训练、初始化）；界面：`ui_*`（页面与弹窗）；档案：`archive_*`（data / proto_core / proto_charts / proto_home / proto_ext / proto_ext_ui / proto_boot / proto_style） |
+| **L2 增强与同步** | 11 | `enh571~573`、`journey_渐进解锁`、`sync / sync_p2p / sync_p2p_payload`、`theme_主题引擎`、`plan_sys`、`plan_sys_alarm`（多闹钟/自定义时间）、`awake_rec` |
 | **L3 横切基础** | 4 | `component_registry`、`a11y_无障碍`、`errRep_错误监控`、`uiFold_折叠记忆` |
 | **L4 胶水层** | 4 | `hash路由`、`store通知`、`确认弹窗`、`默认态收敛` |
 
 **构建链**：
 
 ```
-src/scripts/*.js (118 个)  +  src/template/ 片段 (29 个)  +  src/manifest.json (9 个槽)
+src/scripts/*.js (121 个)  +  src/template/ 片段 (29 个)  +  src/manifest.json (9 个槽)
         │  python3 tools/build.py
         ▼
 public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<hash>.css
@@ -87,7 +87,7 @@ public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<
 仓库根目录（GitHub Pages 直接发布这一层）
 ```
 
-- **源码事实**（`docs/FACTS.md` 自动生成，2026-12-23 快照）：**118** 个 JS 源文件、**3001** 个顶层函数、**138** 条冒烟注册用例、**1109** 条纯函数单测断言、**41** 段验证链（加 `--e2e` 为 44 段）、**7** 条 e2e 动线、`public/` 未压缩约 **7.05 MB**、最大源文件 `pure_core.js`（3856 行）。
+- **源码事实**（`docs/FACTS.md` 自动生成，2026-12-23 快照）：**121** 个 JS 源文件、**3046** 个顶层函数、**138** 条冒烟注册用例、**1109** 条纯函数单测断言、**41** 段验证链（加 `--e2e` 为 44 段）、**7** 条 e2e 动线、`public/` 未压缩约 **7.08 MB**、最大源文件 `pure_core.js`（3856 行）。
 - **Android**：Gradle 工程用 `:app:syncWeb` 同步 `public/`，`:app:assembleRelease` 打包；App 内「检查更新 / 更新公告」读取线上 `update.json`。
 - **版本号**：**日期制** `YYYY.MM.DD.N`（`2026.12.23.1` = 2026-12-23 的第 1 个版本），发版时四处同步（详见 `如何构建与验证.md`）。
 
@@ -98,7 +98,7 @@ public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<
 | 路径 | 内容 |
 |---|---|
 | `index.html`、`assets/`、`config.js`、`sw.js`、`manifest.webmanifest`、`icons/`、`fonts/`、`sfx/` | **根目录发布产物**（GitHub Pages 发布目录，由 `build` + `promote` 生成，勿手改） |
-| `src/scripts/` | **118 个 JS 源文件**（真源） |
+| `src/scripts/` | **121 个 JS 源文件**（真源） |
 | `src/template/` | **29 个模板 / 样式片段**（真源，按 `_order.json` 拼接） |
 | `src/template.html` | 片段拼出的模板产物（勿手改） |
 | `src/manifest.json` | 9 个脚本槽声明（加载顺序唯一真源） |
