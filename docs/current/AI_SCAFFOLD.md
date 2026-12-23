@@ -4,6 +4,8 @@
 > 配套工具：改前 `python3 tools/dep_report.py --impact <fn>` 查影响面；定位用 `--map <关键词>`；改后全绿链 `python3 tools/verify.py --e2e`。
 > 裁决总纲：v3「序」三条判据（可删性 / 变更成本 / 单点真相）；**加 abstraction 之前先找 duplication**。
 > 本文档只讲"怎么落地"，规则源头见 `AGENTS.md`（硬约束）与 `docs/references/ARCHITECTURE.md`（架构总览）。
+>
+> **2026-12-23 校**：现状已变为 ES 模块多文件站点（`src/scripts/` 118 个 JS、`src/template/` 29 个片段、`build.py` → `public/` → `promote.py --apply` 落仓库根）。文中示例的 `NN_主题.js` 序号前缀已全部摘掉，新文件直接以语义命名（如 `ui_memo.js`）并登记进 `src/manifest.json` 的槽；数据域现为 75 个（以 `docs/项目现状交底.md` 与 `src/data_ownership.json` 为准）。其余流程、纪律与门禁照旧。
 
 ---
 

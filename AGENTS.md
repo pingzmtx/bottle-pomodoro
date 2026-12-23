@@ -4,8 +4,11 @@
 > 本文件是**技术宪法**（代码怎么组织、哪些坑不能踩）。两份一起读，流程冲突时以 `WORKBUDDY.md` 为准。
 >
 > 任何 AI 进入本项目、开始任何改动前，必须先读完本文件并遵守。
-> 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/` 是唯一真源，`public/` 是发布物
-> （ES 模块 + 事件委托，多文件）。单文件 `index.html` 已于 2026-10-23 停用，只剩 `build.py --single` 生成的本地预览态。
+> 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/`（118 个 JS + 29 个模板片段）是唯一真源，
+> `tools/build.py` 产出 `public/`（35 个文件：ES 模块 `assets/{app,base,core,engine}.js` + 事件委托），
+> `tools/promote.py --apply` 再把 `public/` 同步到仓库根（`index.html` / `assets/` / `sw.js`… = GitHub Pages 发布层）。
+> 单文件 `index.html` 已停用，只剩 `build.py --single` 现场生成的本地预览态。安卓宿主在 `bottle-android/`（当前发布工程，1.x / 64 个 Kotlin 文件）；
+> 仓库内 `android/` 只是早期 0.2.5 快照。**当前版本 2026.12.23.1（versionCode 143）**，数字以 `docs/FACTS.md`（`tools/docs_facts.py --write` 生成）为准。
 > 分数基线：十维 ≈7.9/10 —— **自评口径，无来源文档**（《十维复检报告-v2.md》无实物，已登记于 `docs/README.md`；外部十维复评实测为 **7.5**）。
 > **本项目的一切改动都不允许让分数倒退**，但前提是基线本身被校准过——引用已失效的报告不算校准。
 
@@ -16,7 +19,7 @@
 **改完代码，按顺序跑这两条就够：**
 
 ```bash
-python3 tools/verify.py --fast          # ① 静态自检：十几段全静态，约 5 秒
+python3 tools/verify.py --fast          # ① 静态自检：41 段全静态，约 5 秒
 python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次改动相关」的用例
 ```
 
@@ -26,21 +29,21 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 
 | 你改了什么 | ② 会跑多少条 | 大概多久 |
 |---|---|---|
-| 某个功能模块（`src/scripts/NN_*.js`） | core 12 + 相关十几条 | 20~40 秒 |
-| 样式 / 界面（`src/template/` 下的片段） | core 12 + 显示类 12 | ~40 秒 |
-| 公共层：`pure_core.js` / `manifest.json` / `build.py` / `run_smoke.py` | **全量（当前 79 条，以工具输出为准）** | ~90 秒 |
+| 某个功能模块（`src/scripts/<模块>.js`） | core 15 + 相关几条~十几条 | 20~40 秒 |
+| 样式 / 界面（`src/template/` 下的片段） | core 15 + 显示类 | ~40 秒 |
+| 公共层：`pure_core.js` / `manifest.json` / `build.py` / `run_smoke.py` | **全量（当前 138 条，以工具输出为准）** | ~90 秒 |
 
 **耗时与用例总数无关** —— 工具读 `git diff` 自己挑（原理见 §2 第 2 条）。**只有这三种情况才需要全量**
 （`python3 tools/verify.py --e2e`，2~3 分钟）：**① 发版前 ② 改了构建/测试基础设施 ③ 动了 `pure_core.js`** ——
 这三处是真的"一改塌一片"，其余都不必。
 
 > **术语人话版**（别人问"跑全量单元了吗 / 冒烟了吗"时对得上号）：
-> - **全绿链** = 十几段自动检查串成一条：语法 / 构建一致性 / 层依赖 / 文件大小 / DOM id 对账 / 番茄口径 / 纯函数单测 / 空 catch …（**全是静态的，合计几秒**）
-> - **smoke（冒烟）= 52 条**"真浏览器里点一下看结果"的用例，抓的是**页面还能不能用**
+> - **全绿链** = 41 段自动检查串成一条：语法 / 构建一致性 / 层依赖 / 文件大小 / DOM id 对账 / 番茄口径 / 纯函数单测（1109 断言）/ 空 catch …（**全是静态的，合计几秒**）
+> - **smoke（冒烟）= 138 条**"真浏览器里点一下看结果"的用例，抓的是**页面还能不能用**
 > - **e2e = 7 条**核心动线（启动番茄→结算、导出→清空→导入…），每条约 10 秒，最慢，**发版前才跑**
 > - **门禁** = 挂在 git 提交/构建上的硬检查，过不了就**提交不上去**（不靠人记得跑）
 
-> ⚠️ **改样式/界面请注意**：`src/template.html` 现在是**产物**，真源是 `src/template/` 下的 21 个片段
+> ⚠️ **改样式/界面请注意**：`src/template.html` 现在是**产物**，真源是 `src/template/` 下的 29 个片段
 > （拆分原因：它原来是 7843 行、**63% 是 CSS**，任何样式改动都命中"全局文件"→ 逼出全量回归）。
 > **改哪个视图/哪块样式就动哪个片段**，改完照常 `python3 tools/build.py` 即可。
 
@@ -48,7 +51,7 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 
 ## ⚠️ 开工前：给用户的「开工指令模板」（复制这段发给任何新 AI）
 
-> 你是「番茄专注」单文件应用的维护者。开始前必读 /workspace/AGENTS.md（禁止跳过，含红线索引与命令表）与 /workspace/README.md。
+> 你是「番茄专注」PWA 的维护者。开始前必读 仓库根的 AGENTS.md（禁止跳过，含红线索引与命令表）、README.md 与 WORKBUDDY.md（协作流程）。
 > 遵守其中全部硬约束与工作流；任何代码改动都必须在 src/ 下完成。
 > **日常自检只跑两条**（见文首「日常只记这一条」）：`python3 tools/verify.py --fast` + `python3 tools/run_smoke.py --affected`（按改动自动选测）。
 > **只有发版 / 改构建与测试基础设施 / 动 `pure_core.js` 才跑全量**：`python3 tools/verify.py --e2e`；发布前加 `--strict`（有段没跑即非零退出）。
@@ -60,7 +63,7 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 
 ## 0. 三条最高铁律（违反 = 事故）
 
-1. **src/ 是唯一真源。禁止直接改 public/**（会被 `python3 tools/build.py` 覆盖）。根目录已无 `index.html`。
+1. **src/ 是唯一真源。禁止直接改 public/ 与仓库根发布层（`index.html` / `assets/` / `sw.js` 等）**（`public/` 会被 `build.py` 覆盖；根发布层由 `promote.py --apply` 从 `public/` 同步，`check_public_sync.py` 与 pre-commit 会拦漂移）。
 2. **按改动范围跑，别一律全量**（需求原话：「我修一个 bug 凭什么要跑一遍所有用例」）。
    **日常默认 = `--affected`（兜底层 core ∪ 本次改动命中模块的 feature），而且是工具自己挑，不靠人记得加**
    —— 靠记性的默认值等于没有默认值，最后一定退化成「一律全量」：
@@ -86,14 +89,14 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
    - `--only` **支持子串 + 逗号多选**：`--only C37`、`--only C32,C37`。
    - `--new-only` = 只看「有没有被我改坏」，历史已知失败不啰嗦。
    - **「反向验证」（故意造错看断言报不报）每个修复做一次就够**，别每次改都全套重来。
-2b. **发布/大改前才要求全绿**：`tools/build.py --lint` → `tools/build.py` → `tools/run_smoke.py`（全绿、0 JS 异常）→ `node tools/tests/unit_pure.js`。一键链 = `tools/verify.py --e2e`：**gate**→lint→build→check→layer→toc→size→unit→catch→promise→e2e 动线→smoke。
+2b. **发布/大改前才要求全绿**：`tools/build.py --lint` → `tools/build.py` → `tools/promote.py --apply` → `tools/run_smoke.py`（全绿、0 JS 异常）→ `node tools/tests/unit_pure.js`。一键链 = `tools/verify.py --e2e`（41 段 + `e2e`/`perf`/`viewport` = 44 段，段表以 `gen_verify_chain.py` 生成与运行输出为准）。
 3. **不引入新屎山**：新全局名先 grep；新纯函数进 `pure_core.js`；新 UI 组件走 `registerComponent()`；不带 `try/catch` 吞异常裸奔。
 
 ## 0.5 红线索引（动代码前 1 分钟过一遍；引用不复制，完整规则见 §1/§2 与 `docs/references/ARCHITECTURE.md` §5）
 
 | 红线 | 一句话 |
 |---|---|
-| 只动 src | `public/` 与 `src/template.html` 都是构建**产物**，改 `src/` 后 `build.py` 生成 |
+| 只动 src | `public/`、仓库根发布层与 `src/template.html` 都是构建**产物**，改 `src/` 后 `build.py` + `promote.py --apply` 生成 |
 | 00 禁 DOM/存储 | 纯函数孤岛只放纯函数（`--lint` 守卫拦截违规） |
 | 01c 计时红线 | 计时进行中不塞打扰 UI；`natural` 完成的结算窗不可取消；跨天/回拨只许小步修+回归 |
 | POMO 基准口径 | 25 分钟=1🍅，折算只经 `pure_core.calcPomos`，禁止别处复制第二份 |
@@ -112,10 +115,10 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 | 核心引擎 | `engine_prelude` … `engine_init` | 能改，但**必须**：先给方案→回归先跑基线→小步改→全绿 |
 | 增强模块 | `02/03/04/05/06/07/08` | 能改；保持"整段可回退"注释 |
 | 结构重灾区 | journey 解锁、统计折叠、年度热力图 | **只允许小步修复 + 当轮回归**；禁止借机重构 |
-| 模板片段（**真源**） | `src/template/` 下的 21 个片段 + `_order.json` | 改样式/界面动这里；片段按视图/领域切，改哪块动哪块 |
+| 模板片段（**真源**） | `src/template/` 下的 29 个片段 + `_order.json` | 改样式/界面动这里；片段按视图/领域切，改哪块动哪块 |
 | 模板清单 | `src/manifest.json` | 增删 `<script>` 槽才动；顺序=执行顺序 |
 | 模板产物 | `src/template.html` | **禁止手改**（由片段拼装；`build.py --check` 会拦漂移） |
-| 产物 | `/workspace/public/`（index.html + 4 个 JS 模块 + css + sw.js） | **禁止手改**（构建产物） |
+| 产物 | `public/`（35 文件：index.html + `assets/{app,base,core,engine}.js` + `style.<hash>.css` + vendor + sw.js…）与仓库根发布层 | **禁止手改**（构建产物） |
 
 新增 `<script>` 槽的规范步骤：① 写新 `src/scripts/NN_*.js` ② 在 `src/template/40_slots_a.html`（或 `41_slots_b.html`）正确位置插标记 `<!--@@__JSS_N__@@-->` ③ `manifest.json` slots 追加 `{slot:N,file,...}` ④ `python3 tools/build.py --lint`（会校验三者一致）。
 
@@ -129,7 +132,7 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 | 新 UI 组件 | 走 `registerComponent()`（槽 8），组件自带样式/挂载/联动，不必为此开新文件 |
 | 新数据键/新设置项 | 跟随所属功能模块，别散落 |
 
-容量参考（prettier 后行数）：01e≈4.0k / 01d≈5.8k / 01f≈3.5k；01e/01d 已按渲染域拆出同槽子文件（`01d2` / `01e2`~`01e8`，见 manifest slot1 files）。**全仓最大源文件 5,801 行**。历史大文件只允许小修，禁止再塞新玩法；独立模块文件若接近或超过 3000 行，应拆成"主文件 + 子文件"或按子功能另开文件并登记进同一槽的 files[] 或新槽——拆完必须回归全绿 + `--check` 逐字节一致。
+容量参考（prettier 后行数）：01e≈4.0k / 01d≈5.8k / 01f≈3.5k——那是拆分前的历史文件，现已按渲染域拆成多个子文件。**全仓最大源文件 3,856 行（`pure_core.js`，以 `docs/FACTS.md` 为准）**。历史大文件只允许小修，禁止再塞新玩法；独立模块文件若接近或超过 3000 行，应拆成"主文件 + 子文件"或按子功能另开文件并登记进同一槽的 files[] 或新槽——拆完必须回归全绿 + `--check` 逐字节一致。
 
 > 判断口诀：**这是"改旧"还是"加新"？加新 = 默认新文件。**系统本身不拦你（你拦得住自己才叫制度）。
 
@@ -278,7 +281,7 @@ python3 tools/rename_drill.py --key ui_memo --to memo_note.js
 | 目的 | 命令 | 何时用 |
 |---|---|---|
 | 一键全绿链（含 E2E，拆结构每批基线） | `python3 tools/verify.py --e2e` | 改结构/UI 后必跑 |
-| 快档（38 段静态：lint/build/check/pubsync/eubound/layer/size…，约 30s） | `python3 tools/verify.py --fast` | 改前快速自检 / pre-commit 兜底 |
+| 快档（41 段静态：lint/build/check/pubsync/eubound/layer/size…） | `python3 tools/verify.py --fast` | 改前快速自检 / pre-commit 兜底 |
 | 结构化输出 | `python3 tools/verify.py --json` | AI 解析后决定是否提交 |
 | 改前影响面反查 | `python3 tools/dep_report.py --impact <函数名>` | 动任何被依赖函数之前 |
 | 函数/模块定位 | `python3 tools/dep_report.py --map <关键词>` | 不知改哪个文件 |
@@ -450,12 +453,12 @@ python3 tools/check_case_fragility.py --write  # 迁移减少了才更新基线
 **🐛 报 bug**：告诉我"现象 + 在哪个页面/版本 + 是否必现 + 大概什么时候开始"→ 我按第 3 节流程修。我会先尝试用回归/探针复现，再定位到 src 文件，小步修，跑全绿。
 **✨ 加功能**：一句话需求即可 → 我给方案（放哪个模块、是否新组件/新玩法、联动登记点）+ 需要你拍板的点 → 实现 + 全绿。
 **🎨 改 UI/文案**：说明改哪里 → 改 src（文案类还要你确认用词）→ 全绿。
-**📦 发版本（交付给观众）**：`sh 发布.sh` 构建 `public/` 并推 GitHub Pages；或把 `src/` 打包 zip 丢进「tools/合成器/番茄钟合成器v6-主程序合成.html」下载同一产物（两路同规则，已验证逐字节一致）。
-**♻️ 新 AI 接手**：先读 AGENTS.md（含 §0.5 红线索引、§2.9 命令表）+ README + `docs/references/ARCHITECTURE.md`（架构总览）+ `docs/current/AI_SCAFFOLD.md`（新增功能模板）+ docs/README（索引）；按第 1、2 节规则理解现状再动手。
+**📦 发版本（交付给观众）**：见 `如何构建与验证.md` §5 与 `WORKBUDDY.md`。要点：① **版本号四处同步**（`src/scripts/ui_remote_update.js` 的 `APP_RELEASE_VERSION`、`src/template/25_view_settings.html` 的 `#aboutVersion`、根 `update.json`（versionCode/versionName/apkUrl/releaseUrl/publishedAt/changelog/announcements）、`bottle-android/app/build.gradle.kts` 的 versionCode/versionName）② `python3 tools/build.py` → `python3 tools/promote.py --apply` → `python3 tools/verify.py --fast`（发版前 `--e2e`）③ 网页：提交并推送 `main`，GitHub Pages 自动发布 ④ 安卓：`syncWeb --offline` → `assembleRelease --offline`，在 GitHub 建对应 tag 的 Release 并上传 `bottle-focus-<版本>.apk` ⑤ 照 `发版前点这10下.md` 人工点一遍。
+**♻️ 新 AI 接手**：先读 AGENTS.md（含 §0.5 红线索引、§2.9 命令表）+ README.md + WORKBUDDY.md（协作/推送）+ `如何构建与验证.md`（改代码→构建→验证→发版）+ `docs/references/ARCHITECTURE.md`（架构总览）+ `docs/项目现状交底.md`（现状快照）+ `docs/current/AI_SCAFFOLD.md`（新增功能模板）+ docs/INDEX.md（索引）；数字以 `docs/FACTS.md` 为唯一口径。
 
 ## 5. 交付门槛（不满足不交付）
 
-- `python3 tools/build.py --lint`：9 槽 / 33 文件一致 + 逐文件 `node --check` 语法 0 错 ✓
+- `python3 tools/build.py --lint`：9 槽 / 118 文件一致 + 逐文件 `node --check` 语法 0 错 ✓
 - `python3 tools/build.py --check`：src 与 index 逐字节一致 ✓
 - **§3.5 自我审查已做**：三问有答案、有实测数字、修 bug 有反证（交付说明里写明）✓
 - `python3 tools/verify.py --e2e`：**全段**全绿（lint/build/check/layer/toc/size/ids/unit/catch/promise/**casefix**/e2e/smoke）
@@ -526,7 +529,7 @@ python3 tools/tests/mk_runner.py --clean    # 用完删掉
      一律 `var d=new Date(); d.setHours(h,m,0,0)`。
   2. **禁止「行数 >= N」这类依赖库里真实数据的断言**：C32 的 `.timeline-dur >= 4` 就是——数据干净时只有 3 行。
      断言要按**意图**写（每条顶层日志行都显示时长 + 至少有一条是未合并的单条），不要按当时看到的具体数字写。
-- `node tools/tests/unit_pure.js`：**PASS 73 / FAIL 0**（同上，以输出为准）✓
+- `node tools/tests/unit_pure.js`：**全 PASS / FAIL 0**（当前 1109 条断言，以输出为准）✓
 - 无未登记的全局新增 / 无跳过验证就交付
 - **必须附「人话版改动说明」**：表格式列出 改了哪个源文件 / 改了什么 / 用户打开能感觉到啥 / 跑过哪些验证——禁止只丢一句"改好了"（用户不看代码，靠这份说明验收）
 - **异地协作时交付 = 完整最新项目包**（zip 或整目录，含最新 public/ + src + 被改到的工具），**禁止只回传一两个文件**让用户自己拼

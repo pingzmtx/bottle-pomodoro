@@ -47,19 +47,27 @@
 | [Uiverse.io](https://uiverse.io) | 社区组件库，各片段协议不一，**未纳入任何代码** | 玻璃卡片、进度条流光的视觉技法 |
 | [Aceternity UI](https://ui.aceternity.com) | 商业组件站，**未纳入任何代码** | 环境光背景、入场编排的视觉技法 |
 
-这两处只借鉴「看起来是什么样」，颜色、尺寸、动画曲线均按本项目令牌重写，见 `docs/current/UI改造记录.md`。
+这两处只借鉴「看起来是什么样」，颜色、尺寸、动画曲线均按本项目令牌重写，见 `docs/DESIGN.md` 与 `docs/references/设计令牌.md`。
 
 ---
 
-## 4. 构建期工具（不进入产物）
+## 4. 随产物分发的第三方库（保留原许可头）
+
+以下库原样放在 `public/assets/vendor/`（由构建复制），文件头保留上游版权与许可声明：
+
+| 库 | 版本 | 协议 | 用途 |
+|---|---|---|---|
+| [ECharts](https://github.com/apache/echarts) | 5.5.1 | Apache-2.0 | 统计页 / 档案页图表（`ui_echarts.js` 装配；`echarts.min.js` 头部保留 ASF 许可声明） |
+| [JSZip](https://github.com/Stuk/jszip) | 3.10.1 | MIT 或 GPL-3.0 双许可（取 MIT） | 备份导出 / 导入的 zip 读写（`backup_zip.js`）；内含 pako |
+
+## 5. 构建期工具（不进入产物）
 
 以下仅在 `tools/` 里使用，`public/` 中不含其代码：
 
 | 工具 | 协议 | 用途 |
 |---|---|---|
-| [acorn](https://github.com/acornjs/acorn) | MIT | 语法解析（`tools/gen_bridge.js`、分层检查） |
-| [pako](https://github.com/nodeca/pako) | MIT | 合成器压缩 |
-| [jszip](https://github.com/Stuk/jszip) | MIT 或 GPL-3.0 双许可（取 MIT） | 合成器打包 |
+| [acorn](https://github.com/acornjs/acorn) | MIT | 语法解析（`tools/callgraph_ast.js`、分层检查） |
+| [pako](https://github.com/nodeca/pako) | MIT | 经 JSZip 间接随产物分发（deflate 压缩） |
 
 ---
 
