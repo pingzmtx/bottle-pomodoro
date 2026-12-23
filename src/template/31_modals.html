@@ -599,14 +599,22 @@
 
 <!--pnid:2nsmGZF8stzvXPLWQ4SSGW--><!-- 新增计划 -->
 <div class="modal-overlay" id="addTodoModal">
-  <div class="modal ats-sheet" role="dialog" aria-modal="true" aria-label="新建计划">
+  <div class="modal ats-sheet" role="dialog" aria-modal="true" aria-label="新建计划" data-tab="base">
     <div class="ats-nav modal-buttons">
       <button type="button" class="ats-nav-cancel" data-act="closeModal" data-act-args='["addTodoModal"]'>取消</button>
       <h3 class="ats-nav-title">新建计划</h3>
       <button type="button" class="ats-nav-done" data-act="confirmAddTodo">确定</button>
     </div>
+    <!-- 页签：不用一路滑到底；「全部」铺开看所有内容，「基础 / 时间 / 属性」只看一类 -->
+    <div class="ats-tabs" role="tablist" aria-label="新建计划分类">
+      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="all" data-act="addTodoTab" data-act-args='["all"]'>全部</button>
+      <button type="button" class="ats-tab on" role="tab" aria-selected="true" data-tab-key="base" data-act="addTodoTab" data-act-args='["base"]'>基础</button>
+      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="time" data-act="addTodoTab" data-act-args='["time"]'>时间</button>
+      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="more" data-act="addTodoTab" data-act-args='["more"]'>属性</button>
+    </div>
     <div class="ats-body">
 
+      <div class="ats-group" data-g="base">
       <!-- 1 · 做什么：标题是唯一主输入，备注紧随其后 -->
       <div class="ats-card">
         <div class="ats-title-row">
@@ -625,6 +633,9 @@
         <div class="ats-tip">回车可快速加下一行 · 子任务在计划列表和计时页都能勾选</div>
       </div>
 
+      </div><!-- /group base -->
+
+      <div class="ats-group" data-g="time">
       <!-- 3 · 什么时候：排期 -->
       <div class="ats-sec">排期<span class="ats-help" id="addTodoExtraHelpBtn" role="button" tabindex="0" aria-expanded="false" aria-controls="addTodoExtraHelp" aria-label="排期怎么填" title="排期怎么填" data-stop="1" data-act="tbToggleAddExtraHelp" data-act-args='["@this"]' data-keys="Enter Space" data-keydown="tbToggleAddExtraHelp" data-keydown-args='["@this"]'>?</span></div>
       <div class="ats-card">
@@ -679,6 +690,9 @@
         <div id="addTodoExtCapHint" class="ats-tip ats-tip--warn" style="display:none;"></div>
       </div>
 
+      </div><!-- /group time -->
+
+      <div class="ats-group" data-g="more">
       <!-- 5 · 怎么归类 + 做多少：属性 -->
       <div class="ats-sec">属性</div>
       <div class="ats-card">
@@ -705,6 +719,7 @@
           <div id="addTodoPomoQuick" class="ats-pomo-chips"></div>
         </div>
       </div>
+      </div><!-- /group more -->
 
     </div>
   </div>

@@ -1042,82 +1042,141 @@ body.kb-open .bottom-nav { display: none; }
 .remote-notice-link { margin-top: var(--sp-8); }
 .remote-modal-btns { justify-content: center; margin-top: var(--sp-12); }
 
-/* ===== 01eS · 计划详情抽屉（方案 A：全部 + 分类页签；皮肤对齐 #addTodoModal 的 ats 卡片） ===== */
+/* ===== 01eS · 计划详情抽屉（底部弹出 + 全部/分类页签；对齐 #addTodoModal 卡片皮肤） ===== */
+.tf-sheet-backdrop {
+  position: fixed; inset: 0; z-index: 1180;
+  background: rgba(var(--shadow-rgb), 0.5);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  animation: tfSheetFade .18s ease-out both;
+}
+@keyframes tfSheetFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tfSheetUp { from { transform: translateY(26px); opacity: .7; } to { transform: none; opacity: 1; } }
+.todo-detail-expanded.show:has(.tf-sheet) { margin-top: 0; padding-top: 0; border-top: 0; }
 .todo-detail-expanded .tf-sheet {
-  margin-top: var(--sp-8);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
+  position: fixed; z-index: 1190;
+  left: 0; right: 0; bottom: 0;
+  margin: 0 auto; width: 100%; max-width: 520px;
+  height: min(92vh, 92dvh);
+  display: flex; flex-direction: column;
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 1px solid var(--border); border-bottom: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -18px 44px -18px rgba(var(--shadow-rgb), 0.42);
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  animation: tfSheetUp .24s cubic-bezier(.2,.85,.25,1) both;
 }
-.tf-tabs {
-  display: flex;
-  gap: var(--sp-4);
-  padding: var(--sp-8) var(--sp-8) var(--sp-6);
-  background: var(--bg);
+body:has(.todo-detail-expanded.show .tf-sheet) { overflow: hidden; }
+/* 入场动画会在祖先上留 transform（哪怕 matrix(1,0,0,1,0,0)），fixed 会被当成相对它们定位；
+   抽屉打开时把这条链上的动画/变换停掉，抽屉才能稳稳贴在视口底部。 */
+body:has(.tf-sheet) .view.active,
+body:has(.tf-sheet) .view.active > *,
+body:has(.tf-sheet) .todo-item { animation: none !important; transform: none !important; }
+
+/* 顶部：抓手 + 标题 / 完成 + 页签 */
+.tf-sheet-head {
+  flex: 0 0 auto;
+  padding: var(--sp-8) var(--sp-12) 0;
+  background: var(--card);
   border-bottom: 1px solid var(--hairline);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
+.tf-sheet-grab { width: 38px; height: 4px; border-radius: var(--radius-full); background: var(--border-strong); margin: 0 auto var(--sp-4); opacity: .6; }
+.tf-sheet-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--sp-8); min-height: 36px; }
+.tf-sheet-sp { display: block; }
+.tf-sheet-title {
+  margin: 0; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-note); font-weight: var(--fw-semibold); letter-spacing: .04em; color: var(--text);
+}
+.tf-sheet-done {
+  justify-self: end; border: none; cursor: pointer;
+  background: var(--primary); color: var(--on-fill);
+  font-family: inherit; font-size: var(--fs-caption); font-weight: var(--fw-semibold);
+  padding: var(--sp-6) var(--sp-12); border-radius: var(--radius-full);
+  box-shadow: 0 2px 6px rgba(var(--primary-rgb), 0.24);
+}
+.tf-sheet-x {
+  justify-self: end; width: 28px; height: 28px; border: 0; border-radius: var(--radius-full);
+  background: var(--surface-2); color: var(--text-light); font-size: var(--fs-caption); cursor: pointer;
+}
+.tf-tabs { display: flex; gap: var(--sp-6); padding: var(--sp-8) 0 var(--sp-10); background: transparent; border: 0; }
 .tf-tab {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 32px;
-  padding: 0 var(--sp-6);
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--text-light);
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-  white-space: nowrap;
-  -webkit-tap-highlight-color: transparent;
+  flex: 1 1 0; min-width: 0; height: 32px; padding: 0 var(--sp-6);
+  border: 1px solid transparent; border-radius: var(--radius-full);
+  background: transparent; color: var(--text-light);
+  font-family: inherit; font-size: var(--fs-caption); font-weight: var(--fw-medium);
+  cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
 }
-.tf-tab.on {
-  background: var(--card);
-  border-color: var(--border);
-  color: var(--primary);
-  box-shadow: var(--shadow-sm);
-  font-weight: var(--fw-semibold);
-}
+.tf-tab.on { background: var(--primary-soft); border-color: transparent; color: var(--primary-ink); box-shadow: none; font-weight: var(--fw-semibold); }
+
+/* 中部滚动区：每个分区是一张卡，和「＋ 新增计划」同一套皮肤 */
 .tf-sheet-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-10);
-  padding: var(--sp-10) var(--sp-12);
-  background: var(--card);
-}
-.tf-sec { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
-.tf-sec:not(.tf-sec--base) { padding-top: var(--sp-10); border-top: 1px solid var(--hairline); }
-.tf-sec-title {
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
-  color: var(--text-light);
-  letter-spacing: 0.02em;
-}
-/* 页签显隐：全部 = 全显示；分类只留「基础」+ 本分类 */
-.tf-sheet[data-tab="subs"] .tf-sec:not(.tf-sec--base):not([data-g~="subs"]),
-.tf-sheet[data-tab="time"] .tf-sec:not(.tf-sec--base):not([data-g~="time"]),
-.tf-sheet[data-tab="more"] .tf-sec:not(.tf-sec--base):not([data-g~="more"]) { display: none; }
-.tf-sheet-foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-8);
-  padding: var(--sp-8) var(--sp-10) var(--sp-10);
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: var(--sp-10);
+  padding: var(--sp-10) var(--sp-12) var(--sp-16);
   background: var(--bg);
-  border-top: 1px solid var(--hairline);
 }
-.tf-sheet-foot .tf-actions { margin: 0; padding: 0; border: 0; background: transparent; }
-.tf-actions--foot { align-items: center; }
-.tf-actions-gap { flex: 1 1 auto; }
-.tf-sheet .tf-sub-add { margin-top: var(--sp-4); }
+.tf-sec {
+  display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0;
+  padding: var(--sp-12);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.tf-sec-title {
+  display: flex; align-items: center; gap: var(--sp-6);
+  font-size: var(--fs-caption); font-weight: var(--fw-semibold);
+  color: var(--text-light); letter-spacing: .04em;
+}
+.tf-sec-title::before {
+  content: ''; flex: 0 0 auto; width: 3px; height: 11px;
+  border-radius: var(--radius-full); background: var(--primary); opacity: .75;
+}
+/* 页签显隐：全部 = 全显示；分类只留本分类（标题备注只在「全部」里改，分类页一屏装得下） */
+.tf-sheet[data-tab="subs"] .tf-sec:not([data-g~="subs"]),
+.tf-sheet[data-tab="time"] .tf-sec:not([data-g~="time"]),
+.tf-sheet[data-tab="more"] .tf-sec:not([data-g~="more"]) { display: none; }
+
+/* 表单项在卡片里的排布 */
+.tf-sheet .tf-field { margin-bottom: var(--sp-10); }
+.tf-sheet .tf-field:last-child { margin-bottom: 0; }
+.tf-sheet .tf-row { align-items: flex-start; padding: var(--sp-6) 0; }
+.tf-sheet .tf-row > .tf-label { flex: 0 0 58px; padding-top: 6px; }
 .tf-sheet .tf-row > div:not(.tf-label) { flex: 1 1 auto; min-width: 0; }
+.tf-sheet .tf-input, .tf-sheet textarea { width: 100%; box-sizing: border-box; }
 .tf-sheet .tf-alarm-add .tf-input,
 .tf-input--dt { flex: 1 1 150px; width: auto; min-width: 0; max-width: 100%; }
+.tf-sheet .tf-sub-add { margin-top: var(--sp-4); }
+.tf-ops-grid { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.tf-ops-grid .btn-small { flex: 1 1 auto; min-height: 34px; }
+
+/* 底部固定操作栏 */
+.tf-sheet-foot {
+  flex: 0 0 auto;
+  padding: var(--sp-10) var(--sp-12) calc(var(--sp-10) + env(safe-area-inset-bottom, 0px));
+  background: var(--card);
+  border-top: 1px solid var(--hairline);
+}
+.tf-sheet-foot .tf-actions {
+  margin: 0; padding: 0; border: 0; background: transparent;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8);
+}
+.tf-sheet-foot .tf-actions--foot { flex-wrap: nowrap; }
+.tf-actions--foot .todo-move { display: inline-flex; gap: var(--sp-4); }
+.tf-actions-gap { flex: 1 1 auto; }
+.tf-actions--foot .tf-done-btn {
+  min-width: 88px; height: 36px; padding: 0 var(--sp-16);
+  border-radius: var(--radius-full);
+  background: var(--primary); border-color: var(--primary); color: var(--on-fill);
+  font-weight: var(--fw-semibold);
+}
+.tf-actions--foot .tf-del-btn { height: 36px; border-radius: var(--radius-full); }
+.tf-sheet .tf-input--dt { flex: 1 1 170px; min-width: 0; }
 .tf-btn-sm { padding: var(--sp-6) var(--sp-12); }
 .tf-btn-sm--gap { margin-left: var(--sp-6); }
 .tf-hint--sm { font-size: var(--fs-caption); color: var(--text-light); margin-top: var(--sp-4); line-height: 1.55; }
-.tf-sheet .tf-done-btn { background: var(--primary); border-color: var(--primary); color: var(--on-fill); font-weight: var(--fw-semibold); }
 
 /* 手机闹钟清单（详情与新建共用视觉语言） */
 .tf-alarm-list, .ats-alarm-list { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-bottom: var(--sp-6); }
@@ -1201,3 +1260,22 @@ body.kb-open .bottom-nav { display: none; }
   color: var(--primary);
   font-weight: var(--fw-medium);
 }
+
+/* 新建计划弹窗：顶部页签（全部 / 基础 / 时间 / 属性），不想滑很久就点分类 */
+#addTodoModal .ats-tabs {
+  flex: 0 0 auto; display: flex; gap: var(--sp-6);
+  padding: var(--sp-8) var(--sp-12);
+  background: var(--card); border-bottom: 1px solid var(--hairline);
+}
+#addTodoModal .ats-tab {
+  flex: 1 1 0; min-width: 0; height: 30px;
+  border: 1px solid transparent; border-radius: var(--radius-full);
+  background: transparent; color: var(--text-light);
+  font-family: inherit; font-size: var(--fs-caption); font-weight: var(--fw-medium);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#addTodoModal .ats-tab.on { background: var(--primary-soft); color: var(--primary-ink); font-weight: var(--fw-semibold); }
+#addTodoModal .ats-sheet[data-tab="base"] .ats-group:not([data-g="base"]),
+#addTodoModal .ats-sheet[data-tab="time"] .ats-group:not([data-g="time"]),
+#addTodoModal .ats-sheet[data-tab="more"] .ats-group:not([data-g="more"]) { display: none; }
+#addTodoModal .ats-group > .ats-sec:first-child { padding-top: var(--sp-10); }

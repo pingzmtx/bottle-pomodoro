@@ -229,5 +229,5 @@ python3 tools/run_smoke.py --affected
 ```
 
 - 验证链段清单以 `AGENTS.md` 中由 `tools/gen_verify_chain.py` 生成的列表为准（当前 41 段）。
-- 当前快照（2026-12-23，`docs/FACTS.md`）：121 源文件 / 3046 顶层函数 / 138 条冒烟注册用例 / 1109 条 unit 断言 / 7 条 e2e / 空 catch 9 / 最大源文件 `pure_core.js` 3856 行 / `public/` 未压缩约 7.08 MB。
+- 当前快照（2026-12-24，`docs/FACTS.md`）：121 源文件 / 3050 顶层函数 / 138 条冒烟注册用例 / 1109 条 unit 断言 / 7 条 e2e / 空 catch 9 / 最大源文件 `pure_core.js` 3856 行 / `public/` 未压缩约 7.08 MB。
 - 专项工具：`tools/w6_layer.py`（分层）、`w6_toc.py`（函数索引）、`w6_size.py`（行数）、`dep_report.py`（影响面）、`id_audit.py`（DOM id）、`check_theme_tokens.py` / `check_css_tokens.py`（令牌）、`rs_viewport.py`（视口走查）、`bench.py`（性能）、`session_audit.py`（长会话）等，详见 `AGENTS.md` §2.9 命令表。

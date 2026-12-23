@@ -281,7 +281,7 @@
 <meta data-page-node-id="QvAACMTbWxzccKOtGkixTn" content="番茄专注" name="apple-mobile-web-app-title">
 <meta data-page-node-id="vUERiOdt3gUjUmdr1jlNHy" content="black-translucent" name="apple-mobile-web-app-status-bar-style">
 <title data-page-node-id="aLYARGncyQlgcELCiGxuU1" data-pnid-children="3yqjw3HhflXfpy391ah9uQ">番茄专注</title>
-<link id="jyvx-css" rel="stylesheet" href="assets/style.39cb5c117153.css">
+<link id="jyvx-css" rel="stylesheet" href="assets/style.e28ca5672b08.css">
 <!-- 启动画面：静态首元素。
      必须写在这里（body 第一个节点、主样式块之后），而不是由 JS 动态创建：
      index.html 单文件里 slot1~slot9 的内联脚本全排在正文之后，等 JS 跑到
@@ -1595,7 +1595,7 @@
         <div class="setting-row" data-act="remoteCheckUpdate" style="cursor:pointer">
           <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">🔄</span>
           <div class="setting-label">检查更新
-            <div class="setting-desc">当前版本 <span id="aboutVersion">2026.12.23.2</span> · 连网检查新版本</div>
+            <div class="setting-desc">当前版本 <span id="aboutVersion">2026.12.23.3</span> · 连网检查新版本</div>
           </div>
           <span style="flex-shrink:0; color:var(--text-light); font-size:var(--fs-title); line-height:1">›</span>
         </div>
@@ -2638,14 +2638,22 @@
 
 <!--pnid:2nsmGZF8stzvXPLWQ4SSGW--><!-- 新增计划 -->
 <div class="modal-overlay" id="addTodoModal">
-  <div class="modal ats-sheet" role="dialog" aria-modal="true" aria-label="新建计划">
+  <div class="modal ats-sheet" role="dialog" aria-modal="true" aria-label="新建计划" data-tab="base">
     <div class="ats-nav modal-buttons">
       <button type="button" class="ats-nav-cancel" data-act="closeModal" data-act-args='["addTodoModal"]'>取消</button>
       <h3 class="ats-nav-title">新建计划</h3>
       <button type="button" class="ats-nav-done" data-act="confirmAddTodo">确定</button>
     </div>
+    <!-- 页签：不用一路滑到底；「全部」铺开看所有内容，「基础 / 时间 / 属性」只看一类 -->
+    <div class="ats-tabs" role="tablist" aria-label="新建计划分类">
+      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="all" data-act="addTodoTab" data-act-args='["all"]'>全部</button>
+      <button type="button" class="ats-tab on" role="tab" aria-selected="true" data-tab-key="base" data-act="addTodoTab" data-act-args='["base"]'>基础</button>
+      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="time" data-act="addTodoTab" data-act-args='["time"]'>时间</button>
+      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="more" data-act="addTodoTab" data-act-args='["more"]'>属性</button>
+    </div>
     <div class="ats-body">
 
+      <div class="ats-group" data-g="base">
       <!-- 1 · 做什么：标题是唯一主输入，备注紧随其后 -->
       <div class="ats-card">
         <div class="ats-title-row">
@@ -2664,6 +2672,9 @@
         <div class="ats-tip">回车可快速加下一行 · 子任务在计划列表和计时页都能勾选</div>
       </div>
 
+      </div><!-- /group base -->
+
+      <div class="ats-group" data-g="time">
       <!-- 3 · 什么时候：排期 -->
       <div class="ats-sec">排期<span class="ats-help" id="addTodoExtraHelpBtn" role="button" tabindex="0" aria-expanded="false" aria-controls="addTodoExtraHelp" aria-label="排期怎么填" title="排期怎么填" data-stop="1" data-act="tbToggleAddExtraHelp" data-act-args='["@this"]' data-keys="Enter Space" data-keydown="tbToggleAddExtraHelp" data-keydown-args='["@this"]'>?</span></div>
       <div class="ats-card">
@@ -2718,6 +2729,9 @@
         <div id="addTodoExtCapHint" class="ats-tip ats-tip--warn" style="display:none;"></div>
       </div>
 
+      </div><!-- /group time -->
+
+      <div class="ats-group" data-g="more">
       <!-- 5 · 怎么归类 + 做多少：属性 -->
       <div class="ats-sec">属性</div>
       <div class="ats-card">
@@ -2744,6 +2758,7 @@
           <div id="addTodoPomoQuick" class="ats-pomo-chips"></div>
         </div>
       </div>
+      </div><!-- /group more -->
 
     </div>
   </div>

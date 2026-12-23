@@ -1,17 +1,17 @@
 // @layer: L1
 /* ============================================================
- * 01eS · 计划详情抽屉（方案 A 落地：全部 + 分类页签）
- * 职责：把展开态（只读 .tf-view / 编辑 .tf-edit）重排成「标题备注常驻 + 页签切换分区」
- *      的卡片式抽屉，皮肤对齐 #addTodoModal 的 ats-* 卡片；文字/按钮全部沿用旧 DOM 钩子
+ * 01eS · 计划详情抽屉（方案 A 落地：底部弹出式抽屉 + 全部 / 分类页签）
+ * 职责：把展开态（只读 .tf-view / 编辑 .tf-edit）做成从底部弹出的全高抽屉：
+ *      顶部抓手 + 标题 + 完成/关闭 + 页签，中部滚动卡片，底部固定操作栏。
+ *      皮肤对齐 #addTodoModal 的 ats-* 卡片；文字/按钮全部沿用旧 DOM 钩子
  *      （.tf-*、todo_* id、data-act），不丢任何一个现有功能。
  * 页签：全部（默认，全部内容）/ 子任务 / 时间（排期·提醒·重复·日历·闹钟）/ 更多（属性与操作）。
  * 关键取舍：
+ *   · 抽屉用 position:fixed 贴在行内节点上（不改 DOM 归属，旧测试仍能在 .todo-item 里找到它）；
  *   · 页签切换只改根节点的 data-tab（CSS 显隐），**不重绘 DOM** → 正在输入的内容不丢；
  *   · 所有分区始终留在 DOM 里（隐藏≠销毁），forceSaveTodoDetail 照旧读得到每个输入框；
  *   · 子任务输入常驻 + 草稿表（_todoSubDrafts）：任何离开动作前由 todoSubCommit 自动入列。
- * 函数索引（TOC）：todoSheetTabOf/todoSheetTab/todoSheetTabsHtml/todoSubDraftGet/todoSubDraftSet/todoSubDraftClear/todoSheetDone/todoSubCommit/todoSubDraftFlush/todoSheetViewHtml/todoSheetEditHtml/todoSheetHtml
- *   todoSubDraftGet/todoSubDraftSet/todoSubDraftClear/todoSubCommit/todoSubDraftFlush/
- *   todoSheetViewHtml/todoSheetEditHtml/todoSheetHtml
+ * 函数索引（TOC）：todoSheetTabOf/todoSheetTab/todoSheetTabsHtml/todoSubDraftGet/todoSubDraftSet/todoSubDraftClear/todoSheetClose/todoSheetDone/todoSubCommit/todoSubDraftFlush/todoSheetHeadHtml/todoSheetTitleSync（+3 更多）
  * ============================================================ */
 
 /* 每个计划当前停在哪个页签（内存态；收起再展开仍保留，刷新回「全部」） */
@@ -39,6 +39,8 @@ function todoSheetTab(id, tab) {
     tabs[i].classList.toggle('on', on);
     tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
   }
+  var body = row.querySelector('.tf-sheet-body');
+  if (body && body.scrollTop) body.scrollTop = 0;
 }
 
 function todoSheetTabsHtml(t) {
@@ -65,6 +67,14 @@ function todoSubDraftSet(id, v) {
 function todoSubDraftClear(id) {
   try { delete _todoSubDrafts[String(id)]; } catch (e) { _todoSubDrafts[String(id)] = ''; }
 }
+
+/* 只读态关闭（不保存、不收起编辑态） */
+function todoSheetClose(id) {
+  try { delete expandedTodos[id]; } catch (e) { expandedTodos[id] = false; }
+  try { delete editingTodos[id]; } catch (e2) { editingTodos[id] = false; }
+  try { if (typeof renderTodos === 'function') renderTodos(); } catch (e3) { if (window.__silent) window.__silent(e3, 'todo_sheet:close'); }
+}
+
 /* 「完成」= 保存全部输入 + 草稿入列 + 收起整个抽屉（不是退回只读态）。 */
 function todoSheetDone(id) {
   if (typeof todoSubCommit === 'function') todoSubCommit(id);
@@ -96,6 +106,33 @@ function todoSubDraftFlush(id) {
   setTimeout(function () { todoSubCommit(id); }, 220);
 }
 
+/* 抽屉顶部：抓手 + 标题（居中）+ 完成/关闭 + 页签（全部/子任务/时间/更多） */
+function todoSheetHeadHtml(t, isEditing) {
+  var args = escapeHtml(JSON.stringify(t.id == null ? '' : t.id));
+  var title = String(t.title == null ? '' : t.title).trim() || '未命名计划';
+  var right = isEditing
+    ? '<button type="button" class="tf-sheet-done" data-act="todoSheetDone" data-act-args=\'[' + args + ']\' data-stop="1">完成</button>'
+    : '<button type="button" class="tf-sheet-x" data-act="todoSheetClose" data-act-args=\'[' + args + ']\' data-stop="1" aria-label="关闭">✕</button>';
+  return '<div class="tf-sheet-head">' +
+    '<div class="tf-sheet-grab" aria-hidden="true"></div>' +
+    '<div class="tf-sheet-nav">' +
+      '<span class="tf-sheet-sp"></span>' +
+      '<div class="tf-sheet-title">' + escapeHtml(title) + '</div>' +
+      right +
+    '</div>' +
+    todoSheetTabsHtml(t) +
+  '</div>';
+}
+
+/* 标题输入时顺手同步抽屉顶部标题（不触发重绘） */
+function todoSheetTitleSync(v) {
+  try {
+    var els = document.querySelectorAll('.tf-sheet .tf-sheet-title');
+    var txt = String(v == null ? '' : v).trim() || '未命名计划';
+    for (var i = 0; i < els.length; i++) els[i].textContent = txt;
+  } catch (e) { if (window.__silent) window.__silent(e, 'todo_sheet:title'); }
+}
+
 /* ---------- 只读态（展开 · 未点编辑） ---------- */
 function todoSheetViewHtml(t, c) {
   if (!c || !c.isExpanded || c.isEditing) return '';
@@ -117,7 +154,7 @@ function todoSheetViewHtml(t, c) {
       (c.est.end ? escapeHtml(rp ? ((c.est.end.split(' ')[1] || c.est.end) + '（每次）') : c.est.end) : '未设结束') + '</span>' +
     '</div>';
   var eyesOn = (typeof todoEyesOff === 'function' && typeof _todoEyesDay === 'function') ? todoEyesOff(t, _todoEyesDay()) : false;
-  var actions = '<div class="tf-actions">' + (c.beginBtn || '') +
+  var actions = '<div class="tf-actions tf-actions--view">' + (c.beginBtn || '') +
     ((typeof planSysCalBtn === 'function') ? planSysCalBtn(t) : '') +
     ((rp && c.rpDue && !c.skippedToday)
       ? '<button class="btn-small" data-act="skipTodoOccurrence" data-act-args=\'[' + args + ']\' data-stop="1" title="今天不做，推到下次；不记完成、不计番茄">⏭ 跳过本次</button>'
@@ -126,8 +163,9 @@ function todoSheetViewHtml(t, c) {
       (eyesOn ? '再点一下取消「今天先不看」' : '今天先不看这条：只影响今天，明天自动回来，不记完成') + '" aria-pressed="' + (eyesOn ? 'true' : 'false') + '">👁</button>' +
     '<button class="btn-small tf-settings-btn" data-act="toggleTodoEdit" data-act-args=\'[' + args + ']\' data-stop="1">⚙ 设置</button>' +
     '</div>';
-  return '<div class="tf-view tf-sheet" data-tab="' + tab + '">' +
-    todoSheetTabsHtml(t) +
+  return '<div class="tf-sheet-backdrop" data-act="todoSheetClose" data-act-args=\'[' + args + ']\' data-stop="1"></div>' +
+    '<div class="tf-view tf-sheet" data-tab="' + tab + '" role="dialog" aria-modal="true" aria-label="计划详情">' +
+    todoSheetHeadHtml(t, false) +
     '<div class="tf-sheet-body">' +
       '<section class="tf-sec tf-sec--base" data-g="base">' +
         '<div class="tf-view-note"><div class="tf-note-txt' + (t.detail ? '' : ' tf-view-note--empty') + '">' +
@@ -137,7 +175,7 @@ function todoSheetViewHtml(t, c) {
         '<div class="tf-sec-title">子任务</div>' + (c.subProgHtml || '') + (c.subsListHtml || '') + (c.subsAddHtml || '') +
       '</section>' +
       '<section class="tf-sec" data-g="time">' +
-        '<div class="tf-sec-title">时间与提醒</div>' + (c.segView || '') +
+        '<div class="tf-sec-title">排期与提醒</div>' + (c.segView || '') +
       '</section>' +
       '<section class="tf-sec tf-sec--more" data-g="more">' +
         '<div class="tf-sec-title">属性</div>' + meta +
@@ -211,7 +249,7 @@ function todoSheetEditHtml(t, c) {
   var titleField = '<div class="tf-field">' +
     '<div class="tf-label">任务标题</div>' +
     '<input class="tf-input" type="text" id="todo_title_' + t.id + '" maxlength="40" value="' + escapeHtml(t.title || '') +
-      '" placeholder="要做什么" oninput="scheduleTodoAutoSave(' + idArg(t.id) + ')">' +
+      '" placeholder="要做什么" oninput="scheduleTodoAutoSave(' + idArg(t.id) + ');todoSheetTitleSync(this.value)">' +
     '</div>';
   var detailField = '<div class="tf-field">' +
     '<div class="tf-label">详情备注</div>' +
@@ -219,7 +257,8 @@ function todoSheetEditHtml(t, c) {
       escapeHtml(t.detail || '') + '</textarea>' +
     '</div>';
 
-  var timeSec =
+  /* —— 第一张「排期与提醒」卡 —— */
+  var schedSec =
     '<div class="tf-row">' +
       '<div class="tf-label">排期</div>' +
       '<div>' +
@@ -240,7 +279,10 @@ function todoSheetEditHtml(t, c) {
       '<div class="tf-label">提醒</div>' +
       '<input class="tf-input" type="datetime-local" id="todo_remind_' + t.id + '" value="' + dtToInput(t.remindAt) +
         '" title="到点响一声；和下面的排期没有关系，删掉排期也不会取消提醒" oninput="scheduleTodoAutoSave(' + idArg(t.id) + ')">' +
-    '</div>' +
+    '</div>';
+
+  /* —— 第二张「重复 · 日历 · 闹钟」卡 —— */
+  var repSec =
     '<div class="tf-row">' +
       '<div class="tf-label">重复周期</div>' +
       '<div>' + repeatUIHtml('todo_' + t.id + '_', t.repeat, t.id) + '</div>' +
@@ -281,36 +323,42 @@ function todoSheetEditHtml(t, c) {
     '</div>';
 
   var eyesOn = (typeof todoEyesOff === 'function' && typeof _todoEyesDay === 'function') ? todoEyesOff(t, _todoEyesDay()) : false;
-  var actions = '<div class="tf-actions">' +
-    (c.beginBtn || '') +
-    ((typeof planSysCalBtn === 'function') ? planSysCalBtn(t) : '') +
-    ((c.rpRule && c.rpDue && !c.skippedToday)
-      ? '<button class="btn-small" data-act="skipTodoOccurrence" data-act-args=\'[' + args + ']\' data-stop="1" title="今天不做，推到下次；不记完成、不计番茄">⏭ 跳过本次</button>'
-      : '') +
-    '<button class="btn-small tf-eye' + (eyesOn ? ' is-on' : '') + '" data-act="toggleTodoEyesOff" data-act-args=\'[' + args + ']\' data-stop="1" title="' +
-      (eyesOn ? '再点一下取消「今天先不看」' : '今天先不看这条：只影响今天，明天自动回来，不记完成') + '" aria-pressed="' + (eyesOn ? 'true' : 'false') + '">👁</button>' +
-    '</div>' +
-    '<div class="tf-actions tf-actions--foot">' +
-      '<span class="todo-move">' +
-        '<button class="btn-small move-btn" data-act="moveTodo" data-act-args=\'[' + args + ',-1]\' data-stop="1" title="上移">↑</button>' +
-        '<button class="btn-small move-btn" data-act="moveTodo" data-act-args=\'[' + args + ',1]\' data-stop="1" title="下移">↓</button>' +
-      '</span>' +
-      '<span class="tf-actions-gap"></span>' +
-      '<button class="btn-small tf-done-btn" data-act="todoSheetDone" data-act-args=\'[' + args + ']\' data-stop="1">完成</button>' +
-      '<button class="btn-small btn-danger" data-act="showDeleteConfirm" data-act-args=\'[' + args + ']\' data-stop="1">删除</button>' +
-    '</div>';
+  var opsParts = [];
+  if (c.beginBtn) opsParts.push(c.beginBtn);
+  if (c.rpRule && c.rpDue && !c.skippedToday) {
+    opsParts.push('<button class="btn-small" data-act="skipTodoOccurrence" data-act-args=\'[' + args + ']\' data-stop="1" title="今天不做，推到下次；不记完成、不计番茄">⏭ 跳过本次</button>');
+  }
+  opsParts.push('<button class="btn-small tf-eye' + (eyesOn ? ' is-on' : '') + '" data-act="toggleTodoEyesOff" data-act-args=\'[' + args + ']\' data-stop="1" title="' +
+    (eyesOn ? '再点一下取消「今天先不看」' : '今天先不看这条：只影响今天，明天自动回来，不记完成') + '" aria-pressed="' + (eyesOn ? 'true' : 'false') + '">👁 ' + (eyesOn ? '取消今天不看' : '今天先不看') + '</button>');
+  var opsSec = '<section class="tf-sec" data-g="more">' +
+    '<div class="tf-sec-title">快捷操作</div>' +
+    '<div class="tf-ops-grid">' + opsParts.join('') + '</div>' +
+  '</section>';
 
-  return '<div class="tf-edit tf-sheet" data-tab="' + tab + '">' +
-    todoSheetTabsHtml(t) +
+  var footHtml = '<div class="tf-actions tf-actions--foot">' +
+    '<span class="todo-move">' +
+      '<button class="btn-small move-btn" data-act="moveTodo" data-act-args=\'[' + args + ',-1]\' data-stop="1" title="上移">↑</button>' +
+      '<button class="btn-small move-btn" data-act="moveTodo" data-act-args=\'[' + args + ',1]\' data-stop="1" title="下移">↓</button>' +
+    '</span>' +
+    '<span class="tf-actions-gap"></span>' +
+    '<button class="btn-small btn-danger tf-del-btn" data-act="showDeleteConfirm" data-act-args=\'[' + args + ']\' data-stop="1">删除</button>' +
+    '<button class="btn-small tf-done-btn" data-act="todoSheetDone" data-act-args=\'[' + args + ']\' data-stop="1">完成</button>' +
+  '</div>';
+
+  return '<div class="tf-sheet-backdrop" data-act="todoSheetDone" data-act-args=\'[' + args + ']\' data-stop="1"></div>' +
+    '<div class="tf-edit tf-sheet" data-tab="' + tab + '" role="dialog" aria-modal="true" aria-label="编辑计划">' +
+    todoSheetHeadHtml(t, true) +
     '<div class="tf-sheet-body">' +
       '<section class="tf-sec tf-sec--base" data-g="base">' + titleField + detailField + '</section>' +
       '<section class="tf-sec" data-g="subs">' +
         '<div class="tf-sec-title">子任务</div>' + (c.subProgHtml || '') + (c.subsListHtml || '') + (c.subsAddHtml || '') +
       '</section>' +
-      '<section class="tf-sec" data-g="time"><div class="tf-sec-title">时间与提醒</div>' + timeSec + '</section>' +
-      '<section class="tf-sec" data-g="more"><div class="tf-sec-title">更多属性</div>' + moreSec + '</section>' +
+      '<section class="tf-sec" data-g="time"><div class="tf-sec-title">排期与提醒</div>' + schedSec + '</section>' +
+      '<section class="tf-sec" data-g="time"><div class="tf-sec-title">重复 · 日历 · 闹钟</div>' + repSec + '</section>' +
+      '<section class="tf-sec" data-g="more"><div class="tf-sec-title">属性</div>' + moreSec + '</section>' +
+      opsSec +
     '</div>' +
-    '<div class="tf-sheet-foot">' + actions + '</div>' +
+    '<div class="tf-sheet-foot">' + footHtml + '</div>' +
   '</div>';
 }
 
