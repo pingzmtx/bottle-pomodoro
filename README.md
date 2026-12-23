@@ -13,7 +13,7 @@
 
 **你若是一个刚接手这个仓库的 AI，先做这四件事：**
 
-1. 读 **[`WORKBUDDY.md`](WORKBUDDY.md)**（协作流程、上线与 PR 边界）和 **[`AGENTS.md`](AGENTS.md)**（技术宪法、红线、命令表）。冲突时 `WORKBUDDY.md` 优先；文档总目录见 [`docs/INDEX.md`](docs/INDEX.md)。
+1. 读 **[`AGENTS.md`](AGENTS.md)**（技术宪法、红线、命令表）和 **[`如何构建与验证.md`](如何构建与验证.md)**（改码、构建、验证、发版、协作推送、部署排错）。
 2. 验证基线：
    ```bash
    python3 tools/build.py --check     # public/ 能由 src/ 逐字节重建
@@ -21,7 +21,7 @@
    ```
    当前数字以 [`docs/FACTS.md`](docs/FACTS.md)（自动生成）和工具输出为准，别信任何写死在文档里的旧数字。
 3. 干活：**只改 `src/`**；改完重建并验证。网页一键上线 `sh 上线.sh "feat(范围): 一句话"`；安卓打包与 GitHub Release 见 [`如何构建与验证.md`](如何构建与验证.md) 的发版章节。
-4. 接手第一站：`docs/references/ARCHITECTURE.md`（架构总览）→ `docs/current/数据领域地图与扩展指南-20261014.md`（动数据前必读）→ `docs/current/AI_SCAFFOLD.md`（加新功能模板）。
+4. 接手第一站：`docs/references/ARCHITECTURE.md`（架构总览）→ `docs/AI_SCAFFOLD.md`（加新功能 / 新数据域模板）。
 
 **本仓库是公开的**：不要放内部方案文档、商业策略或任何用户数据。
 
@@ -104,13 +104,32 @@ public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<
 | `src/manifest.json` | 9 个脚本槽声明（加载顺序唯一真源） |
 | `src/*.json` | 基线与登记数据（`data_ownership.json`、`css_token_baseline.json` 等） |
 | `tools/` | 构建、验证、测试、分析工具（107 个条目） |
-| `docs/` | 文档：索引、架构、数据地图、档案扩展 PRD/架构/QA、事实表等 |
+| `docs/` | 文档：架构（`references/ARCHITECTURE.md`）、新增功能模板（`AI_SCAFFOLD.md`）、事实表（`FACTS.md`）、规范与设计参考 |
 | `android/` | 仓库内的 Android 壳工程（早期版本快照；当前发布工程已演进至 1.x，详见 `android/README.md`） |
 | `web/` | PWA 静态素材 |
 | `update.json` | 远程更新清单与公告（App 内「检查更新 / 更新公告」的数据源） |
 | `上线.sh` | 网页一键上线（构建 → 落地 → 门禁 → 提交 → 推送） |
-| `AGENTS.md` / `WORKBUDDY.md` | 给 AI 的技术宪法 / 协作协议 |
+| `AGENTS.md` | 给 AI 的技术宪法（红线、命令表、模块地图） |
 | `如何构建与验证.md` | 构建、验证、安卓打包、发版完整流程 |
+
+---
+
+## 文档地图与维护口径（只维护这 8 份）
+
+历史的一次性方案、PRD、调研、快照已清理，git 历史里都查得到，不在仓库里长期维护。
+
+| 文档 | 何时需要改 |
+|---|---|
+| `README.md`（本文件） | 产品定位、功能全景、目录结构、版本号入口变化时 |
+| `AGENTS.md` | 只改硬约束 / 红线 / 命令表（「已挂链」块由工具生成） |
+| `如何构建与验证.md` | 只改构建、验证、发版、协作、部署流程（含上线后人工清单） |
+| `docs/references/ARCHITECTURE.md` | 只改架构（分层、模块归属、数据流）时 |
+| `docs/AI_SCAFFOLD.md` | 加新功能、加新数据域的模板步骤变化时 |
+| `docs/references/{协作代码规范,设计令牌,视觉质感}.md`、`DESIGN.md`、`ARCHITECTURE-DECISIONS.md` | 极少改；只在定新规范/新决策时追加 |
+| `docs/FACTS.md` | **不手改**，`python3 tools/docs_facts.py --write` 自动生成 |
+| `CREDITS.md`、`android/README.md` | 依赖/致谢变化、安卓工程变化时 |
+
+**日常修复 / 新功能不需要同时改一圈文档**：代码、版本号四处、`update.json` 与用户更新日志照常走；文档只在「入口、流程、架构」真的变了才动，且对上表里最多动 1~2 份。
 
 ---
 
@@ -130,7 +149,7 @@ public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<
 |---|---|
 | 日常看效果 | 打开线上地址；改完代码推送后约 1 分钟自动生效 |
 | 发一个新版本给用户 | 按 `如何构建与验证.md` 的发版章节：改版本号 → 构建 → 验证 → 打 APK → 推送 GitHub → 创建 Release 上传 APK |
-| 不知道代码在哪 | 先把需求丢给 AI，并让它先读 `AGENTS.md` 与 `docs/INDEX.md` |
+| 不知道代码在哪 | 先把需求丢给 AI，并让它先读 `AGENTS.md` |
 | 出问题想回滚 | `git revert <坏提交>` 后再推一次即可；APK 重新发布上一版的文件 |
 
 ---

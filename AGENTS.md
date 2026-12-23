@@ -1,7 +1,7 @@
 # AGENTS.md — 番茄专注项目 · AI 协作宪法（v1 · 硬约束）
 
-> **🚪 入口先看这里**：仓库根的 [`WORKBUDDY.md`](WORKBUDDY.md) 是**协作流程**（谁改哪、怎么上线、什么必须走 PR），
-> 本文件是**技术宪法**（代码怎么组织、哪些坑不能踩）。两份一起读，流程冲突时以 `WORKBUDDY.md` 为准。
+> **🚪 入口先看这里**：仓库根的 [`如何构建与验证.md`](如何构建与验证.md) 是**流程手册**（改码、构建、验证、发版、协作推送、部署排错），
+> 本文件是**技术宪法**（代码怎么组织、哪些坑不能踩）。两份一起读。
 >
 > 任何 AI 进入本项目、开始任何改动前，必须先读完本文件并遵守。
 > 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/`（118 个 JS + 29 个模板片段）是唯一真源，
@@ -51,7 +51,7 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 
 ## ⚠️ 开工前：给用户的「开工指令模板」（复制这段发给任何新 AI）
 
-> 你是「番茄专注」PWA 的维护者。开始前必读 仓库根的 AGENTS.md（禁止跳过，含红线索引与命令表）、README.md 与 WORKBUDDY.md（协作流程）。
+> 你是「番茄专注」PWA 的维护者。开始前必读 仓库根的 AGENTS.md（禁止跳过，含红线索引与命令表）、README.md 与 如何构建与验证.md（流程）。
 > 遵守其中全部硬约束与工作流；任何代码改动都必须在 src/ 下完成。
 > **日常自检只跑两条**（见文首「日常只记这一条」）：`python3 tools/verify.py --fast` + `python3 tools/run_smoke.py --affected`（按改动自动选测）。
 > **只有发版 / 改构建与测试基础设施 / 动 `pure_core.js` 才跑全量**：`python3 tools/verify.py --e2e`；发布前加 `--strict`（有段没跑即非零退出）。
@@ -201,7 +201,7 @@ python3 tools/rename_drill.py --key ui_memo --to memo_note.js
 4. **UI 联动登记**：新组件用 `registerComponent`（样式/挂载/极简隐藏/折叠记忆自动获得）；**禁止手写**极简 CSS 黑名单或自研折叠。
 5. **用户数据红线**：成就/段位/赛季永不清；删数据必须先导出/归档；计时进行中不塞打扰 UI。
 6. **老浏览器**：默认 ES5/低 ES6；不新增全量 var→const 之类破坏兼容的"风格化"改动。
-7. **禁止新增 localStorage 键**（散键已全部收编）：设备 UI 态（折叠/引导/歌单/剧情/角标/公告等）一律进 `appData.uiPrefs.*`，持久化走 saveData 单通道；`localStorage` 仅保留 01b 数据层四个键（主键/自动备份/归档/导入剧本）。新增功能落地见 `docs/current/AI_SCAFFOLD.md`。
+7. **禁止新增 localStorage 键**（散键已全部收编）：设备 UI 态（折叠/引导/歌单/剧情/角标/公告等）一律进 `appData.uiPrefs.*`，持久化走 saveData 单通道；`localStorage` 仅保留 01b 数据层四个键（主键/自动备份/归档/导入剧本）。新增功能落地见 `docs/AI_SCAFFOLD.md`。
 8. **耦合契约（降耦不牵一发动全身）**：改 src 前先读该文件头「E3 耦合契约」注释与 README「模块耦合契约」节；加/改跨模块调用后跑 `python3 tools/dep_report.py` 对比基线（`--md` 按需生成 `模块依赖报告.generated.md`，看过即弃），「被依赖 Top / 总调用边」显著推高须在改动说明注明理由；禁止复制第二份同名实现。层依赖方向由 `tools/w6_layer.py` 硬门禁强制。
 9. **设计尺度只走变量**：字号 `--fs-*`、圆角 `--radius-*`、间距 `--sp-*` 三套档位定义在 `src/template/10_tokens.css` 的 `:root`；**CSS 与 JS 内联样式一律引用变量，写死字面量会被 `lint()` 拦下**。档位表与豁免规则见 `docs/references/设计令牌.md`；确实需要新值 = 先加档位变量，不准就地写数。
    **颜色：历史上刻意不收，2026-11-14 起改为分阶段收**。旧理由（字面量 649 种 vs 变量 30 个，属"缺词汇"而非"漂移"，机器区分不了同色差下的不同性质）在人工编写阶段成立；写 CSS 的换成 agent 之后，"人逐处判断"这一环不存在，豁免等于无防线。新口径：**棘轮门禁已上线**（`tools/check_css_tokens.py` + `src/css_token_baseline.json`，按文件冻结 hex 与数字型 rgba，只准降不准升），新增裸色值一律红灯，例外须写进改动说明并给出令牌候选。词汇补齐（P1 中性令牌 / P2 场景色板）按批推进，每批替换后同步下调基线。**改配色前仍先跑 `tools/w6_color.py`**（它是报告工具，看语义漂移）。
@@ -453,8 +453,8 @@ python3 tools/check_case_fragility.py --write  # 迁移减少了才更新基线
 **🐛 报 bug**：告诉我"现象 + 在哪个页面/版本 + 是否必现 + 大概什么时候开始"→ 我按第 3 节流程修。我会先尝试用回归/探针复现，再定位到 src 文件，小步修，跑全绿。
 **✨ 加功能**：一句话需求即可 → 我给方案（放哪个模块、是否新组件/新玩法、联动登记点）+ 需要你拍板的点 → 实现 + 全绿。
 **🎨 改 UI/文案**：说明改哪里 → 改 src（文案类还要你确认用词）→ 全绿。
-**📦 发版本（交付给观众）**：见 `如何构建与验证.md` §5 与 `WORKBUDDY.md`。要点：① **版本号四处同步**（`src/scripts/ui_remote_update.js` 的 `APP_RELEASE_VERSION`、`src/template/25_view_settings.html` 的 `#aboutVersion`、根 `update.json`（versionCode/versionName/apkUrl/releaseUrl/publishedAt/changelog/announcements）、`bottle-android/app/build.gradle.kts` 的 versionCode/versionName）② `python3 tools/build.py` → `python3 tools/promote.py --apply` → `python3 tools/verify.py --fast`（发版前 `--e2e`）③ 网页：提交并推送 `main`，GitHub Pages 自动发布 ④ 安卓：`syncWeb --offline` → `assembleRelease --offline`，在 GitHub 建对应 tag 的 Release 并上传 `bottle-focus-<版本>.apk` ⑤ 照 `发版前点这10下.md` 人工点一遍。
-**♻️ 新 AI 接手**：先读 AGENTS.md（含 §0.5 红线索引、§2.9 命令表）+ README.md + WORKBUDDY.md（协作/推送）+ `如何构建与验证.md`（改代码→构建→验证→发版）+ `docs/references/ARCHITECTURE.md`（架构总览）+ `docs/项目现状交底.md`（现状快照）+ `docs/current/AI_SCAFFOLD.md`（新增功能模板）+ docs/INDEX.md（索引）；数字以 `docs/FACTS.md` 为唯一口径。
+**📦 发版本（交付给观众）**：见 `如何构建与验证.md` §5（发版）与 §7（协作与提交）。要点：① **版本号四处同步**（`src/scripts/ui_remote_update.js` 的 `APP_RELEASE_VERSION`、`src/template/25_view_settings.html` 的 `#aboutVersion`、根 `update.json`（versionCode/versionName/apkUrl/releaseUrl/publishedAt/changelog/announcements）、`bottle-android/app/build.gradle.kts` 的 versionCode/versionName）② `python3 tools/build.py` → `python3 tools/promote.py --apply` → `python3 tools/verify.py --fast`（发版前 `--e2e`）③ 网页：提交并推送 `main`，GitHub Pages 自动发布 ④ 安卓：`syncWeb --offline` → `assembleRelease --offline`，在 GitHub 建对应 tag 的 Release 并上传 `bottle-focus-<版本>.apk` ⑤ 照 `如何构建与验证.md` §8 人工清单点一遍。
+**♻️ 新 AI 接手**：先读本文件（§0.5 红线索引、§2.9 命令表）+ README.md + `如何构建与验证.md`（改代码→构建→验证→发版→协作/部署）+ `docs/references/ARCHITECTURE.md`（架构总览）+ `docs/AI_SCAFFOLD.md`（新增功能 / 新数据域模板）；数字以 `docs/FACTS.md` 为唯一口径。文档只维护这几份（口径见 README「文档地图与维护口径」），日常改动不必追着改一摞文档。
 
 ## 5. 交付门槛（不满足不交付）
 
@@ -473,7 +473,7 @@ python3 tools/check_case_fragility.py --write  # 迁移减少了才更新基线
     sh tools/smoke_via_browser.sh tail    # 看进度
     sh tools/smoke_via_browser.sh stop
     ```
-    原理：页面轮询取命令 → 页内 `eval` → POST 回传；`js()` 语义与 CDP 版一致，**断言一行不改**（条数不写死，以运行输出为准，见 §5）。已知限制见 `docs/项目现状交底.md`。
+    原理：页面轮询取命令 → 页内 `eval` → POST 回传；`js()` 语义与 CDP 版一致，**断言一行不改**（条数不写死，以运行输出为准，见 §5）。已知限制见 `docs/references/ARCHITECTURE.md` 与 `如何构建与验证.md` §6。
   - **★ 首选：单用例排查不必起桥，内置浏览器直接开本地文件**
     ```
     python3 -m http.server 8812 --directory public   # 模块页必须走 http，file:// 打不开

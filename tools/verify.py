@@ -367,10 +367,10 @@ def main():
             nr = {s2 for s2, _ in not_run}
             if "smoke" in sk:
                 print(f"      （smoke 跳过：{next(r.get('skip_reason', '环境不具备') for r in skipped if r['step'] == 'smoke')}；"
-                      f"发版前按《发版前点这10下.md》手点一遍）")
+                      f"发版前按《如何构建与验证.md》§8 人工清单点一遍）")
             elif "smoke" in nr:
                 print("      （快档不跑浏览器段（smoke / e2e / perf / viewport）；"
-                      "发版前跑 python3 tools/verify.py 全量，或按《发版前点这10下.md》手点一遍）")
+                      "发版前跑 python3 tools/verify.py 全量，或按《如何构建与验证.md》§8 人工清单点一遍）")
             elif "e2e" in nr:
                 print("      （e2e 未请求（要加 --e2e）；smoke 已跑过）")
     if "--strict" in sys.argv and not verified:
