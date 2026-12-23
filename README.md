@@ -1,159 +1,140 @@
-# 瓶子专注
+# 瓶子专注 · Bottle Pomodoro
 
 > 「瓶子专注」是一款**游戏化专注产品**：番茄钟是入口，番茄树养成是本体——你专注的时间，会变成一棵真实生长的树。
+> 网页版（PWA）与 Android 版共用同一套前端源码。
+
+- 线上地址：https://pingzmtx.github.io/bottle-pomodoro/
+- 最新安装包：GitHub Releases（当前 **2026.12.23.1** / versionCode **143**）
+- 当前形态：**原生 HTML/CSS/JS 的 ES 模块应用**（无框架、无构建依赖、无外部 CDN），不是单文件页面
 
 ---
 
 ## 🤖 给 AI / Agent 的开工卡（人类可跳过，但别删这段）
 
-**你若是一个刚 clone 下这个仓库的 AI，只做三件事：**
+**你若是一个刚接手这个仓库的 AI，先做这四件事：**
 
-1. 读 **[`WORKBUDDY.md`](WORKBUDDY.md)**（协作流程与敢不敢直推的边界）和 **[`AGENTS.md`](AGENTS.md)**（项目宪法）。这两份读完再动手，冲突时 `WORKBUDDY.md` 优先。
-2. 验证基线：`python3 tools/build.py` 然后 `python3 tools/verify.py --fast`，应当输出
-   `✅ 通过，可以发 28 通过 · 1 跳过（smoke） · 1 未运行（e2e）`。
-3. 干活：**只改 `src/`**，改完 `sh 上线.sh "feat(范围): 一句话"` —— 一条命令完成「构建 → 门禁 → 提交 → 推送即上线」。
+1. 读 **[`WORKBUDDY.md`](WORKBUDDY.md)**（协作流程、上线与 PR 边界）和 **[`AGENTS.md`](AGENTS.md)**（技术宪法、红线、命令表）。冲突时 `WORKBUDDY.md` 优先；文档总目录见 [`docs/INDEX.md`](docs/INDEX.md)。
+2. 验证基线：
+   ```bash
+   python3 tools/build.py --check     # public/ 能由 src/ 逐字节重建
+   python3 tools/verify.py --fast     # 静态验证链（当前 41 段，约 1 分钟）
+   ```
+   当前数字以 [`docs/FACTS.md`](docs/FACTS.md)（自动生成）和工具输出为准，别信任何写死在文档里的旧数字。
+3. 干活：**只改 `src/`**；改完重建并验证。网页一键上线 `sh 上线.sh "feat(范围): 一句话"`；安卓打包与 GitHub Release 见 [`如何构建与验证.md`](如何构建与验证.md) 的发版章节。
+4. 接手第一站：`docs/references/ARCHITECTURE.md`（架构总览）→ `docs/current/数据领域地图与扩展指南-20261014.md`（动数据前必读）→ `docs/current/AI_SCAFFOLD.md`（加新功能模板）。
 
-**本仓库是公开的**：根目录是发布产物（Pages 发布它），`src/` `tools/` 是源码与构建工具。
-**不要**往这里放内部方案文档、商业策略或任何用户数据。
+**本仓库是公开的**：不要放内部方案文档、商业策略或任何用户数据。
 
-**绝对不许：** 手改根目录产物（`index.html`/`assets`/`config.js`/`sw.js`/`icons`/`fonts`）、
-为了让门禁变绿去改门禁用例、在未开 PR 的情况下动数据层与构建器。
-**红线文件**（必须开 `wb-*` 分支发 PR，不许直推 main）：`src/scripts/engine_data.js`、
-任何版本迁移代码、`tools/build.py`、`tools/verify.py`、`src/manifest.json`、`.github/`。
+**绝对不许：** 手改根目录产物（`index.html` / `assets/` / `config.js` / `sw.js` / `manifest.webmanifest` / `icons/` / `fonts/` / `sfx/`）；为了让门禁变绿去改门禁用例；在未开 PR 的情况下动数据层与构建器。
 
-> 站点线上地址：https://pingzmtx.github.io/bottle-pomodoro/ ——push 到 `main` 约 1 分钟后生效。
+**红线文件**（必须开 `wb-*` 分支发 PR，不许直推 main）：`src/scripts/engine_data.js`、任何版本迁移代码、`tools/build.py`、`tools/verify.py`、`src/manifest.json`、`.github/`。
+
+> 推送需要具备仓库写权限的 GitHub token（Contents: Read and write）；token 绝不进仓库。
 
 ---
 
-单文件 Web 应用：双击 `index.html` 即用，零安装、零部署、数据全在本地（IndexedDB + localStorage）。
-
 ## 它是什么
 
-计时只是规则，养成才是玩法。完成番茄获得的🍅折算为树的成长与金币，驱动一整套游戏系统：
+游戏化专注应用，包含网页版与 Android 壳（WebView 承载同一份 `public/` 产物，原生补齐通知栏计时、到点闹钟、悬浮小窗、应用锁等能力）。数据全部留在本地（IndexedDB 主存 + localStorage 镜像），无账号、无后端、无外发。
 
-- **番茄树**：9 阶段成长、多树种图鉴、浇水/投喂/装饰/场景/光环/天气
-- **经济**：金币商店、动态定价、道具库存、断签保护
-- **玩法**：抽卡扭蛋、段位排行（11 档+星级）、周挑战、赌注、组队专注、传记系统
-- **沉浸模式**：角色卡+章节式冒险剧本，专注过程推进剧情
+### 功能全景（当前）
 
-也有不游戏化的硬功能：待办（含快捷语法与子任务）、习惯打卡、统计（热力图/周报/趋势）、日记、倒数日、数据导入导出。
+- **专注计时**：番茄钟、正计时、休息、打断记录、严格模式、沉浸式专注（剧本 / 冒险）、白噪音与自定义歌单、灵动岛 / 悬浮小窗（Android）
+- **计划与习惯**：待办 / 子任务、习惯打卡、时间块日程、倒数日、备忘录、提醒、系统日历
+- **记录与复盘**：专注日志、日记（心情 / 标签 / 条目）、月复盘 / 年复盘 / 领域复盘、人生目标（年 / 月 / 愿望清单）
+- **目标与训练**：目标进度与“怎么算”口径、目标详情、阶段训练、今日训练前置、训练任务（阅读 / 链接 / 专注 / 书写）、阶段批量添加与多选删任务、押金与复训、训练计划 JSON 导入导出
+- **档案系统**：统计 → 档案（Shadow DOM 隔离的 v7 原型）。多分项记录、目标细进度条、打卡 / 习惯联动 / 纯文字 / 五星评分 / 单选标签 / 清单 / 事件，内置 5 份示例档案，随导入导出与多端同步
+- **统计与成长**：热力图、月度 / 年度报表、趋势、情绪与身心、ECharts 更多分析、番茄树（9 阶段、树种、夜森林）、段位（11 档、拿星明细与完整升星途径、超额分段递减）、周挑战 / 赌注 / 爆发 / 扭蛋 / 组队 / 机器人、金币商店、成就、成长之旅
+- **其他**：交流论坛、烦恼瓶、远程检查更新与更新公告（`update.json`）、P2P 多端同步、ZIP 备份导入导出、错误监控
+
+---
 
 ## 30 秒上手
 
 | 你想 | 你做 |
 |---|---|
-| 使用产品 | 双击 `index.html`（手机/电脑浏览器均可） |
-| 验证仓库健康 | `python3 tools/verify.py --e2e`（十段全绿 = 健康） |
-| 确认产物与源码一致 | `python3 tools/build.py --check`（src 合成 == index.html 逐字节） |
+| 使用产品 | 打开 https://pingzmtx.github.io/bottle-pomodoro/ ，或安装 GitHub Releases 里的 APK |
+| 本地预览 | `python3 tools/build.py && python3 -m http.server 8080 --directory public`（ES 模块必须走 http；要双击打开可 `python3 tools/build.py --single` 生成单文件预览版） |
+| 验证仓库健康 | `python3 tools/verify.py --fast`（静态门禁）；发版前 `python3 tools/verify.py --e2e`（叠加 e2e 与冒烟） |
+| 确认产物与源码一致 | `python3 tools/build.py --check` |
+| 网页上线 | `sh 上线.sh "feat(范围): 一句话"`（构建 → 落地根目录 → 门禁 → 提交 → 推送） |
+| 发安卓版 | 见 [`如何构建与验证.md`](如何构建与验证.md) 的发版章节 |
 
-## 架构速览：三层
+---
 
-**L1 计时内核**——番茄钟本体与数据底座
-`pure_core`（纯函数）· `engine_prelude` 引导 · `engine_data` 数据层（IndexedDB 主存 + localStorage 镜像 + 版本迁移链）· `engine_timer` 计时引擎 · `engine_features` 结算域 · `engine_ui` 主 UI · `engine_init` 启动
+## 架构速览
 
-**L2 游戏系统**——养成与玩法（各自成域，可整段回退）
-`engine_rank_bot` 段位/人机榜 · `engine_tree_shop` 树商店/金币经济 · `engine_team` 组队 · `engine_stats` 统计缓存 · `engine_immersive` 沉浸冒险 · `enh571/572/573` 增强模块 · `theme_主题引擎` 主题引擎（6 主题 × 明暗双模式，CSS 变量为唯一真相源）
+**五层分层**（数字越大越靠上层，依赖只允许向下，`tools/w6_layer.py` 硬门禁；层级唯一来源是每个源文件头的 `// @layer: Lx`）：
 
-**L3 工程链**——把 33 个源文件合成单文件产物，并守住质量
-`tools/build.py` 九槽声明式合成 · `tools/verify.py` 十段验证链 · `tools/w6_*` 架构门禁 · `tools/tests/` 单测 + E2E
+| 层 | 数量 | 内容 |
+|---|---|---|
+| **L0 纯函数层** | 8 | `pure_core`（日期 / 折算 / 格式化）、`time_util`、目标计算 `goal_phases / goal_progress / goal_recall / goal_batch_days / goal_phase_doc`、`ui_echarts`（图表装配，无业务状态） |
+| **L1 核心引擎与界面** | 92 | 引擎：`engine_*`（数据、计时、结算、排期、树、段位、统计、沉浸、训练、初始化）；界面：`ui_*`（页面与弹窗）；档案：`archive_*`（data / proto_core / proto_charts / proto_home / proto_ext / proto_ext_ui / proto_boot / proto_style） |
+| **L2 增强与同步** | 10 | `enh571~573`、`journey_渐进解锁`、`sync / sync_p2p / sync_p2p_payload`、`theme_主题引擎`、`plan_sys`、`awake_rec` |
+| **L3 横切基础** | 4 | `component_registry`、`a11y_无障碍`、`errRep_错误监控`、`uiFold_折叠记忆` |
+| **L4 胶水层** | 4 | `hash路由`、`store通知`、`确认弹窗`、`默认态收敛` |
+
+**构建链**：
 
 ```
-src/scripts/*.js ──build.py──> index.html（单文件产物，2.1 MB）
-                     │
-verify.py 十段门禁：lint → build → check → layer → toc → size → unit → catch → e2e → smoke
+src/scripts/*.js (118 个)  +  src/template/ 片段 (29 个)  +  src/manifest.json (9 个槽)
+        │  python3 tools/build.py
+        ▼
+public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<hash>.css
+          + vendor/echarts.min.js + config.js + sw.js + manifest.webmanifest + icons/ fonts/ sfx/)
+        │  python3 tools/promote.py --apply
+        ▼
+仓库根目录（GitHub Pages 直接发布这一层）
 ```
 
-## 工程纪律（这个仓库认真在哪）
+- **源码事实**（`docs/FACTS.md` 自动生成，2026-12-23 快照）：**118** 个 JS 源文件、**3001** 个顶层函数、**138** 条冒烟注册用例、**1109** 条纯函数单测断言、**41** 段验证链（加 `--e2e` 为 44 段）、**7** 条 e2e 动线、`public/` 未压缩约 **7.05 MB**、最大源文件 `pure_core.js`（3856 行）。
+- **Android**：Gradle 工程用 `:app:syncWeb` 同步 `public/`，`:app:assembleRelease` 打包；App 内「检查更新 / 更新公告」读取线上 `update.json`。
+- **版本号**：**日期制** `YYYY.MM.DD.N`（`2026.12.23.1` = 2026-12-23 的第 1 个版本），发版时四处同步（详见 `如何构建与验证.md`）。
 
-- **十段验证链**：任一改动可一键自证——77 条浏览器端到端动线 + 99 项冒烟断言 + 27 条纯函数单测，全绿才算完。
-- **架构规约有牙齿**：五层依赖方向硬门禁（`w6_layer.py`）、文件头函数索引一致性（`w6_toc.py`）、单文件 6000 行红线（`w6_size.py`）、innerHTML 注入签名级基线扫描、空 catch 棘轮（只减不增）。
-- **安全防线**：CSP meta（禁外发/禁外脚本）、备份导入深度净化（防原型污染）、用户输入全链路转义（扫描器守门）。
-- **契约式维护**：每个文件头有「耦合契约」注释（对外白名单 + 红线），增强模块只许包装不许改写，`AGENTS.md` 是维护宪章。
+---
 
 ## 目录导览
 
 | 路径 | 内容 |
 |---|---|
-| `index.html` | 成品（产物，勿手改） |
-| `src/scripts/` | 33 个 JS 源文件（真身） |
-| `src/template.html` | 产物模板（样式 + 槽位） |
-| `tools/` | 构建/验证/体检工具链 |
-| `docs/` | 设计文档、改造记录、交底报告 |
-| `AGENTS.md` | 维护规约（交给 AI 协作前必让它读） |
+| `index.html`、`assets/`、`config.js`、`sw.js`、`manifest.webmanifest`、`icons/`、`fonts/`、`sfx/` | **根目录发布产物**（GitHub Pages 发布目录，由 `build` + `promote` 生成，勿手改） |
+| `src/scripts/` | **118 个 JS 源文件**（真源） |
+| `src/template/` | **29 个模板 / 样式片段**（真源，按 `_order.json` 拼接） |
+| `src/template.html` | 片段拼出的模板产物（勿手改） |
+| `src/manifest.json` | 9 个脚本槽声明（加载顺序唯一真源） |
+| `src/*.json` | 基线与登记数据（`data_ownership.json`、`css_token_baseline.json` 等） |
+| `tools/` | 构建、验证、测试、分析工具（107 个条目） |
+| `docs/` | 文档：索引、架构、数据地图、档案扩展 PRD/架构/QA、事实表等 |
+| `android/` | 仓库内的 Android 壳工程（早期版本快照；当前发布工程已演进至 1.x，详见 `android/README.md`） |
+| `web/` | PWA 静态素材 |
+| `update.json` | 远程更新清单与公告（App 内「检查更新 / 更新公告」的数据源） |
+| `上线.sh` | 网页一键上线（构建 → 落地 → 门禁 → 提交 → 推送） |
+| `AGENTS.md` / `WORKBUDDY.md` | 给 AI 的技术宪法 / 协作协议 |
+| `如何构建与验证.md` | 构建、验证、安卓打包、发版完整流程 |
+
+---
+
+## 工程纪律（这个仓库认真在哪）
+
+- **验证链有牙齿**：`tools/verify.py` 串起 41 段静态检查——语法、构建一致性、根目录产物落地、分层依赖、函数索引、文件规模、DOM id、主题与颜色令牌、事件参数、断言契约、空 catch 棘轮等；发版前叠加 e2e 与冒烟。
+- **架构规约有门禁**：`w6_layer.py` 分层方向、`w6_toc.py` 文件头函数索引、`w6_size.py` 文件规模红线、`check_css_tokens.py` / `check_theme_tokens.py` 设计令牌棘轮、`check_case_meta.py` / `check_case_fragility.py` 用例质量。
+- **安全防线**：CSP、导入备份深度净化、用户文本全链路 `escapeHtml`、空 catch 只减不增。
+- **协作契约**：每个模块头有职责 / 红线 / 白名单；`src/data_ownership.json` 登记每个数据域的 owner 与写者；`AGENTS.md` 是维护宪章。
+- **文档可自查**：数字来自 `docs/FACTS.md` 自动统计，不靠手写。
+
+---
+
+## 项目主人速查
+
+| 你要做的事 | 怎么做 |
+|---|---|
+| 日常看效果 | 打开线上地址；改完代码推送后约 1 分钟自动生效 |
+| 发一个新版本给用户 | 按 `如何构建与验证.md` 的发版章节：改版本号 → 构建 → 验证 → 打 APK → 推送 GitHub → 创建 Release 上传 APK |
+| 不知道代码在哪 | 先把需求丢给 AI，并让它先读 `AGENTS.md` 与 `docs/INDEX.md` |
+| 出问题想回滚 | `git revert <坏提交>` 后再推一次即可；APK 重新发布上一版的文件 |
+
+---
 
 ## 许可
 
 MIT · 作者 瓶子满天星 · ©2026
-
----
----
-
-# 附：项目主人使用手册（不懂代码也能维护）
-
-> 以下是给项目主人的日常说明。外部读者到此为止即可。
-
-## 你只需要认识这 3 样
-
-| 东西 | 是什么 | 你要不要管它 |
-|---|---|---|
-| **`index.html`** | **成品**。双击打开就能用，也是你要发给观众的那一个文件 | 只管这个 |
-| **`src/`** | **源码**（真身）。平时请 AI 改代码，都是改这里面 | 不用打开 |
-| **`README.md`**（本文件） | 说明书入口 | 偶尔看看 |
-
-其余的都在文件夹里，**平时不用管**：
-- `docs/` — 所有报告和说明书（给好奇的人和 AI 看的）
-- `tools/` — 构建/测试工具 + 两个「番茄钟合成器」（详见 `tools/合成器/`；v6 带「救命还原」+「验货台」：AI 还回来的包拖进去就能体检，不用信任 AI 自觉）：
-  - **v5.2-含剧本功能**（你原来的，做剧情副本用）
-  - **v6-主程序合成**（把 src 打包成 index.html 成品用）
-
-## 你现在只需要做一件事
-
-**用手机打开 `index.html`，当普通用户点一遍：**
-1. 首页能正常点「开始」，精力🔋/心情😊 能选上；
-2. 点「当前状态」「任务难度」两行标题能收起来、再点能展开，关掉重开还是你上次的样子；
-3. 设置里打开「极简模式」→ 这两块自动收起；关掉 → 恢复。
-
-有任何不对、或者哪里用着别扭 → **直接截图/描述发给我**就行。
-
-## 以后想请 AI 改东西（完整闭环，照着做就行）
-
-**① 怎么把项目交给 AI —— 分两种情况：**
-
-| 情况 | 你做什么 |
-|---|---|
-| AI 能直接打开这个文件夹（像现在这样） | **什么都不用传**。直接说："改我项目里的番茄专注，先读 AGENTS.md，我要……" |
-| 换了新 AI / 新对话，它看不到文件夹 | 把**整个项目 zip**（番茄专注-完整项目.zip）解压后给它 **`src/` + `AGENTS.md` + `tools/`**（不用给 `docs/` 和两个合成器网页） |
-
-> 记法：AI 干活要三样东西 —— 源码（src/）、规矩（AGENTS.md）、工具（tools/）。别的都可省。
-
-**② 它改完之后会还你什么：**
-
-1. **一份大白话《改动说明》**（改了什么 / 加没加功能 / 你打开能感觉到啥）——这是它必须交的，你不用自己看代码；
-2. **完整的最新项目包**（zip 或整包）——你解压后**整个替换**旧文件夹即可，不用关心它改了哪几个文件，反正全给你了。
-
-> 一句话：**你发整包、它还整包 + 人话说明，中间你永远不用猜。**
-
-剩下的流程（在哪改、怎么测、怎么保证不改坏）都写死在 `AGENTS.md` 里，AI 会自己遵守。
-
-## 🔒 模块耦合契约（给接手维护者 / AI 的规矩，改代码前必读）
-
-> 背景：项目目前是**单文件多模块**结构（33 个 src 文件、约 1100+ 个全局函数、跨文件调用 2400+ 次），
-> 耦合度**偏高**。以下契约是为了"降耦但不牵一发动全身、不影响合成"，请遵守。
-
-1. **先看文件头的「E3 耦合契约」注释**：引擎层（`engine_*`）与增强模块每个文件头都写明了
-   「对外白名单 + 红线」，改哪个文件先读哪个文件头。
-2. **禁止复制第二份同名实现**（历史事故：updateTitle×2、年度热力图×2）。
-   加功能前先 grep，发现已存在同职责函数就包装或复用，别再造一个。
-3. **新增 appData 字段**必须同步补默认值；设备 UI 态（折叠/引导/歌单/剧情/角标/公告等）进 `appData.uiPrefs.*`，不新增 localStorage 键（落地见 `docs/current/AI_SCAFFOLD.md`）。
-4. **新纯函数**进 `pure_core.js`；**新 UI 组件**走 `registerComponent()`（槽 8）；
-   **新玩法**默认新建独立文件并登记槽（见 AGENTS.md §1.5）。
-5. **增强模块（02/03/05/06/07）只许"包装白名单函数"**，不许直接改写 01 系列内部实现，
-   并保持"整段可回退"。
-6. **改结构前后跑一次依赖体检**：`python3 tools/dep_report.py`
-   （按关键词定位用 `--map <关键词>`）。若「被依赖 Top」或「跨文件调用总次数」大幅上升，
-   请在《改动说明》里写明理由。
-7. 详细治理契约见 `AGENTS.md` §8 与各文件头「E3 耦合契约」注释；层依赖硬门禁由 `tools/w6_layer.py` 强制。
-
-> 一句话：**耦合可以高（历史现状），但不能"乱上加乱"——新代码只许从白名单入口进。**
-
-> 一句话总结：**你只管 `index.html` 好不好用；技术上的乱与不乱，已经替你收进抽屉里了。**

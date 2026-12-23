@@ -1,20 +1,20 @@
 # 项目事实表（自动生成）
 
-> 生成时间：2026-10-21 08:39　命令：`python3 tools/docs_facts.py --write`
+> 生成时间：2026-12-23 17:49　命令：`python3 tools/docs_facts.py --write`
 > 文档里的数字以本表为准；发现 README 与本表不一致时，改 README、不要改本表。
 
 | 指标 | 实测 |
 |---|---|
-| JS 源文件数 | 46 |
-| 顶层函数总数 | 1647 |
-| 冒烟注册用例数 | 101 |
-| runner 内联 check() 数 | 254 |
-| unit_pure 断言数（静态计数） | 776 |
-| verify 链段数 | 22（加 --e2e 为 25） |
+| JS 源文件数 | 118 |
+| 顶层函数总数 | 3001 |
+| 冒烟注册用例数 | 138 |
+| runner 内联 check() 数 | 337 |
+| unit_pure 断言数（静态计数） | 1109 |
+| verify 链段数 | 41（加 --e2e 为 44） |
 | e2e 动线数 | 7 |
-| index.html 大小 (MB) | 2.81 |
+| public/ 产物总大小 (MB，未压缩) | 7.05 |
 | 空 catch 数（静态） | 9 |
-| 最大源文件 | engine_features.js（3746 行） |
+| 最大源文件 | pure_core.js（3856 行） |
 
 ## 为什么要有这张表
 

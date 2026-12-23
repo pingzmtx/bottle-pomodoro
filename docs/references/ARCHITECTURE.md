@@ -1,202 +1,233 @@
-# 🏗 ARCHITECTURE.md · 番茄专注架构总览
+# 🏗 ARCHITECTURE.md · 瓶子专注架构总览
 
-> 生成：2026-09-06（A9-3）｜ 扩写：2026-10-05（W6-1 并入五层结构 / 加载顺序 / 5 个坑 / 验证命令）。
-> 目标：**只读本文档 + src 代码，15 分钟内讲清架构**（评审第一站）。
+> 更新时间：**2026-12-23**（按当前 118 个源文件 / 29 个模板片段 / 9 个槽位重写）。
+> 目标：**只读本文档 + `src/`，15 分钟内讲清架构**（评审 / 接手第一站）。
 > 代码事实以 `src/` 为唯一真源；文档若与代码冲突，以代码为准并顺手修本文档。
-> 配套：`python3 tools/dep_report.py --map <关键词>`（逐函数定位）· `docs/current/AI_SCAFFOLD.md`（新增功能模板）· `AGENTS.md`（硬约束）。
-> **本文档是架构唯一入口**（根目录同名文件已删除，勿再新建平行副本）。
+> 数字以 `docs/FACTS.md`（`python3 tools/docs_facts.py --write` 自动生成）与工具实时输出为准。
+> 配套：`python3 tools/dep_report.py --map <关键词>` 定位函数 · `docs/current/AI_SCAFFOLD.md` 新增功能模板 · `AGENTS.md` 硬约束 · `docs/current/数据领域地图与扩展指南-20261014.md` 数据域。
 
 ---
 
-## 1. 依赖方向图（单向，违例=lint 红）
+## 1. 总览
 
-```
-                    ┌─────────────────────────────────────────────┐
-   用户交互/事件      │  02~08 增强注入层（整段可回退，只许包装/调用 01 对外白名单）│
-   （onclick/DOM）   │  02 自律增强 03 性能打磨 04 统计缓存 05 journey     │
-        │           │  06 错误监控 07 折叠记忆 08 组件注册表               │
-        ▼           └──────────────┬──────────────────────────────┘
-┌──────────────────────────────────▼───────────────────────────────┐
-│  01a~01g 核心引擎（事件处理 + 业务 + UI 渲染 + boot 编排）            │
-│  01a prelude → 01b data → 01c timer → 01d features → 01e ui       │
-│  → 01f immersive → 01g init（boot：loadData → 全量渲染 → __bootDone）│
-└──────────────────────────────────┬───────────────────────────────┘
-        │                          │ 只调用纯函数
-        ▼                          ▼
-┌──────────────────┐     ┌─────────────────────────────────────────┐
-│ 00 纯函数孤岛      │     │ 持久化双源：localStorage + IndexedDB     │
-│ （禁碰 DOM/存储）  │     │ 主键 tomato_focus_v3 · AUTO_BACKUP ·      │
-└──────────────────┘     │ AR_KEY · IMPORTED_SCRIPTS · uiPrefs 单通道 │
-                          └─────────────────────────────────────────┘
-```
+- **产品**：「瓶子专注」——番茄钟（Pomodoro）+ 游戏化专注管理；网页版 PWA 与 Android 壳共用同一套 `src/`。
+- **技术栈**：原生 HTML / CSS / JS（ES 模块），无框架、无后端、无外部 CDN；数据存本地（IndexedDB 主存 + localStorage 镜像）。
+- **源码规模**：`src/scripts/` 118 个 JS 文件（约 8.1 万行）、`src/template/` 29 个 HTML/CSS/字体片段（+ `_order.json`）；`src/template.html` 是片段拼出的**产物**。
+- **构建产物**：`public/`（35 个文件）→ `tools/promote.py --apply` 同步到仓库根目录，GitHub Pages 直接发布根目录。
+- **Android**：Gradle 工程 `:app:syncWeb` 把 `public/` 打进 `assets/web/`，`:app:assembleRelease` 出 APK；App 内检查更新读取线上 `update.json`。
 
-- **依赖方向唯一为 `00 ← 01 系 ← 02~08`**：01 系禁止调用 02~08（反向=红）；02~08 只能调用各 01 文件头契约注释的对外白名单。
-- 构建合成：`tools/build.py` 按 `manifest.json` 的 9 槽/15 文件顺序把 `src/template.html` + `src/scripts/*.js` 合成**单文件** `index.html`（交付形态，禁止手改）。
+---
 
-## 2. 模块职责表（15 文件 × 一句话 × 对外入口）
+## 2. 构建与加载
 
-| 文件 | 一句话职责 | 对外白名单入口 |
+### 2.1 模板与脚本槽
+
+- **模板真源**：`src/template/` 下 29 个片段（+ `_order.json`），按 `_order.json` 顺序拼接成 `src/template.html`。
+  - 结构片段：`00_head.html`、`20_shell.html`、`21_view_timer.html`、`22_view_plan.html`、`23_view_log.html`、`24_view_stats.html`、`24b_view_archive.html`、`25_view_settings.html`、`30_overlays.html`、`31_modals.html`、`32_worry.html`、`40_slots_a.html`、`41_slots_b.html`
+  - 样式片段：`10_tokens.css`、`01_fonts.css`、`01b_font_title.css`、`01b_font_wenkai.css`、`11_layout_timer.css`、`12_components.css`、`13_plan.css`、`14_log_stats.css`、`15_tree.css`、`16_timeblock.css`、`17_rank_team.css`、`18_settings.css`、`19_immersive.css`、`19_worry.css`、`1A_dark_misc.css`、`50_journey.css`
+- **脚本真源**：`src/scripts/*.js`，由 `src/manifest.json` 的 **9 个槽**决定打包与执行顺序：
+
+| 槽 | 内容 | 说明 |
 |---|---|---|
-| `pure_core.js` | 纯函数孤岛：日期/折算/格式化/常量（Node 可测，unit 21） | `getTodayStr/getDateStr/calcPomos/getPomos/fmtTomatoNum/DAY_MS/…` |
-| `engine_prelude.js` | 全局基础：共用小工具/常量/定时器门控 `__ivGov` | 基础工具函数 |
-| `engine_data.js` | 数据层：`loadData`/`saveData(Now)` 双写、默认结构、迁移链、导出导入/清空/备份 | `loadData/saveData/saveDataNow/exportData/importData/clearAllData/validateBackup` |
-| `engine_timer.js` | 计时引擎：番茄/自由专注/打断/休息/结算窗（finishModal） | `startPomodoro/finishPomodoro/interruptPomodoro/resetToIdle/startBreak` |
-| `engine_features.js` | 业务中枢：`savePomodoroRecord` 结算、段位/成就/树/组队/必做/日志 | `savePomodoroRecord/addTreePoints/checkNewAchievements/toggleMustDo/…` |
-| `engine_ui.js` | 界面渲染：`switchView`、renderTodos/Logs/Stats/YearHeatmap/Shop/Team/Poster、escapeHtml | `switchView/escapeHtml/renderTodos/renderStats/renderLogs/…` |
-| `engine_immersive.js` | 沉浸式专注：剧本生成/章节推进/沉浸结算/背景音 | `immersiveOnTomatoSettled/…`（经 01c/01d 结算链调用） |
-| `engine_init.js` | boot 编排：init()=loadData→全量渲染→新手指引→`__bootDone`；启动画面/关怀弹窗 | boot 主流程（内部） |
-| `enh571_自律增强.js` | 增强①：沉浸音频/自定义音频/统计卡注入/定点休息提醒（`__enh`） | 注入+包装点（整段可回退） |
-| `enh572_性能打磨.js` | 增强②：自动深色/每日目标/常亮/CSV 导出/快捷键 | 同上 |
-| `enh573_统计缓存.js` | 增强③：`__enh*` 统计缓存 + 空闲预热（`invalidateStatsCache` 包装） | 同上 |
-| `journey_渐进解锁.js` | 成长之旅：STEPS 解锁表 + 闸口包装 8 个推进函数 + 归档 + 公告（`__jy`） | `__jy.ensure/unlocked/…`（闸口包装点见 §4） |
-| `errRep_错误监控.js` | M1 运行时监控：window error/unhandledrejection 捕获 + 角标 + 现场导出（`__errRep`） | `__errRep.warn/list/silent` |
-| `uiFold_折叠记忆.js` | 折叠记忆 + 极简联动（`__uiFold`）：点标题收展 + 手动偏好（存 `appData.uiPrefs.foldPrefs`） | `__uiFold.register/toggle/sync/state/remove` |
-| `component_registry.js` | 组件注册表（`registerComponent`/`__comp`）：样式/挂载/极简隐藏/折叠收编/卸载 | `window.registerComponent/__comp.list/deregister` |
+| 9 | `pure_core.js` | 最先执行（被所有人调用；单独打包为 `core` 模块） |
+| 1 | 104 个文件 | 引擎 + 界面 + 档案 + 同步等主干（同一槽内 `files[]` 顺序 = 执行顺序） |
+| 2~7 | 各 1 个 | `enh571`、`enh572`、`enh573`、`journey_渐进解锁`、`errRep_错误监控`、`uiFold_折叠记忆` |
+| 8 | 7 个文件 | `component_registry`、`a11y_无障碍`、`默认态收敛`、`hash路由`、`确认弹窗`、`store通知`、`theme_主题引擎` |
 
-## 3. 数据流（用户操作 → 落盘 → 渲染）
+- **产物映射**：`tools/build.py` 把脚本按依赖与槽位打包为 `public/assets/{core,base,engine,app}.js` 四个 ES 模块（`app.js` 为入口），模板中的 `<style>` 合并为 `assets/style.<hash>.css`。`public/index.html` 以 `<script type="module" src="assets/app.js">` 加载入口。
+- **槽位标记**：模板中 `<!--@@__JSS_{n}__@@-->`；新增脚本槽需同时改 `src/template/40_slots_a.html`（或 `41_slots_b.html`）+ `src/manifest.json`，再跑 `python3 tools/build.py --lint` 校验一致。
+- **`build.py --single`**：可选生成自包含单文件 `index.html`（仅本地预览/分发，**不是**发布物）。
+
+### 2.2 发布物
 
 ```
-点「开始」(btnStart)
-   → toggleTimer → showCountdown321 → startPomodoro → timerState{mode:focus,running}
-   → startTimerLoop 每秒按 endAt 校准 remaining
-到点 → onTimerComplete → pendingFinish 落盘(防关页丢) → showFinishModal('natural')
-确认结算 → confirmFinish → savePomodoroRecord(type)          ← 结算中枢(01d)
-   ├─ 折算 pomos(calcPomos) → records.push(record)
-   ├─ round.full/half 累计 → addTreePoints(树/金币) → journey 闸口 → 段位/成就/组队…(各副作用独立 try)
-   ├─ 期间 toast 收进 _settleMsgs（不逐个蹦）；_settleDeadlineTimer=3.5s 兜底
-   └─ saveData()（300ms 防抖，localStorage+IDB 双写同一 payload）
-        → flushSettleSummary：合并 _settleMsgs → showSettleSummary(#settleMask 结算卡)
-300ms 后 → startBreak('short')（自然完成自动短休）
-渲染侧：任何 render*(renderTodos/renderStats/…) 都从 appData 读 → 拼 innerHTML/节点级更新
+public/ (35 个文件，gitignore)
+├── index.html                 壳 + CSP + config.js + 模块入口
+├── config.js                  运行期配置
+├── assets/
+│   ├── app.js / base.js / core.js / engine.js   4 个 ES 模块
+│   ├── style.<hash>.css       全部样式合并
+│   └── vendor/{echarts.min.js, jszip.min.js}    第三方库（不进 manifest）
+├── vendor/…
+├── sw.js                      Service Worker（BUILD_ID = index.html+assets+sfx 的 sha256 前 12 位）
+├── manifest.webmanifest
+├── icons/ fonts/ sfx/
 ```
 
-- **数据单真相**：`appData` 树（内存）↔ 双源持久化（IDB 主存 + localStorage 镜像，带时间戳取新）。R-W1-1 后设备 UI 态一律进 `appData.uiPrefs`，**无第二个 localStorage 副键**。
-- **变更收口**：`saveData(Now)` 是唯一写通道；导出 `exportData` 覆盖全部业务子树；清空/导入走「自动备份 → 双源覆盖 → reload」。
-- **渲染链路**：`renderTodos/renderLogs/renderStats` 共享脏签名短路；`updateTodoStats/updateRoundStats/updateTodayStats` 刷头部热区数字（fxVal 同值不弹）。
+`python3 tools/promote.py --apply` 把 `public/` 整体同步到仓库根目录（并删除旧残骸）；`python3 tools/build.py --check` 校验 `public/` 可由 `src/` 逐字节重建。
 
-## 4. 增强注入点清单（02~08 各包装/接管了谁，为什么可整段回退）
+---
 
-| 模块 | 包装/接管点 | 回退方式 |
-|---|---|---|
-| 02 | 音频播放 `playSound` 族、统计卡注入、定点提醒定时器 | 删除该 `<script>` 槽即还原；整段 IIFE |
-| 03 | 自动深色 `_applyAutoDark`/媒体查询、每日目标、常亮 `requestWakeLock`、CSV、快捷键 | 同上 |
-| 04 | `invalidateStatsCache` 包装（getStatsCache 写后置脏）、空闲预热 | 同上 |
-| 05 | **闸口包装 8 个推进函数**：`addTreePoints/onPomodoroCompleteRank/claimMustDoReward/showGift/checkNewAchievements/…`（未解锁一律不推进）+ `afterSettle` 解锁卡 + 定期归档 + 跨标签同步 | 删除槽还原（闸口失效=全放行） |
-| 06 | window `error`/`unhandledrejection` 捕获、角标/面板、错误现场导出；`__silent` 钩子供 01 系静默上报 | 删除槽还原（01 系调用点带 `if (window.__silent)` 守卫） |
-| 07 | 包装 `applyMinimalMode`（极简联动）+ MutationObserver 兜底；`__uiFold.register` 供 08 折叠收编 | 删除槽还原（只加 class/CSS 不搬 DOM） |
-| 08 | 提供统一组件入口；`deregister` 清理 DOM/样式/折叠登记/偏好 | 删除槽还原 |
+## 3. 五层结构（依赖只允许向下，`tools/w6_layer.py` 硬门禁）
 
-## 5. 红线索引（引用不复制，完整规则看 AGENTS.md）
+> 层级唯一来源：每个源文件头的 `// @layer: Lx`。数字越大 = 越靠上层；下层反向依赖上层 = FAIL。
+> 当前分布：**L0 8 / L1 92 / L2 10 / L3 4 / L4 4 = 118**。
 
-1. **只动 `src/`**：index.html 是产物，改 src 后 `python3 tools/build.py` 生成。
-2. **00 纯函数孤岛**：不碰 DOM/appData/存储（`--lint` 守卫拦截）。
-3. **01c 计时红线**：计时进行中不塞打扰 UI；跨天/回拨只许小步修+回归；结算窗 `finishSource==='natural'` 不可取消。
-4. **POMO 基准口径**：25 分钟=1🍅，折算只经 `pure_core.calcPomos`，禁止别处复制第二份。
-5. **等价验证**：结构改动拆前/拆后 `dep_report.py` 对比 + `rs_capture.py` 渲染逐字节；每批 R- 段头 + 独立 commit；失败 `git reset --hard` 回退。
-6. **禁止反向依赖**：01 系不调 02~08；02~08 只走各文件头对外白名单。
-7. **禁止复制同名实现**：历史 updateTitle×2 / 热力图×2 教训；`grep` 先查重。
-8. **新玩法默认开新文件**（AGENTS §1.5），禁止塞进 01e/01d 大文件当"加段"。
+| 层 | 定位 | 允许依赖 | 主要成员 |
+|---|---|---|---|
+| **L0** | 纯函数 / 纯计算层 | 无 | `pure_core`、`time_util`、`goal_phases`、`goal_progress`、`goal_recall`、`goal_batch_days`、`goal_phase_doc`、`ui_echarts`（图表装配） |
+| **L1** | 核心引擎 + 界面 + 业务域 | L0、同层 | `engine_*`（数据/计时/结算/排期/树/段位/统计/沉浸/训练/bootstrap）、`ui_*`（页面与弹窗）、`archive_*`（档案）、`training_tasks`、`achievements`、`backup_zip`、`storage`、`dom_util`、`delegate`、`a11y` 之外的工具等（共 92 个） |
+| **L2** | 增强 / 同步 / 主题 | L0、L1（只走白名单） | `enh571_自律增强`、`enh572_性能打磨`、`enh573_统计缓存`、`journey_渐进解锁`、`sync`、`sync_p2p`、`sync_p2p_payload`、`theme_主题引擎`、`plan_sys`、`awake_rec` |
+| **L3** | 横切基础设施 | L0 | `component_registry`、`a11y_无障碍`、`errRep_错误监控`、`uiFold_折叠记忆` |
+| **L4** | 胶水层 | L0~L3 | `hash路由`、`store通知`、`确认弹窗`、`默认态收敛` |
 
-## 6. 工程命令速查（详见 AGENTS A9-2 命令表）
+---
 
-| 目的 | 命令 |
+## 4. 模块职责地图（按业务域）
+
+### 4.1 核心引擎（L1）
+
+| 文件 | 职责 |
 |---|---|
-| 一键全绿链（含 E2E，拆结构前后必跑） | `python3 tools/verify.py --e2e` |
-| 快档（pre-commit 用） | `python3 tools/verify.py --fast` |
-| 改前影响面 / 函数定位 | `python3 tools/dep_report.py --impact <fn>` / `--map <kw>` |
-| 依赖基线刷新 | `python3 tools/dep_report.py --md` |
-| DOM id 对账 | `python3 tools/id_audit.py` |
-| 渲染等价采集 | `python3 tools/rs_capture.py` |
+| `engine_prelude.js` | 全局预置：轮询门控 `__ivGov`、迁移表 `__dataMig` 等基础设施 |
+| `engine_data.js` | **数据层**：存储键、默认 `appData`、`loadData/saveData/saveDataNow`、版本迁移链、导出导入/清空/备份、`data_ownership` 对应写入口 |
+| `engine_timer.js` | **计时引擎**：番茄 / 正计时 / 打断 / 休息 / 结算窗（`finishModal`）、计时状态 `timerState` |
+| `engine_day_rollover.js` | 换日 `checkNewDay`、排期快照、赛季推进、番茄完成结算（`calcExcessStars` 超额分段递减）、掉星/晋级 |
+| `engine_features.js` | 业务中枢：番茄结算联动、成就/周徽章、段位核心、树养成等 |
+| `engine_rank_schedule.js` | 段位星统一记账、日结、重复计划复位与跳过、排期写入口 |
+| `engine_tree_rank.js` | 番茄树阶段推进、退化复活、宝箱/扭蛋/装饰抽取、树种解锁、段位核心与赛季锚点 |
+| `engine_tree_shop.js` | 树商店 / 金币经济（`coinEarn` / `coinSpend`） |
+| `engine_team.js` | 组队系统 |
+| `engine_rank_bot.js` | 机器人段位 / 人机排行榜 |
+| `engine_stats.js` | 统计计算与缓存链 |
+| `engine_task_exchange.js` | 番茄换任务、重掷、押注档位、周挑战进度、番茄点数 |
+| `engine_plan_analysis.js` | 待办/习惯排序、智能关怀、幽灵对比、生长阶段、连续天数、记录↔奖励对账 |
+| `engine_record_link.js` | 保存番茄记录 `savePomodoroRecord`、记录↔待办归属、分段索引缓存、时长归属 |
+| `engine_immersive.js` | 沉浸式专注：剧本内容库、随机剧本、冒险状态机、界面渲染 |
+| `engine_util.js` | 引擎通用小工具 |
+| `engine_ui.js` | 界面渲染总入口：`switchView`、弹窗、图表、`escapeHtml` 等 |
+| `engine_init.js` | 启动编排：`init()` = 加载数据 → 全量渲染 → 引导 → `__bootDone` |
+| `achievements.js` | 成就定义表 |
+| `storage.js` / `backup_zip.js` / `time_util.js` / `dom_util.js` / `delegate.js` | 存储封装、ZIP 备份、时间工具、DOM 工具、事件委托 |
+| `ui_view.js` / `ui_facade.js` / `ui_ux.js` / `ui_fx.js` / `ui_embedded.js` | 视图切换、门面与对外接口、UX 细节、音效动效、内嵌页 |
+
+### 4.2 界面与功能模块（L1）
+
+| 业务域 | 文件 |
+|---|---|
+| 计时与面板 | `ui_timerpanel.js`、`ui_tbcreate.js`、`ui_timeblock.js`、`ui_remind.js`、`ui_audio.js`、`ui_remind`、`ui_immersive_poster.js` |
+| 计划 / 待办 / 习惯 | `ui_todo.js`、`ui_todo_card.js`、`ui_habit.js`、`ui_addrecord.js` |
+| 目标 / 训练 | `ui_lifegoal.js`、`ui_lifecycle.js`、`ui_lifecycle_grid.js`、`ui_goal_card.js`、`ui_goal_detail.js`、`ui_goal_training.js`、`ui_goal_phase.js`、`ui_goal_phase_edit.js`、`ui_goal_phase_page.js`、`ui_goal_deposit.js`、`ui_goal_io.js`、`ui_goal_sources.js`、`ui_goal_verdict.js`、`training_tasks.js` |
+| 日志 / 日记 / 复盘 | `ui_log.js`、`ui_diary.js`、`ui_diary_page.js`、`ui_diary_today.js`、`ui_mood.js`、`ui_biography.js`、`ui_biocal_map.js`、`ui_lifereview*.js`（主屏 / 领域 / 预览 / 聚合 / 续写 / 年度） |
+| 统计 | `ui_stats.js`、`ui_stats_month.js`、`ui_stats_chart_fix.js`、`ui_summary.js`、`ui_echarts.js`、`ui_misc.js` |
+| 游戏化 | `ui_rank.js`、`ui_rank_a.js`、`ui_tree.js`、`ui_tree_growth.js`、`ui_forest.js`、`ui_team.js`、`ui_poster.js`、`ui_skin.js` |
+| 档案系统（统计 → 档案） | `archive_data.js`（数据与类型定义）、`archive_proto_core.js`（Shadow DOM 核心 / 数据读写）、`archive_proto_charts.js`（详情与图表）、`archive_proto_home.js`（列表/新建/编辑）、`archive_proto_ext.js` + `archive_proto_ext_ui.js`（打卡/习惯联动/纯文字/五星/标签/清单/事件）、`archive_proto_boot.js`（挂载）、`archive_proto_style.js`（内嵌 CSS） |
+| 其他 | `ui_forum.js`（交流论坛）、`ui_worry.js`（烦恼瓶）、`ui_remote_update.js`（远程检查更新 + 公告）、`ui_script_import.js`（沉浸式剧本导入）、`ui_memo.js`（备忘）、`ui_fold` 之外的折叠适配等 |
+
+### 4.3 增强 / 同步 / 主题（L2）
+
+| 文件 | 职责 |
+|---|---|
+| `enh571_自律增强.js` | 沉浸音频、自定义音频、统计卡注入、定点休息提醒（整段可回退的包装式注入） |
+| `enh572_性能打磨.js` | 自动深浅色、每日目标、屏幕常亮、CSV 导出、快捷键 |
+| `enh573_统计缓存.js` | 统计缓存包装 + 空闲预热 |
+| `journey_渐进解锁.js` | 成长之旅：解锁闸口包装（未解锁不推进）+ 归档 + 公告 |
+| `sync.js` / `sync_p2p.js` / `sync_p2p_payload.js` | 多端同步（含 P2P 传输、墓碑、负载切片） |
+| `theme_主题引擎.js` | 主题与深浅色切换（6 主题 × 明暗；CSS 变量是唯一真相源） |
+| `plan_sys.js` | 计划系统辅助（能力探测 / 字段取舍 / 按钮三态） |
+| `awake_rec.js` | 屏幕常亮/清醒记录 |
+
+### 4.4 横切与胶水（L3 / L4）
+
+`component_registry.js`（`registerComponent`）、`a11y_无障碍.js`、`errRep_错误监控.js`（`window.onerror` / `unhandledrejection` + 现场导出）、`uiFold_折叠记忆.js`、`hash路由.js`（`VIEWS = ['timer','plan','log','stats','settings']`）、`store通知.js`、`确认弹窗.js`、`默认态收敛.js`。
+
+### 4.5 模板片段要点
+
+- `10_tokens.css`：字号 / 圆角 / 间距 / 颜色等设计令牌（所有样式与内联样式走变量）。
+- `24_view_stats.html`：统计页（含 5 个子标签：数据 / 种树 / 段位 / 成就 / 排行榜）与「升星途径」规则文案。
+- `24b_view_archive.html`：档案子页宿主（`#arcPortalHost` / Shadow DOM）。
+- `25_view_settings.html`：设置页，包括版本号 `#aboutVersion`、检查更新、更新公告入口。
+- `31_modals.html`：全局弹窗（含 `#starDetailBody` 拿星明细）。
 
 ---
 
-## 7. 五层结构（谁可以依赖谁 · W6-0 层依赖 lint 实测口径）
+## 5. 数据流
 
-> §1 的依赖方向图是**符号级**（00 ← 01 ← 02~08）；本节是 **lint 强制执行的五层口径**，两者一致。
-> 实测工具：`python3 tools/w6_layer.py`（已挂快链）；当前 **硬违例 0**、软依赖 2 条（刻意的防御式调用）。
-
-| 层 | 名称 | 槽位 | 内容 | 允许依赖 |
-|---|---|---|---|---|
-| **L0** | 纯函数 | 9 | `pure_core.js` | 无（不碰 DOM/appData/存储，`--lint` 守卫拦截） |
-| **L1** | 核心引擎 | 1 | `01a`~`01g`（含 `01d2` / `01e2`~`01e8` 同槽子文件） | L0 |
-| **L2** | 增强模块 | 2–5 | `02` 自律增强 / `03` 性能打磨 / `04` 统计缓存 / `05` journey | L0、L1（只走各文件头对外白名单） |
-| **L3** | 横切关注 | 6–8 | `06` 错误监控 / `07` 折叠记忆 / `08` 组件注册表 | L0、L1 |
-| **L4** | 胶水/注入 | 8 | 槽 8 里的 W3–W6 注入脚本（`09`/`0A`/`0B`/`0C`/`0D` 等） | 全部上层 |
-
-**规则怎么强制执行**：`w6_layer.py` 解析每个文件实际调用的外部函数名，反查归属层。**下层反向依赖上层 = 硬违例 = FAIL**（如 01 系调用 02~08 的函数）。软依赖（`typeof window.rsConfirm === 'function'` / `window.store &&`）是**刻意的防御式调用**，只告警不阻断——老浏览器/隐私模式下模块可能缺失，这类守卫是正确写法。
-
-## 8. 加载顺序（决定了为什么不能随便加依赖）
-
-`manifest.json` 的槽号 = **执行顺序**，`build.py` 按此把 `src/template.html` + `src/scripts/*.js` 拼成单文件 `index.html`：
+### 5.1 启动
 
 ```
-槽9 pure_core.js        ← 最先（被所有人调用）
-     ↓
-槽1 01a → 01b → 01c → 01d → 01e → 01f → 01g   （引擎主链，槽内 files[] 顺序 = 执行顺序）
-     ↓
-槽2~5 02 → 03 → 04 → 05     （增强层，启动时包装 01 系白名单函数）
-     ↓
-槽6~8 06 / 07 / 08 + W3~W6 注入脚本（L3 横切 + L4 胶水，最后挂载）
+loadData()（IndexedDB 主存 → localStorage 镜像 → 默认值/迁移）
+  → engine_init.init()
+      → 渲染各视图（renderTodos / renderLogs / renderStats / renderRankSystem / archive boot …）
+      → 注册全局事件（delegate 事件委托 / 快捷键 / 轮询门控）
+      → __bootDone
 ```
 
-**推论**：① 槽号小的先执行，所以 L1 不可能"调用"L2 的函数——那时它们还不存在（这正是层依赖 lint 的物理根因）；② 同槽内 `files[]` 数组顺序即执行顺序，改动数组顺序 = 改执行时序，必须回归；③ 新增文件要同时动 `template.html` 标记 + `manifest.json`，`--lint` 校验三者一致。
+### 5.2 一次番茄结算
 
-## 9. 几个容易踩的坑（都踩过，记录在此）
+```
+开始 → startPomodoro → timerState{mode, endAt, paused…}
+到点 → onTimerComplete → pendingFinish 落盘（防关页丢） → showFinishModal('natural')
+确认 → confirmFinish
+   → savePomodoroRecord(type)                         ← 引擎结算入口
+       ├─ calcPomos 折算（25 分钟 = 1🍅）
+       ├─ records.push；树/金币/经验
+       ├─ onPomodoroCompleteRank → calcExcessStars（超额分段递减）+ 爆发/连胜/赌注…
+       ├─ 成就 / 周挑战 / 组队 / 成长之旅 / 统计缓存失效
+       └─ saveData()（防抖双写：IndexedDB + localStorage）
+   → 结算摘要 / 自动短休（自然完成）
+```
 
-### 9.1 具名函数表达式陷阱
+### 5.3 持久化与同步
 
-`(function foo(){ setTimeout(foo, 800) })()` —— `foo` **只在函数自身作用域内可见**，外部 `setTimeout(hookToast, ...)` 会抛 `ReferenceError`，且**静默中断其后全部语句**，表象是"脚本加载成功"实为半瘫痪。改为**函数声明** + 顶层占位兜底。（W3-5 真实事故）
+- `appData` 为唯一内存树；`saveData()` / `saveDataNow()` 是唯一落盘通道（IDB 主存 + localStorage 镜像，带时间戳取新）。
+- 设备 UI 态一律放 `appData.uiPrefs.*`，禁止新增散落的 localStorage 键。
+- `src/data_ownership.json` 为每个一级数据域登记 `owner` 与 `writers`（当前 `appData` **75 个域**，`python3 tools/data_ownership.py --report` 可查）。
+- 导出 `exportData()` 覆盖全部业务子树；导入走 `validateBackup` → 深度净化 → 应用；多端同步走 `sync.js` / `sync_p2p.js`。
+- 新增/修改数据域前必读 `docs/current/数据领域地图与扩展指南-20261014.md` 与 `src/data_ownership.json`。
 
-### 9.2 `appendChild` 已挂载节点 = 移动 + 失焦
+---
 
-对已在 DOM 中的节点无条件 `parent.appendChild(node)` 会**移动**它，触发 `blur()` —— 输入框行级复用时会丢焦点。必须仅在位置不符时用 `insertBefore`。（W5-1 行级渲染提速 87.6% 时踩到）
+## 6. 新功能放哪（速查）
 
-### 9.3 无头浏览器的 500px 最小宽度
+| 改动 | 放哪 |
+|---|---|
+| 修既有功能的内部逻辑 | 该功能所属源文件 |
+| 新玩法 / 新页面块 / 新独立功能 | 新建 `src/scripts/<语义名>.js`，登记 `manifest.json` 槽 1 的 `files[]`（或新槽）与 `@layer`，跑 `python3 tools/build.py --lint` |
+| 新纯计算/日期/折算 | `pure_core.js` 或对应 L0 纯计算文件 + 补单测（`tools/tests/unit_pure.js` / `check_life_*.js`） |
+| 新 UI 组件 | `registerComponent()`（`component_registry.js`） |
+| 新数据字段 | `engine_data.js` 的 `createDefaultAppData()` + 归一化/迁移；登记 `src/data_ownership.json` |
+| 新样式/页面 | `src/template/` 对应片段（按 `_order.json` 拼接，**别手改 `src/template.html`**） |
+| 新设置项 | 跟随所属功能模块；设备偏好进 `uiPrefs` |
+| 新接口对外暴露 | 遵守模块头「耦合契约 / 对外白名单」，必要时更新 `src/window_whitelist.json` 与 TOC（`python3 tools/w6_toc.py`） |
 
-headless Chromium 窗口宽度最小 500px，直接设 320 档会**假绿**（实际按 500px 渲染）。必须走 CDP `Emulation.setDeviceMetricsOverride` + **回读 `innerWidth` 断言**确认生效。（W3-1 视口走查踩到）
+完整步骤见 `docs/current/AI_SCAFFOLD.md`。
 
-### 9.4 `Page.navigate` 会销毁 JS 执行上下文
+---
 
-CDP 里 `Page.navigate` 之后，之前的 `Runtime.evaluate` 全部超时——必须**重新发一次 `Runtime.enable`**。（`bench.py` 历史缺陷，导致测的是空白页，历史性能数据全假）
+## 7. 发版链路（网页 + Android + 远程更新）
 
-### 9.5 默认值不能写进用户偏好
+- **版本号**：日期制 `YYYY.MM.DD.N`（当前 `2026.12.23.1` / versionCode `143`）。
+- **四处同步**：`src/scripts/ui_remote_update.js`（`APP_RELEASE_VERSION`）、`src/template/25_view_settings.html`（`#aboutVersion`）、`update.json`（`versionCode`/`versionName`/`apkUrl`/`releaseUrl`/`changelog`/`announcements`）、安卓 `app/build.gradle.kts`（`versionCode`/`versionName`）。
+- **网页**：`python3 tools/build.py` → `python3 tools/promote.py --apply` → `verify.py --fast` → 推送 `main` → Pages 自动重建。
+- **Android**：同步 `public/` 到安卓工程 web 源 → `gradle :app:syncWeb --offline` → `gradle :app:assembleRelease --offline` → 复制/重命名 APK。
+- **GitHub Release**：创建 tag `v<版本>` 的 Release，上传 `bottle-focus-<版本>.apk`（名字必须与 `update.json` 的 `apkUrl` 一致）。
+- **App 内更新/公告**：`ui_remote_update.js` 读取线上 `update.json`（Pages 主源，jsDelivr 兜底），比较日期版本号并弹窗；公告按 `announcements[].id` 记录已读。
 
-"系统默认收起"若写成 `appData.uiPrefs.foldPrefs` 的落盘值，会**吞掉用户的手动展开偏好**（展开→刷新→又收起）。正确做法：只登记标记、绝不落盘，由渲染时读默认值决定。（W3-2 踩到，已加 C21b 守护用例锁死）
+---
 
-## 10. 怎么验证（改完必跑）
+## 8. 踩过的坑（保留仍有效的）
+
+1. **具名函数表达式陷阱**：`(function foo(){ setTimeout(foo, 800) })()` 中 `foo` 只在函数作用域内可见，外部调用会抛 `ReferenceError` 并静默中断后续语句。用函数声明或顶层 `var` 占位。
+2. **`appendChild` 已挂载节点 = 移动 + 失焦**：对已在 DOM 的节点无条件 `appendChild` 会移动并触发 `blur`，输入框丢焦点。只在位置不符时用 `insertBefore`。
+3. **无头浏览器 500px 最小宽度**：直接设 320 档会假绿，需 CDP `Emulation.setDeviceMetricsOverride` 并回读 `innerWidth`。
+4. **`Page.navigate` 销毁执行上下文**：之后需重新 `Runtime.enable`。
+5. **默认值不能写进用户偏好**：只登记标记、不落盘，否则吞掉用户手动展开/关闭偏好。
+6. **批量改注释是高危操作**：删掉注释闭合符会让后续代码被吸进注释，`build.py --lint` 逐文件 `node --check` 兜底。
+7. **ES 模块必须走 http**：`file://` 直接打开根 `index.html` 无法加载模块；本地预览用 `http.server` 或 `build.py --single`。
+8. **WebView origin 固定为 `https://appassets.androidplatform.net/`**：换 origin 等于用户本地数据全空。
+
+---
+
+## 9. 验证与健康度
 
 ```bash
-python3 tools/verify.py --e2e    # 全绿链 9 段，改结构/UI 后必跑
-python3 tools/verify.py --fast   # 快档 7 段，改前自检 / pre-commit 兜底
+python3 tools/build.py --check      # public/ 与 src/ 重建结果逐字节一致
+python3 tools/verify.py --fast      # 41 段静态验证链（约 1 分钟）
+python3 tools/verify.py --e2e       # 追加 e2e / perf / viewport 等段（44 段）
+python3 tools/run_smoke.py --affected
 ```
 
-全绿链段落：`lint` → `build` → `check` → **`layer`** → **`toc`** → **`size`** → `unit(21)` → `e2e(67)` → `smoke(94)`。
-
-> ⚠️ **血泪教训**：批量改注释是高危操作。删一行「回退：…」注释可能连带删掉注释块的 `*/` → 注释永不闭合 → **后续代码被整个吸进注释 → 语法崩溃**；而**旧 lint 只查结构不查语法，快链会全绿而 e2e 大面积挂**。现已补 `build.py --lint` 逐文件 `node --check`（W6-3 事故后增设）。
-
-### 专项工具（按需单独跑）
-
-| 工具 | 何时跑 |
-|---|---|
-| `tools/w6_layer.py` | 改任何跨文件调用后（已挂链） |
-| `tools/w6_toc.py --check` | 增删顶层函数后（已挂链） |
-| `tools/w6_size.py` | 往大文件（尤其 01d/01e）加代码后（已挂链；>6000 行 FAIL、>5800 行 WARN） |
-| `tools/w6_deadcode.py` | 重构删功能后（删前仍须人工确认） |
-| `tools/rs_viewport.py` | 改布局/CSS/响应式后（5 档×5 视图） |
-| `tools/innerhtml_scan.py --audit` | 新增含用户数据的模板拼接后 |
-| `tools/rs_capture.py` / `rs_facade.py` | 拆分前后等价 / 改门面样式后 |
-| `tools/bench.py` / `session_audit.py` | 改首屏热路径 / 定时器/监听器后 |
-
-## 11. 当前架构健康度（实测快照 · 2026-10-05）
-
-| 指标 | 实测值 |
-|---|---|
-| 源文件 / 槽位 | 28 个脚本 / 9 槽 |
-| 最大源文件 | 5,959 行（01d，**距 6000 红线仅剩 41 行** → `w6_size.py` 报 WARN） |
-| 层依赖硬违例 | **0**（软依赖 2 条，均为刻意防御式调用） |
-| 全仓 `var` | **0** |
-| 顶层函数 / 跨文件调用边 | ≈1109 / ≈2454 |
-| 窗口暴露白名单 | 239 项（`src/window_whitelist.json`，2026-10-06 W6-11 据实刷新） |
-| 全绿链 | 9 段通过（含 `size`） |
-| 单文件产物 | `index.html` 1,993,790 字节（≈1.99MB） |
-| 冷启 / 统计页 8000 条 | 201ms / 642ms |
+- 验证链段清单以 `AGENTS.md` 中由 `tools/gen_verify_chain.py` 生成的列表为准（当前 41 段）。
+- 当前快照（2026-12-23，`docs/FACTS.md`）：118 源文件 / 3001 顶层函数 / 138 条冒烟注册用例 / 1109 条 unit 断言 / 7 条 e2e / 空 catch 9 / 最大源文件 `pure_core.js` 3856 行 / `public/` 未压缩约 7.05 MB。
+- 专项工具：`tools/w6_layer.py`（分层）、`w6_toc.py`（函数索引）、`w6_size.py`（行数）、`dep_report.py`（影响面）、`id_audit.py`（DOM id）、`check_theme_tokens.py` / `check_css_tokens.py`（令牌）、`rs_viewport.py`（视口走查）、`bench.py`（性能）、`session_audit.py`（长会话）等，详见 `AGENTS.md` §2.9 命令表。
