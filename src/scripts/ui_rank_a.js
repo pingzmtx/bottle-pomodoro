@@ -192,7 +192,7 @@ function renderStarDetail() {
         '<div class="star-detail-info"><div class="star-detail-name">超额完成</div>' +
         '<div class="star-detail-desc">超出目标 ' +
         fmtTomatoNum(p.excess) +
-        ' 个🍅 · 每多 1 个 +1⭐（每天最多 +10⭐）</div></div>' +
+        ' 个🍅 · 分段递减：前 6 个每 1 个 +1⭐，第 7~12 个每 2 个 +1⭐，第 13 个起每 4 个 +1⭐（每天最多 +10⭐）</div></div>' +
         '<span class="star-detail-star">+' +
         fmtNum2(p.roundGot) +
         '⭐</span></div>'

@@ -261,11 +261,18 @@ function startNewSeason(si) {
   UIFX.renderRankSystem();
   if (hadSeason) UIFX.showRankFeedback('🎊 新赛季开始！段位已重置，起始星数:' + newStars);
 }
-/* 超额星线性：超出今日目标后每多 1 个🍅 +1⭐（半个🍅累计，满 1 个才结 1⭐），每天上限 10⭐ */
+/* 超额星分段递减（0~6 个 1:1，6~12 每2个1⭐，12+ 每4个1⭐，硬顶10）：超额越多星越多，重度用户不被封顶 */
 function calcExcessStars(ex) {
   ex = Math.max(0, ex || 0);
+  let s = 0,
+    r = ex;
   /* 超额点数每满 1 点才结算 1 星（向下取整）：半个番茄 0.5 点不产生 0.5 星，星星恒为整数 */
-  return Math.min(10, Math.floor(ex));
+  s += Math.floor(Math.min(r, 6));
+  r -= Math.min(r, 6);
+  s += Math.floor(Math.min(r, 6) / 2);
+  r -= Math.min(r, 6);
+  s += Math.floor(Math.min(r, 8) / 4);
+  return Math.min(s, 10);
 }
 function onPomodoroCompleteRank() {
   const rs = appData.rankSystem;
