@@ -6,7 +6,7 @@
  *   2. ⏰ 保存后加到手机闹钟（默认带出提醒时间 + 第一段排期开始，可自定义多个 → 保存后 todoAlarmSetAll）
  *   3. 人生目标（chips 单选，落到 newTodo.lifeGoalId）
  * 状态全在内存：openAddTodoModal → addTodoExtReset()；confirmAddTodo → addTodoExtRead()
- * 函数索引（TOC）：addTodoExtReset/addTodoExtDefaults/push/addTodoExtEffective/addTodoExtAlarmOn/addTodoExtAlarmAt/addTodoExtAlarmAdd/addTodoExtAlarmUse/addTodoExtAlarmRemove/renderAddTodoAlarmList/addTodoExtSyncCap/renderAddTodoGoal（+6 更多）
+ * 函数索引（TOC）：addTodoTab/addTodoExtReset/addTodoExtDefaults/push/addTodoExtEffective/addTodoExtAlarmOn/addTodoExtAlarmAt/addTodoExtAlarmAdd/addTodoExtAlarmUse/addTodoExtAlarmRemove/renderAddTodoAlarmList/addTodoExtSyncCap（+7 更多）
  *   addTodoExtAlarmOn/addTodoExtAlarmAt/addTodoExtAlarmRemove/renderAddTodoAlarmList/
  *   addTodoExtAlarmAdd/addTodoExtAlarmUse/addTodoExtSyncCap/
  *   renderAddTodoGoal/addTodoExtSetGoal/addTodoExtRead/addTodoExtApply
@@ -17,10 +17,29 @@ var _addTodoAlarmExplicit = null;
 var _addTodoExtGoal = null;
 var _addTodoAlarmTyped = '';
 
+/* 弹窗页签：all（全部）/ base（基础）/ time（时间）/ more（属性）；默认 base，一屏装得下 */
+var _addTodoTab = 'base';
+function addTodoTab(tab) {
+  var k = (tab === 'all' || tab === 'time' || tab === 'more') ? tab : 'base';
+  _addTodoTab = k;
+  var sheet = document.querySelector('#addTodoModal .ats-sheet');
+  if (!sheet) return;
+  sheet.setAttribute('data-tab', k);
+  var tabs = sheet.querySelectorAll('.ats-tab');
+  for (var i = 0; i < tabs.length; i++) {
+    var on = tabs[i].getAttribute('data-tab-key') === k;
+    tabs[i].classList.toggle('on', on);
+    tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  var body = sheet.querySelector('.ats-body');
+  if (body) body.scrollTop = 0;
+}
+
 function addTodoExtReset() {
   _addTodoAlarmExplicit = null;
   _addTodoExtGoal = null;
   _addTodoAlarmTyped = '';
+  addTodoTab('base');
   var on = document.getElementById('addTodoAlarmOn');
   if (on) on.checked = false;
   var cal = document.getElementById('addTodoCalCheck');
@@ -198,6 +217,8 @@ function addTodoExtRead() {
 /* 选段模式回来（草稿回填）：把用户之前增删过的闹钟清单与人生目标放回去 */
 function addTodoExtApply(d) {
   if (!d) return;
+  /* 从日程表选段回来 → 直接回到「时间」页签，刚选的段就在眼前 */
+  if (d.blocks && d.blocks.length) addTodoTab('time');
   _addTodoAlarmExplicit = Array.isArray(d.alarmsExplicit) ? d.alarmsExplicit.slice() : null;
   _addTodoExtGoal = (d.goalId === undefined) ? null : d.goalId;
   var on = document.getElementById('addTodoAlarmOn');
