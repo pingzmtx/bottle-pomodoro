@@ -17,8 +17,8 @@ var _addTodoAlarmExplicit = null;
 var _addTodoExtGoal = null;
 var _addTodoAlarmTyped = '';
 
-/* 弹窗页签：all（全部）/ base（基础）/ time（时间）/ more（属性）；默认 base，一屏装得下 */
-var _addTodoTab = 'base';
+/* 弹窗页签：all（全部）/ base（基础）/ more（属性）/ time（时间）；默认 all，像以前一样一进来就看到全部字段 */
+var _addTodoTab = 'all';
 function addTodoTab(tab) {
   var k = (tab === 'all' || tab === 'time' || tab === 'more') ? tab : 'base';
   _addTodoTab = k;
@@ -39,7 +39,7 @@ function addTodoExtReset() {
   _addTodoAlarmExplicit = null;
   _addTodoExtGoal = null;
   _addTodoAlarmTyped = '';
-  addTodoTab('base');
+  addTodoTab('all');
   var on = document.getElementById('addTodoAlarmOn');
   if (on) on.checked = false;
   var cal = document.getElementById('addTodoCalCheck');
