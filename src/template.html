@@ -14914,7 +14914,7 @@ body.dark-mode .star-path .sp-streak { background: var(--dk-legend-well); }
         <div class="setting-row" data-act="remoteCheckUpdate" style="cursor:pointer">
           <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">🔄</span>
           <div class="setting-label">检查更新
-            <div class="setting-desc">当前版本 <span id="aboutVersion">2026.12.23.3</span> · 连网检查新版本</div>
+            <div class="setting-desc">当前版本 <span id="aboutVersion">2026.12.23.4</span> · 连网检查新版本</div>
           </div>
           <span style="flex-shrink:0; color:var(--text-light); font-size:var(--fs-title); line-height:1">›</span>
         </div>
@@ -15957,18 +15957,18 @@ body.dark-mode .star-path .sp-streak { background: var(--dk-legend-well); }
 
 <!--pnid:2nsmGZF8stzvXPLWQ4SSGW--><!-- 新增计划 -->
 <div class="modal-overlay" id="addTodoModal">
-  <div class="modal ats-sheet" role="dialog" aria-modal="true" aria-label="新建计划" data-tab="base">
+  <div class="modal ats-sheet" role="dialog" aria-modal="true" aria-label="新建计划" data-tab="all">
     <div class="ats-nav modal-buttons">
       <button type="button" class="ats-nav-cancel" data-act="closeModal" data-act-args='["addTodoModal"]'>取消</button>
       <h3 class="ats-nav-title">新建计划</h3>
       <button type="button" class="ats-nav-done" data-act="confirmAddTodo">确定</button>
     </div>
-    <!-- 页签：不用一路滑到底；「全部」铺开看所有内容，「基础 / 时间 / 属性」只看一类 -->
+    <!-- 页签：默认「全部」铺开看所有内容；「基础 / 属性 / 时间」只看一类 -->
     <div class="ats-tabs" role="tablist" aria-label="新建计划分类">
-      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="all" data-act="addTodoTab" data-act-args='["all"]'>全部</button>
-      <button type="button" class="ats-tab on" role="tab" aria-selected="true" data-tab-key="base" data-act="addTodoTab" data-act-args='["base"]'>基础</button>
-      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="time" data-act="addTodoTab" data-act-args='["time"]'>时间</button>
+      <button type="button" class="ats-tab on" role="tab" aria-selected="true" data-tab-key="all" data-act="addTodoTab" data-act-args='["all"]'>全部</button>
+      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="base" data-act="addTodoTab" data-act-args='["base"]'>基础</button>
       <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="more" data-act="addTodoTab" data-act-args='["more"]'>属性</button>
+      <button type="button" class="ats-tab" role="tab" aria-selected="false" data-tab-key="time" data-act="addTodoTab" data-act-args='["time"]'>时间</button>
     </div>
     <div class="ats-body">
 
