@@ -7,7 +7,7 @@
  * 症状：情绪汇总要另开一个 tab · 没填的日子被补 0 拉低均值 · 空数据显示 0 / NaN / --%
  * 归位：不新增 tab（📊 分析 二级导航原样），扩的是 #moodBox 里原来的「身心状态趋势」
  * 口径：**没填的日子留空，不补 0**；只用已经填过的东西，不多加一项
- * 函数索引（TOC）：moodPickerToggle/moodPickYearShift/moodPickMonth/moodPickToday/moodStreakDays/moodMonthKey/moodDayList/moodOfDate/moodAggMonth/moodSeriesDays/moodChartSvg/moodYearRows（+8 更多）
+ * 函数索引（TOC）：moodPickerToggle/moodPickYearShift/moodPickMonth/moodPickToday/moodStreakDays/moodMonthKey/moodDayList/moodOfDate/moodAggMonth/moodSeriesDays/moodChartSvg/moodYearRows（+7 更多）
  * ============================================================ */
 
 /* 面板当前看的月份偏移：0 = 本月，-1 = 上月。只改这一处状态，渲染一律从它推。 */
@@ -371,11 +371,6 @@ function moodFindings(ym, agg) {
   return out;
 }
 
-/* 月份切换（‹ 上月 / 下月 › / 回到本月）：只改偏移 + 重画面板 */
-function moodShiftMonth(delta) {
-  moodMonthOffset = Number(delta) || 0;
-  renderMoodPanel();
-}
 /* 空态里的入口：跳日记页（不新造跳转，复用 switchView + switchLogTab） */
 function moodGoDiary() {
   if (typeof switchView === 'function') switchView('log');

@@ -33,7 +33,7 @@
  *     `_todoSig` / `SUB_CB_SVG` 外**全部自包含**。
  *   · 回退方式：把本文件内容按段粘回 01e（第一段插在 `_subValSafe` 处、第二段插在
  *     `renderTodos` 处），并删掉 src/manifest.json 里本文件那一行。
- * 函数索引（TOC）：_todoSplit/_todoViewGroups/_subValSafe/removeNewTodoSubRow/addNewTodoSubRow/collectNewTodoSubs/_readAddTodoDraft/_applyAddTodoDraft/renderAddTodoExtraChips/syncAddBlockInputs/syncAddBlockGhost/onAddBlockInputChange（+102 更多）
+ * 函数索引（TOC）：_todoSplit/_todoViewGroups/_subValSafe/removeNewTodoSubRow/addNewTodoSubRow/collectNewTodoSubs/_readAddTodoDraft/_applyAddTodoDraft/renderAddTodoExtraChips/syncAddBlockInputs/syncAddBlockGhost/onAddBlockInputChange（+100 更多）
  * ============================================================ */
 
 /* 周计划：列表当前跟着哪一天渲染（与 01eA 的网格锚定日期同一值）。
@@ -2846,29 +2846,6 @@ function scheduleTodoAutoSave(id) {
  * 唯一实现，两个入口（新建弹窗 / 计划编辑面板）都走这里。
  * 注意：番茄数以**输入框当前值**为准，空 = 0。这里绝不能回落到
  * t.pomodoros——那样用户把番茄数清空后，结束框会赖在不可编辑状态。 */
-/* 用户动了「预计结束」这一栏 → 转为**手动态**：此后改番茄数 / 改提醒时间都不再覆盖它。
-   清空则交还自动态（重新由番茄数推算）。 */
-function markEstEndManual(el) {
-  if (!el) return;
-  if (String(el.value || '').trim() === '') delete el.dataset.userSet;
-  else el.dataset.userSet = '1';
-}
-/* 手改「预计结束」→ 反算「预计番茄数」（todoPomosForMinutes，与日程表点两格预填同一口径）。
-   用户要的：结束时间改了，预计番茄数跟着变 —— 两边是一个账，不能一个动了另一个还挂着旧值。
-   前置条件不成立（没填开始 / 结束不晚于开始 / 值非法）→ 直接不算，番茄数原样保留；
-   时长排不下半个番茄（反算得 0）→ 清空番茄数：没有番茄数就不该再挂着结束时间的账，
-   与「清空结束框交还自动态」互为镜像，保证两栏始终是一个账。 */
-function syncPomoFromEstEnd(rmEl, eeEl, pomoEl) {
-  if (!rmEl || !eeEl || !pomoEl) return;
-  const s = normDT(rmEl.value), e = normDT(eeEl.value);
-  if (!s || !e) return;
-  const sd = parseLocalDT(s), ed = parseLocalDT(e);
-  if (!sd || !ed) return;
-  const diff = (ed.getTime() - sd.getTime()) / 60000;
-  if (!(diff > 0)) return;
-  const p = todoPomosForMinutes(diff, appData.settings);
-  pomoEl.value = p > 0 ? String(p) : '';
-}
 function forceSaveTodoDetail(id, skipRender) {
   if (todoAutoSaveTimers[id]) {
     clearTimeout(todoAutoSaveTimers[id]);

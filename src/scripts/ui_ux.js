@@ -2,7 +2,7 @@
 /* ============================================================
  * 01e4 · 极简/快捷面板/难度档与滑动手势 ｜症状：极简模式不生效 · 快捷面板打不开 · 划动没反应
  * 由 engine_ui.js 按渲染域拆出（可回退：本文件整段随 slot1 files 还原）
- * 函数索引（TOC）：toggleMinimalMode/applyMinimalMode/toggleQuickPanel/closeQuickPanel/quickGoImmersive/refreshQuickPanel/renderDurationSuggestion/syncDifficultyWithDuration/getEasyModeEffectiveDuration/renderDifficultyPicker/setDifficulty/showRestFact（+9 更多）
+ * 函数索引（TOC）：toggleMinimalMode/applyMinimalMode/toggleQuickPanel/closeQuickPanel/quickGoImmersive/refreshQuickPanel/renderDurationSuggestion/syncDifficultyWithDuration/getEasyModeEffectiveDuration/renderDifficultyPicker/setDifficulty/showRestFact（+8 更多）
  * ============================================================ */
 
 /* ============================================================
@@ -235,8 +235,6 @@ function showBreakEndRitual() {
   const msg = ENCOURAGE_POOL[Math.floor(Math.random() * ENCOURAGE_POOL.length)];
   showToast(msg, true);
 }
-/* 统计页顶部那颗「🥇 排行榜」按钮：界面已搬到段位页，这颗先留着给后续新用途 */
-function leaderboardNavReserved() { showToast('这个入口先留着，新功能马上接上'); }
 /* 段位页头「🥇 排行榜」（历史旁边）：弹窗看对手排行 */
 function openLeaderboardModal() {
   renderLeaderboard();

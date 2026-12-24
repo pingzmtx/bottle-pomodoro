@@ -14,7 +14,7 @@
    ⑤ 休息时保持屏幕常亮开关（锁屏/熄屏不截断休息倒计时）。
    ⑥ 自动跟随系统深色（prefers-color-scheme，可与手动蓝调模式共存）。
    ⑦ 记录 CSV 导出（Excel/WPS 可直接打开）。
- * 函数索引（TOC）：enhGet/_ensure2/_save/_el/_num/_recs/todayPomos/_goal/_fmtClock/updateTitle/ensureGoalChip/refreshGoalChip（+25 更多）
+ * 函数索引（TOC）：enhGet/_ensure2/_save/_el/_num/_recs/todayPomos/_goal/_fmtClock/updateTitle/ensureGoalChip/refreshGoalChip（+24 更多）
    ════════════════════════════════════════════════════════════════════ */
 (function () {
   let _orig2 = {};
@@ -154,12 +154,6 @@
   /* 今日专注目标视图：计划页二级页签「🎯 目标」内（v5.7.6：目标改为计划页第 3 个页签，目标数直接输入） */
   function ensureGoalCard() {
     return !!_el('planGoalView');
-  }
-  function _fmtGoalStatus(g, cur, done) {
-    if (g <= 0) return '今天不限量';
-    return done
-      ? '今天的目标达成'
-      : '还差 ' + _fmtPomo(Math.max(0, g - cur)) + ' 个';
   }
   /* 这一段只讲一件事：今天做了几个 / 目标几个。
      改前它把「今日完成 0」「每日目标 8 个🍅」「还差 8 个达成今日目标」

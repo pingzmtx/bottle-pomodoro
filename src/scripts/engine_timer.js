@@ -18,7 +18,7 @@
  *   - 番茄掉落动效与通知：showTomatoDropAnimation / notify / WakeLock 保持亮屏（playSound 定义在 04-ui.js，本模块只负责调用）
  *   - 沉浸式专注：开始专注抽角色卡入口（startPomodoro 拆分）、短休触发章节过渡页、冒险期抑制长休
  *   - 白帽游戏化：心流推荐时长应用 / 疲劳检测提示 / 可变休息时长 / 休息冷知识 / 结束仪式鼓励语
- * 函数索引（TOC）：__replaceApplyTimerModeUI/toggleTimer/strategyOfFreeType/timerStrategy/isFreeMode/toggleFreeMode/switchTimerMode/applyTimerModeUI/resolveFreeLink/refillTimerInputs/toggleFreeTimer/finishFreeTimer（+97 更多）
+ * 函数索引（TOC）：__replaceApplyTimerModeUI/toggleTimer/strategyOfFreeType/timerStrategy/isFreeMode/toggleFreeMode/switchTimerMode/applyTimerModeUI/resolveFreeLink/refillTimerInputs/toggleFreeTimer/finishFreeTimer（+96 更多）
  * ============================================================ */
 
 /* 跨模块函数替换的唯一入口（01g 用它包一层同步 UI） */
@@ -2889,41 +2889,31 @@ function notifyCancel(kind) {
     .catch(function () { /* 不支持就作罢，不影响主流程 */ });
 }
 
-
 /* __replace_startPomodoro__ */
-/* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
-function __replace_startPomodoro(fn) { startPomodoro = fn; }
-
 
 /* __replace_startPomodoroCore__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_startPomodoroCore(fn) { startPomodoroCore = fn; }
 
-
 /* __replace_onTimerComplete__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_onTimerComplete(fn) { onTimerComplete = fn; }
-
 
 /* __replace_interruptPomodoro__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_interruptPomodoro(fn) { interruptPomodoro = fn; }
 
-
 /* __replace_finishPomodoro__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_finishPomodoro(fn) { finishPomodoro = fn; }
-
 
 /* __replace_resetToIdle__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_resetToIdle(fn) { resetToIdle = fn; }
 
-
 /* __replace_startBreak__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_startBreak(fn) { startBreak = fn; }
-
 
 /* __replace_updateTimerDisplay__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */

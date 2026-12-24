@@ -12,7 +12,7 @@
 
 - **产品**：「瓶子专注」——番茄钟（Pomodoro）+ 游戏化专注管理；网页版 PWA 与 Android 壳共用同一套 `src/`。
 - **技术栈**：原生 HTML / CSS / JS（ES 模块），无框架、无后端、无外部 CDN；数据存本地（IndexedDB 主存 + localStorage 镜像）。
-- **源码规模**：`src/scripts/` 121 个 JS 文件（约 8.1 万行）、`src/template/` 29 个 HTML/CSS/字体片段（+ `_order.json`）；`src/template.html` 是片段拼出的**产物**。
+- **源码规模**：`src/scripts/` 121 个 JS 文件（约 8.2 万行）、`src/template/` 29 个 HTML/CSS/字体片段（+ `_order.json`）；`src/template.html` 是片段拼出的**产物**。
 - **构建产物**：`public/`（35 个文件）→ `tools/promote.py --apply` 同步到仓库根目录，GitHub Pages 直接发布根目录。
 - **Android**：Gradle 工程 `:app:syncWeb` 把 `public/` 打进 `assets/web/`，`:app:assembleRelease` 出 APK；App 内检查更新读取线上 `update.json`。
 
@@ -197,7 +197,7 @@ loadData()（IndexedDB 主存 → localStorage 镜像 → 默认值/迁移）
 
 ## 7. 发版链路（网页 + Android + 远程更新）
 
-- **版本号**：日期制 `YYYY.MM.DD.N`（当前 `2026.12.23.1` / versionCode `143`）。
+- **版本号**：日期制 `YYYY.MM.DD.N`（当前 `2026.12.24.1` / versionCode `147`）。
 - **四处同步**：`src/scripts/ui_remote_update.js`（`APP_RELEASE_VERSION`）、`src/template/25_view_settings.html`（`#aboutVersion`）、`update.json`（`versionCode`/`versionName`/`apkUrl`/`releaseUrl`/`changelog`/`announcements`）、安卓 `app/build.gradle.kts`（`versionCode`/`versionName`）。
 - **网页**：`python3 tools/build.py` → `python3 tools/promote.py --apply` → `verify.py --fast` → 推送 `main` → Pages 自动重建。
 - **Android**：同步 `public/` 到安卓工程 web 源 → `gradle :app:syncWeb --offline` → `gradle :app:assembleRelease --offline` → 复制/重命名 APK。
@@ -229,5 +229,5 @@ python3 tools/run_smoke.py --affected
 ```
 
 - 验证链段清单以 `AGENTS.md` 中由 `tools/gen_verify_chain.py` 生成的列表为准（当前 41 段）。
-- 当前快照（2026-12-24，`docs/FACTS.md`）：121 源文件 / 3050 顶层函数 / 138 条冒烟注册用例 / 1109 条 unit 断言 / 7 条 e2e / 空 catch 9 / 最大源文件 `pure_core.js` 3856 行 / `public/` 未压缩约 7.08 MB。
+- 当前快照（2026-12-24，`docs/FACTS.md`）：121 源文件 / 3008 顶层函数 / 138 条冒烟注册用例 / 1109 条 unit 断言 / 7 条 e2e / 空 catch 9 / 最大源文件 `pure_core.js` 3842 行 / `public/` 未压缩约 7.06 MB。
 - 专项工具：`tools/w6_layer.py`（分层）、`w6_toc.py`（函数索引）、`w6_size.py`（行数）、`dep_report.py`（影响面）、`id_audit.py`（DOM id）、`check_theme_tokens.py` / `check_css_tokens.py`（令牌）、`rs_viewport.py`（视口走查）、`bench.py`（性能）、`session_audit.py`（长会话）等，详见 `AGENTS.md` §2.9 命令表。

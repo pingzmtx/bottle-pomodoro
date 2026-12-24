@@ -7,7 +7,6 @@
  * 函数索引（TOC）：lifePhaseById/lifePhaseOfGoal/lifePhaseActiveOf/lifePhaseToday/lifePhaseNoOf/lifePhaseUnitOf/lifePhaseRefresh/lifePhaseArmUndo/lifePhaseUndoNow/openLifePhaseModal/closeLifePhaseModal/_phShell（+26 更多）
  * ============================================================ */
 const LIFE_UNDO_MS = 12000;
-const LIFE_PHASE_WEEK_CN = ['', '一', '二', '三', '四', '五', '六', '日'];
 
 /* sheet 的上层状态（不进 appData）：当前三态与被编辑的草稿 */
 let _phUi = null;

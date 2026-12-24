@@ -3,13 +3,14 @@ tools 文件夹 · 说明（人和 AI 都看这份）
 这是"后台工具箱"，分两类：
 
 【🤖 给 AI 用的命令行工具】—— 人类不用碰，AI 读 AGENTS.md 就会用
-  build.py          合并器：把 上一级 src/ 源码 合成出 index.html 成品
+  build.py          构建器：把 src/ 模板与脚本合成 public/（index.html + assets/*.js|css + sw.js）
                     用法：python3 tools/build.py --lint（自检）
-                          python3 tools/build.py （合并）
-                          python3 tools/build.py --check（核对一致）
-  run_smoke.py      体检员：改完代码跑一遍，99 项自动检查 + 0 JS 异常，全绿才叫完成
-                    用法：python3 tools/run_smoke.py
-  tests/unit_pure.js 纯函数小测试（21 项），build 的 --lint 与它配套
+                          python3 tools/build.py （构建）
+                          python3 tools/build.py --check（核对与 src/ 逐字节一致）
+  run_smoke.py      体检员：138 条冒烟用例 + 0 JS 异常，全绿才叫完成
+                    用法：python3 tools/run_smoke.py --affected（按改动选测，日常）
+                          python3 tools/run_smoke.py（全量）
+  tests/unit_pure.js 纯函数单测（1109 条断言），build 的 --lint 与它配套
                     用法：node tools/tests/unit_pure.js
   bench.py          性能测试脚本（基本闲置，保留备用）
 

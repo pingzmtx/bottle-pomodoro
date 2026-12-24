@@ -843,7 +843,6 @@ function lifeGoalCardHtml(g, ctx, TF) {
       JSON.stringify([g.id]) + '\' data-stop="1">↻ 再来一次</button>';
   }
 
-
   /* 100% 了还叫「在做」，是这套系统里最伤人的一处 ———
      用户明明做完了，页面还在问「你要不要继续」，而弹窗里又没有「达成」这个选项。
      这里就地给一步到位：按钮只在真的满格时出现，不常驻，不制造噪音。 */
@@ -1332,10 +1331,6 @@ function saveLifeGoal() {
   showToast(isNew ? '已加上' : '已保存');
 }
 
-/* ---------- 删除（5 秒撤销，不做确认弹窗）----------
-   确认弹窗会被无脑点掉（「确定」就在手指下面），而删一个填了三个月复盘的目标
-   是不可逆的。改成先摘出来、延迟落盘，5 秒内可点回。 */
-let _lifeGoalUndoTimer = null;
 function deleteLifeGoal(id) {
   const list = lifeGoalsOf();
   const idx = list.findIndex(function (g) { return g && idEq(g.id, id); });
@@ -1425,7 +1420,6 @@ function undoDeleteLifeGoal() {
   showToast('已恢复');
 }
 
-
 /* ---------- 任务侧的「服务于哪个目标」选择器 ----------
    一行 chips，不是下拉：四象限、标签、番茄都是 chips，这里插一个 select
    会让同一块面板出现两种控件语言。
@@ -1466,7 +1460,6 @@ function setTodoLifeGoal(todoId, goalId) {
   if (typeof renderTodos === 'function') renderTodos();
   renderLifeGoals();
 }
-
 
 /* ---------- 卡片上直接勾里程碑 ----------
    数据只改 done/doneAt 两个字段，进度由 00b 现算，不缓存。 */
@@ -1628,11 +1621,6 @@ function settleLifeGoal(id, status) {
 
 function markLifeGoalDone(id) { settleLifeGoal(id, 'achieved'); }
 function dropLifeGoal(id) { settleLifeGoal(id, 'dropped'); }
-
-/* ---------- 分类（领域）管理 ----------
-   默认给四个方向，但不写死：目标体系是「人生」的，用户的分类不会和预设一致。
-   编辑方式是最小的那种 —— 一行一个输入框，改完即存，不搞拖排序（四个分类用不上）。 */
-const LIFE_AREA_EMOJI_HINT = '💪🚀❤️🌱🎯💰📚🏃🎨🧘🏠🌍';
 
 function openLifeAreaManager() {
   ensureLifeAreas();

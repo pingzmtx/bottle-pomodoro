@@ -4,7 +4,7 @@
  * 职责：补记弹窗的时间/计划/子任务选项、保存、自动保存提示
  * 症状：补记保存不了 · 时间选不了 · 关联计划下拉是空的
  * 归位：2026-11-14 由 engine_ui.js 按域拆出（拆分前同一文件，行为未变）
- * 函数索引（TOC）：fillAddRecordTimeOptions/updateAddRecordEnd/openAddRecordModal/fillAddRecordPlanOptions/onAddRecordPlanChange/fillAddRecordSubOptions/findTodoByIdStr/saveAddRecord/showAutoSaveHint/ensureDiary/cleanupEmptyDiaries/renderDiary（+22 更多）
+ * 函数索引（TOC）：fillAddRecordTimeOptions/updateAddRecordEnd/openAddRecordModal/fillAddRecordPlanOptions/onAddRecordPlanChange/fillAddRecordSubOptions/findTodoByIdStr/saveAddRecord/showAutoSaveHint/ensureDiary/cleanupEmptyDiaries/renderDiary（+21 更多）
  * ============================================================ */
 
 function fillAddRecordTimeOptions(now) {
@@ -265,16 +265,6 @@ function diaryAutoGrowAll(prefix, date) {
   ['plan', 'rp', 'rs', 'ri', 'ro'].forEach(function (k) {
     diaryAutoGrow(document.getElementById(prefix + '_' + k + '_' + date));
   });
-}
-/* 日记里的小折叠（「其他记录」/「今日反馈」）：只切 display，**不重画整页** ——
-   textarea 的值此刻还在 DOM 上、没同步进 state，重画会把用户刚打的字丢掉。 */
-function toggleDiaryFoldHead(head) {
-  const body = head.nextElementSibling;
-  if (!body) return;
-  const open = body.style.display === 'none';
-  body.style.display = open ? 'block' : 'none';
-  head.classList.toggle('open', open);
-  if (open) diaryAutoGrowAll('single', currentDiaryDate);
 }
 function initDiaryGrids(prefix, date) {
   const fq = document.getElementById(prefix + '_fq_' + date + '_grid');
@@ -656,7 +646,7 @@ function renderTimerBadge() {
   if (bestState === 'carry') stateHtml = '<div class="tb-state" style="color: var(--yellow-ink)">⏩ 延续中</div>';
   else if (nextBadge) stateHtml = '<div class="tb-state" style="color: var(--green-ink)">✅ 本周达成</div>';
   else stateHtml = '<div class="tb-state" style="color: var(--green-ink)">👑 本周最高</div>';
-  el.innerHTML = `<div class="tb-icon">${bestBadge.icon}</div><div class="tb-name" style="color:${bestBadge.color};">${bestBadge.name}</div>${stateHtml}`;
+  el.innerHTML = `<div class="tb-icon">${escapeHtml(bestBadge.icon)}</div><div class="tb-name" style="color:${escapeHtml(bestBadge.color)};">${escapeHtml(bestBadge.name)}</div>${stateHtml}`;
   updateHonorEffects();
 }
 /* 段数规则折叠：展开/收起规则与冲段说明（全局状态，重渲染后恢复） */

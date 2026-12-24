@@ -3,7 +3,7 @@
 /* 拆分原因：单文件规模红线（tools/w6_size.py，>6000 行 FAIL）。
  * 本文件承载「习惯」这一完整域：新增/打卡/热力图/阶段徽标/分类文件夹/详情弹窗/ ｜症状：习惯打卡不上 · 习惯热力图不显示
  * 归档/删除。与 01e 的其余域无共享私有状态，只依赖 appData / saveData / showModal /
- * 函数索引（TOC）：addHabit/toggleHabit/habitHeatmapHtml/habitDueToday/habitStatsLine/habitStageBadge/habitRepeatBadge/habitRepeatLabelCompact/habitSubLineHtml/_habitRowHtml/habitCatColor/toggleHabitOffSection（+67 更多）
+ * 函数索引（TOC）：addHabit/toggleHabit/habitHeatmapHtml/habitDueToday/habitStatsLine/habitStageBadge/habitRepeatBadge/habitRepeatLabelCompact/habitSubLineHtml/_habitRowHtml/habitCatColor/toggleHabitOffSection（+63 更多）
  * renderHabits 等全局入口，故可整块外移。
  *
  * ★ 2026-10-30 习惯「节奏」升级（三件事，全在本文件 + 00_pure_core 的习惯段）：
@@ -1018,8 +1018,6 @@ function deleteHabit(id) {
  *   不另造一套「计划页版打卡」—— 两套判定迟早对不上。
  * ★ 这里同样要过 habitDueToday：今天不用做的习惯不进 dock，
  *   否则 dock 会变成「把 20 个习惯全摊在计划页上」，比没有更吵。 */
-var _HABIT_CB_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect class="cb-shape" x="2.5" y="2.5" width="19" height="19" rx="6"/><polyline class="cb-check" points="6,12 10.5,16.5 18,8"/></svg>';
-var _HABIT_ARROW_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 function planHabitDockOpen() {
   return !!(appData.settings && appData.settings.planHabitDockOpen);
 }
@@ -1190,31 +1188,6 @@ function addHabitSubQuick(habitId, text, date, time) {
   renderHabits();   /* 习惯页 + 计划页 dock 一起刷新 */
   showToast('✓ 加了一步：' + t);
   return true;
-}
-/* 清空某一步的旧到期日（2026-11-06：日期字段已废弃，只保留这个函数做老数据迁移）。
-   子计划不再有「哪天做」的概念 —— 没勾就一直留在清单上。 */
-function setHabitSubDate(habitId, subId, val) {
-  const h = appData.habits.find(function (x) { return idEq(x.id, habitId); });
-  if (!h) return;
-  const sub = _habitSubById(h, subId);
-  if (!sub) return;
-  sub.date = normHabitSubDate(val);
-  touchParentOfSub(h, subId);
-  saveData();
-  renderHabits();
-  openHabitDetail(h.id);
-}
-/* 详情里改某一步的「几点」（可留空 = 不限时间） */
-function setHabitSubTime(habitId, subId, val) {
-  const h = appData.habits.find(function (x) { return idEq(x.id, habitId); });
-  if (!h) return;
-  const sub = _habitSubById(h, subId);
-  if (!sub) return;
-  sub.time = normHabitSubTime(val);
-  touchParentOfSub(h, subId);
-  saveData();
-  renderHabits();
-  openHabitDetail(h.id);
 }
 /* ---------- 习惯自己的排期（几点做）：长在习惯卡上，和计划卡同一行控件 ----------
  * 用户原话两轮，方向只有一个：
@@ -1473,9 +1446,6 @@ function habitSubDetailHtml(h, today) {
   }
   return html + _hsubFormHtml(h) + '</div>';
 }
-/* 子计划不挂排期（2026-11-06）。下面两个函数只为兼容旧调用点保留，不再有界面入口。 */
-var _hsubSched = null;
-function toggleHabitSubSched(habitId, subId) { openHabitDetail(habitId); }
 /* ---------- 详情里的「添加子计划」：照计划卡的 .tf-sub-add 抄 ----------
  * 计划卡里「添加子任务」就是常驻的一行输入框 + ＋添加，没有「先点开表单」这一步，
  * 这里也不设。草稿只存文字（排期不在这里填，加好后点那一步的名字改）。 */
@@ -1531,7 +1501,6 @@ function delHabitSub(habitId, subId) {
  * 和节奏控件同一套心智（弹窗里改了没保存 = 没改）。 */
 var _habitDraftSubs = [];
 var _habitDraftSched = -1; /* 旧字段，保留只为兼容 __set 桥；子计划已无排期控件 */
-function habitSubDraftSched(i) { renderHabitSubDraftBox(); }
 function habitSubDraftSet(i, field, val) {
   const s = _habitDraftSubs[i];
   if (!s) return;

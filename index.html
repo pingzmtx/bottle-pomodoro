@@ -1595,7 +1595,7 @@
         <div class="setting-row" data-act="remoteCheckUpdate" style="cursor:pointer">
           <span style="flex-shrink:0; align-self:flex-start; width:22px; text-align:center; font-size:var(--fs-sub); line-height:1.5">🔄</span>
           <div class="setting-label">检查更新
-            <div class="setting-desc">当前版本 <span id="aboutVersion">2026.12.23.4</span> · 连网检查新版本</div>
+            <div class="setting-desc">当前版本 <span id="aboutVersion">2026.12.24.1</span> · 连网检查新版本</div>
           </div>
           <span style="flex-shrink:0; color:var(--text-light); font-size:var(--fs-title); line-height:1">›</span>
         </div>
@@ -2704,7 +2704,7 @@
         </label>
         <label class="ats-row">
           <span class="ats-k">提醒</span>
-          <input id="addTodoRemind" class="ats-dt" type="datetime-local" title="到点响一声；和排期没有关系，不填就不响" oninput="addTodoExtRemindChanged()">
+          <input id="addTodoRemind" class="ats-dt" type="datetime-local" title="到点响一声；和排期没有关系，不填就不响" data-input="addTodoExtRemindChanged">
         </label>
         <div class="ats-row ats-row--block">
           <span class="ats-k">重复</span>
@@ -2721,7 +2721,7 @@
           <span class="ats-check-txt"><b>写进系统日历</b><i>保存后把这段排期 / 提醒写进手机日历</i></span>
         </label>
         <label class="ats-check-row">
-          <input id="addTodoAlarmOn" type="checkbox" onchange="addTodoExtOnChange()">
+          <input id="addTodoAlarmOn" type="checkbox" data-change="addTodoExtOnChange">
           <span class="ats-check-box">⏰</span>
           <span class="ats-check-txt"><b>保存后加到手机闹钟</b><i>默认带出提醒时间 + 排期开始，也可以自己加、加多个</i></span>
         </label>

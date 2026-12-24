@@ -4,7 +4,7 @@
 > 网页版（PWA）与 Android 版共用同一套前端源码。
 
 - 线上地址：https://pingzmtx.github.io/bottle-pomodoro/
-- 最新安装包：GitHub Releases（当前 **2026.12.23.1** / versionCode **143**）
+- 最新安装包：GitHub Releases（当前 **2026.12.24.1** / versionCode **147**）
 - 当前形态：**原生 HTML/CSS/JS 的 ES 模块应用**（无框架、无构建依赖、无外部 CDN），不是单文件页面
 
 ---
@@ -87,7 +87,7 @@ public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<
 仓库根目录（GitHub Pages 直接发布这一层）
 ```
 
-- **源码事实**（`docs/FACTS.md` 自动生成，2026-12-24 快照）：**121** 个 JS 源文件、**3050** 个顶层函数、**138** 条冒烟注册用例、**1109** 条纯函数单测断言、**41** 段验证链（加 `--e2e` 为 44 段）、**7** 条 e2e 动线、`public/` 未压缩约 **7.08 MB**、最大源文件 `pure_core.js`（3856 行）。
+- **源码事实**（`docs/FACTS.md` 自动生成，2026-12-24 快照）：**121** 个 JS 源文件、**3008** 个顶层函数、**138** 条冒烟注册用例、**1109** 条纯函数单测断言、**41** 段验证链（加 `--e2e` 为 44 段）、**7** 条 e2e 动线、`public/` 未压缩约 **7.06 MB**、最大源文件 `pure_core.js`（3842 行）。
 - **Android**：Gradle 工程用 `:app:syncWeb` 同步 `public/`，`:app:assembleRelease` 打包；App 内「检查更新 / 更新公告」读取线上 `update.json`。
 - **版本号**：**日期制** `YYYY.MM.DD.N`（`2026.12.23.1` = 2026-12-23 的第 1 个版本），发版时四处同步（详见 `如何构建与验证.md`）。
 

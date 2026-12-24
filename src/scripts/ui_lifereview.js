@@ -14,7 +14,7 @@
  * 只做月 / 年两种节奏：周复盘一年 52 次，必然变成新负担；
  * 季度由 01eF 的检查点承担，不重复设一套。
  *
- * 函数索引（TOC）：rvReviews/rvAreaOf/rvCtx/openLifeReview/closeLifeReview/rvDraftHasContent/rvKissEditHtml/rvKissHtml/rvGrowOne/rvBindGrow/_rvExtraScreens/_rvTotal（+40 更多）
+ * 函数索引（TOC）：rvReviews/rvAreaOf/rvCtx/openLifeReview/closeLifeReview/rvDraftHasContent/rvKissEditHtml/rvKissHtml/rvGrowOne/rvBindGrow/_rvExtraScreens/_rvTotal（+39 更多）
  *   rvStart/rvSetStep/rvSetField/rvPickPeriod/rvPrev/rvNext/rvSave/rvOpenView/rvDelete
  * ============================================================ */
 
@@ -619,21 +619,6 @@ function rvMonthHtml(m) {
     h += '</div>';
   }
   h += rvKissHtml(m);
-  return h;
-}
-
-/* 年复盘顶部：年初写下的关键词。
-   没有就整块不出现（空着比画一个「没写」的框好）。 */
-function rvYearStartHtml(period) {
-  const y = String(period || '').slice(0, 4);
-  if (!/^\d{4}$/.test(y)) return '';
-  const theme = ((appData.lifeYearTheme || {})[y] || '').trim();
-  if (!theme) return '';
-  let h = '<div class="rv-start">';
-  h += '<div class="rv-start-r"><span class="rv-start-k">今年的关键词</span>'
-    + '<span class="rv-start-v">' + escapeHtml(theme) + '</span></div>';
-  h += '<div class="rv-start-t">年初写的。想改就回年计划改 —— 这里只让你对着答卷看一眼。</div>';
-  h += '</div>';
   return h;
 }
 

@@ -3,7 +3,7 @@
  * 从目标卡「全程 N 天 ›」或「⋯」进来：阶段概览 + 每天做什么（点某天原地展开），
  * 不再「详情 → 训练弹层 → 日详情」套三层。进度/派生量全走 goal_phases 的纯函数。
  * 支持查看任意阶段（阶段切换条）、继续停下的阶段、复训已完成阶段；失败/停下的阶段给处理入口。
- * 函数索引（TOC）：_phPageCur/_phPageShown/_phPageFocus/openLifePhasePage/closeLifePhasePage/_phpNextLine/_phpDayRow/_phpStatusText/renderLifePhasePage/lifePhasePageDay/lifePhasePageSelect/lifePhasePageManage（+11 更多）
+ * 函数索引（TOC）：_phPageCur/_phPageShown/_phPageFocus/openLifePhasePage/closeLifePhasePage/_phpNextLine/_phpDayRow/_phpStatusText/renderLifePhasePage/lifePhasePageDay/lifePhasePageSelect/lifePhasePageManage（+9 更多）
  * ============================================================ */
 let _phPage = null;
 
@@ -346,16 +346,6 @@ function lifePhasePageSwitch(phaseId, restart) {
     _phPageFocus(lifePhaseById(phaseId));
     renderLifePhasePage();
   }
-}
-function lifePhasePageReopen() {
-  const p = _phPageShown();
-  if (p && typeof lifePhaseResume === 'function') lifePhaseResume(p.id);
-  renderLifePhasePage();
-}
-function lifePhasePageRestart() {
-  const p = _phPageShown();
-  if (!p) return;
-  lifePhasePageSwitch(p.id, 1);
 }
 function lifePhasePageActivate() {
   if (!_phPage) return;

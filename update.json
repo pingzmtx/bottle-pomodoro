@@ -1,15 +1,26 @@
 {
-  "versionCode": 146,
-  "versionName": "2026.12.23.4",
-  "apkUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/download/v2026.12.23.4/bottle-focus-2026.12.23.4.apk",
-  "releaseUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.23.4",
+  "versionCode": 147,
+  "versionName": "2026.12.24.1",
+  "apkUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/download/v2026.12.24.1/bottle-focus-2026.12.24.1.apk",
+  "releaseUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.24.1",
   "publishedAt": "2026-12-24",
   "changelog": [
-    "「＋ 新增计划」默认停在「全部」页签：一进来就能看到标题、备注、子任务、排期、提醒、属性等所有字段，和以前一样不用先点页签",
-    "页签顺序调整为「全部 / 基础 / 属性 / 时间」：属性（四象限、标签、人生目标、预计🍅）放到时间前面，更符合从易到难的填写顺序",
-    "「全部」仍可用，其他三个分类页签保持一键直达"
+    "全仓代码大扫除：清理 400+ 行已无引用的旧函数 / 常量（档案数据层 549→293 行、习惯旧兼容入口、旧撤销与统计辅助等），运行行为不变",
+    "安全修补：2 处 innerHTML 动态拼接补上转义（渐进解锁提示条、每周战标徽章），全仓「用户源 + 未转义」扫描归零",
+    "「＋ 新增计划」弹窗里最后 2 处内联事件改为 data-input / data-change 委托，继续收拢内联事件",
+    "文档与基线校准：README / AGENTS / 架构文档的版本与统计数字对齐当前事实；工具说明更新；单文件规模基线收紧 10 个文件",
+    "本次无界面变化，属于代码质量与安全维护，建议更新保持最新"
   ],
   "announcements": [
+    {
+      "id": "2026-12-24-code-cleanup",
+      "title": "代码大扫除与安全修补（无界面变化）",
+      "date": "2026-12-24",
+      "content": "这一版是做代码体检与清理，不改界面和功能：\n\n· 清理 400+ 行已无引用的旧代码，档案数据层从 549 行瘦身到 293 行；\n· 2 处 innerHTML 动态拼接补上转义，安全扫描里已没有「用户源未转义」的注入点；\n· 新增计划弹窗里剩余 2 处内联事件改为声明式委托；\n· README / AGENTS / 架构文档的版本与数字统一校准到当前事实。\n\n建议更新到这一版保持最新；行为与上一版完全一致。",
+      "link": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.24.1",
+      "linkText": "查看发布页",
+      "active": true
+    },
     {
       "id": "2026-12-24-add-todo-default-all",
       "title": "新建计划默认回到「全部」，属性挪到时间前面",

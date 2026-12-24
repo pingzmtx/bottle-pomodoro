@@ -242,7 +242,6 @@ function popDelta(p,dim,gran,rng){
 }
 function shortYMD(date){ return date.slice(2).replace(/-/g,'/'); }
 function tail(arr,n){ return arr.length>n?arr.slice(arr.length-n):arr; }
-const kindOf=p=>KINDS[p&&p.kind]||KINDS.measure;
 
 /* ---------- store：档案数据统一挂 appData 的 archive 域 ----------
  * 随「设置 → 总导出数据」一起导出/导入，也随多端同步对象块走；

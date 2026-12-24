@@ -376,7 +376,7 @@
         return;
       }
       let remain = Math.max(1, Math.ceil(nxt.at - totalPomos()));
-      bar.innerHTML = '🔒 再完成 <b>' + remain + '</b> 个🍅 → 解锁 ' + nxt.emoji + ' ' + nxt.name;
+      bar.innerHTML = '🔒 再完成 <b>' + remain + '</b> 个🍅 → 解锁 ' + escapeHtml(nxt.emoji) + ' ' + escapeHtml(nxt.name);
       bar.style.display = '';
       /* 专注中隐藏（零打扰） */
       try {

@@ -11,7 +11,7 @@
  * 新增纯函数优先放这里 + tests/unit_pure.js 补用例。
  * @see ARCHITECTURE-DECISIONS.md #2（番茄单一口径）#5（金币账本）#6（收益乘数链）#7（依赖方向单向）
  * ES5/ES6 保守语法（雷区：老浏览器）。
- * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+194 更多）
+ * 函数索引（TOC）：getTodayStr/todoEyesOff/coinTxTypeLabel/coinTxNewId/coinTxMake/coinLedgerSum/coinLedgerDiff/coinTxUndoable/coinLedgerTrim/coinDurBase/coinStreakMult/coinEarnFinal（+193 更多）
  * ============================================================ */
 function getTodayStr() {
   const d = new Date();
@@ -2545,20 +2545,6 @@ function todoDayPlanOn(t, dateStr) {
   const all = todoDayPlanNormAll(t);
   return all[ds] || [];
 }
-/* 这一天「几点该响」—— 单独排期过就按那天最早一段，否则按模板提醒。
-   ★ 不这么写会出现「今天改成 19:00，提醒却在 21:00 响」：排期一处、提醒另一处，
-     正是这一串 bug 的老毛病（同一个词两个出口）。 */
-function todoRemindOn(t, dateStr) {
-  if (!t) return '';
-  const ds = String(dateStr == null ? '' : dateStr).slice(0, 10);
-  if (ds) {
-    const ov = todoDayPlanOn(t, ds);
-    if (ov.length) return String(ov[0].start).replace('T', ' ');
-  }
-  const rm = normDT(t.remindAt);
-  if (!rm) return '';
-  return (ds && rm.slice(0, 10) !== ds) ? '' : rm;
-}
 /* 某一天生效的额外段（已清洗、已排序） */
 function todoExtraBlocksOn(t, dateStr) {
   const ds = String(dateStr == null ? '' : dateStr).slice(0, 10);
@@ -3363,7 +3349,6 @@ function newUid(prefix) {
  *   ③ 未知形状不合并：缺 uid 的远端记录直接丢弃（服务端不该产生这种数据，
  *      真出现了说明协议错位，宁可少一条也不要把脏数据灌进本地）。
  * ========================================================================= */
-
 
 /* 单条比较：'local' | 'remote' | 'same'
    local/remote 任一方缺失时，另一方直接胜（新增 / 删除后的残留）。

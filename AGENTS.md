@@ -8,7 +8,7 @@
 > `tools/build.py` 产出 `public/`（35 个文件：ES 模块 `assets/{app,base,core,engine}.js` + 事件委托），
 > `tools/promote.py --apply` 再把 `public/` 同步到仓库根（`index.html` / `assets/` / `sw.js`… = GitHub Pages 发布层）。
 > 单文件 `index.html` 已停用，只剩 `build.py --single` 现场生成的本地预览态。安卓宿主在 `bottle-android/`（当前发布工程，1.x / 64 个 Kotlin 文件）；
-> 仓库内 `android/` 只是早期 0.2.5 快照。**当前版本 2026.12.23.1（versionCode 143）**，数字以 `docs/FACTS.md`（`tools/docs_facts.py --write` 生成）为准。
+> 仓库内 `android/` 只是早期 0.2.5 快照。**当前版本 2026.12.24.1（versionCode 147）**，数字以 `docs/FACTS.md`（`tools/docs_facts.py --write` 生成）为准。
 > 分数基线：十维 ≈7.9/10 —— **自评口径，无来源文档**（《十维复检报告-v2.md》无实物，已登记于 `docs/README.md`；外部十维复评实测为 **7.5**）。
 > **本项目的一切改动都不允许让分数倒退**，但前提是基线本身被校准过——引用已失效的报告不算校准。
 
@@ -132,7 +132,7 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 | 新 UI 组件 | 走 `registerComponent()`（槽 8），组件自带样式/挂载/联动，不必为此开新文件 |
 | 新数据键/新设置项 | 跟随所属功能模块，别散落 |
 
-容量参考（prettier 后行数）：01e≈4.0k / 01d≈5.8k / 01f≈3.5k——那是拆分前的历史文件，现已按渲染域拆成多个子文件。**全仓最大源文件 3,856 行（`pure_core.js`，以 `docs/FACTS.md` 为准）**。历史大文件只允许小修，禁止再塞新玩法；独立模块文件若接近或超过 3000 行，应拆成"主文件 + 子文件"或按子功能另开文件并登记进同一槽的 files[] 或新槽——拆完必须回归全绿 + `--check` 逐字节一致。
+容量参考（prettier 后行数）：01e≈4.0k / 01d≈5.8k / 01f≈3.5k——那是拆分前的历史文件，现已按渲染域拆成多个子文件。**全仓最大源文件 3,842 行（`pure_core.js`，以 `docs/FACTS.md` 为准）**。历史大文件只允许小修，禁止再塞新玩法；独立模块文件若接近或超过 3000 行，应拆成"主文件 + 子文件"或按子功能另开文件并登记进同一槽的 files[] 或新槽——拆完必须回归全绿 + `--check` 逐字节一致。
 
 > 判断口诀：**这是"改旧"还是"加新"？加新 = 默认新文件。**系统本身不拦你（你拦得住自己才叫制度）。
 

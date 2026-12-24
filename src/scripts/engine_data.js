@@ -18,7 +18,7 @@
  *   - 数据健康：数值防御 sanitizeNumericSettings、sanitizeTreeData、runDataHealthCheck
  *   - 沉浸式专注：immersiveFocus 冒险存档字段与老数据兼容（剧本库/随机剧本已迁移至 06-immersive.js）
  *   - 白帽优化：极简模式/难度档位（档位=时长：简单10/中等25/沉浸式50/大师90分钟）/休息仪式/人机排行榜 的数据字段、词库池与 BOT 玩家配置
- * 函数索引（TOC）：__set__saveCtx/_dataScale/healAppArrays/bioListRef/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry（+72 更多）
+ * 函数索引（TOC）：__set__saveCtx/_dataScale/healAppArrays/bioListRef/sanitizeNumericSettings/volumeBonusShould/createDefaultAppData/createTimerState/idbGetDb/idbSet/idbGet/_w55Retry（+71 更多）
  * ============================================================ */
 
 const STORAGE_KEY = 'tomato_focus_v3'; const DIARY_TAG_DEFAULTS = ['#专注', '#日常', '#学习', '#运动', '#小确幸']; /* 日记标签库初始候选（日记页「＋ 标签」可管理） */
@@ -1454,15 +1454,6 @@ function mergeTombstones(a, b) {
   return out;
 }
 
-/* 记录被删后是否仍处于「墓碑」里（导入合并时用来挡住「已删又被带回来」）。 */
-function isTombstoned(uid) {
-  if (!uid || !Array.isArray(appData.tombstones)) return false;
-  for (var i = 0; i < appData.tombstones.length; i++) {
-    if (idEq(appData.tombstones[i] && appData.tombstones[i].uid, uid)) return true;
-  }
-  return false;
-}
-
 /* 撤销删除时摘掉墓碑：留着的话下一次同步合并会把刚恢复的记录当成已删清掉。 */
 function untombstone(uid) {
   if (!uid || !Array.isArray(appData.tombstones)) return false;
@@ -2868,31 +2859,25 @@ function removeImportedScript(id) {
   return true;
 }
 
-
 /* __replace_exportData__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_exportData(fn) { exportData = fn; }
-
 
 /* __replace_applyBackupData__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_applyBackupData(fn) { applyBackupData = fn; }
 
-
 /* __replace_restoreAutoBackup__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_restoreAutoBackup(fn) { restoreAutoBackup = fn; }
-
 
 /* __replace_importData__ */
 /* 跨模块替换入口：ESM 的 import 绑定只读，外部只能通过它换实现 */
 function __replace_importData(fn) { importData = fn; }
 
-
 /* __set_currentLogTab__ */
 /* 跨模块可变状态的唯一写入口（ESM 导入绑定只读；读走活绑定） */
 function __set_currentLogTab(v) { currentLogTab = v; }
-
 
 /* __set_audioCtx__ */
 /* 跨模块可变状态的唯一写入口（ESM 导入绑定只读，赋值会抛 TypeError） */
@@ -2902,11 +2887,9 @@ function __set_audioCtx(v) { audioCtx = v; }
 /* 跨模块可变状态的唯一写入口（ESM 导入绑定只读；读走活绑定） */
 function __set_currentDiaryDate(v) { currentDiaryDate = v; }
 
-
 /* __set_calendarYear__ */
 /* 跨模块可变状态的唯一写入口（ESM 导入绑定只读；读走活绑定） */
 function __set_calendarYear(v) { calendarYear = v; }
-
 
 /* __set_calendarMonth__ */
 /* 跨模块可变状态的唯一写入口（ESM 导入绑定只读；读走活绑定） */
