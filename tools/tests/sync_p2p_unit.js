@@ -165,6 +165,9 @@ const DEFAULT_FILES = [
      `POMO_DEFAULT_MINUTES`（浏览器里 pure_core 在更早的 core.js 里已加载）。 */
   'pure_core.js',
   'engine_data.js',
+  'engine_data_storage.js',
+  'engine_data_save.js',
+  'engine_data_backup.js',
   'sync.js',
   'sync_p2p.js',
   'sync_p2p_payload.js',
@@ -176,6 +179,11 @@ const DEFAULT_FILES = [
   'ui_diary_today.js',
   'ui_remind.js',
   'ui_todo.js',
+  'ui_todo_actions.js',
+  'ui_todo_render.js',
+  'ui_todo_row.js',
+  'ui_todo_focus.js',
+  'ui_todo_state.js',
   'ui_habit.js'
 ];
 

@@ -77,7 +77,7 @@
 **构建链**：
 
 ```
-src/scripts/*.js (121 个)  +  src/template/ 片段 (29 个)  +  src/manifest.json (9 个槽)
+src/scripts/*.js (140 个)  +  src/template/ 片段 (29 个)  +  src/manifest.json (9 个槽)
         │  python3 tools/build.py
         ▼
 public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<hash>.css
@@ -98,7 +98,7 @@ public/  (35 个文件：index.html + assets/{app,base,core,engine}.js + style.<
 | 路径 | 内容 |
 |---|---|
 | `index.html`、`assets/`、`config.js`、`sw.js`、`manifest.webmanifest`、`icons/`、`fonts/`、`sfx/` | **根目录发布产物**（GitHub Pages 发布目录，由 `build` + `promote` 生成，勿手改） |
-| `src/scripts/` | **121 个 JS 源文件**（真源） |
+| `src/scripts/` | **140 个 JS 源文件**（真源） |
 | `src/template/` | **29 个模板 / 样式片段**（真源，按 `_order.json` 拼接） |
 | `src/template.html` | 片段拼出的模板产物（勿手改） |
 | `src/manifest.json` | 9 个脚本槽声明（加载顺序唯一真源） |

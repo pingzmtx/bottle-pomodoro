@@ -244,7 +244,7 @@ function habitCatColor(cat) {
 }
 /* 「今天不用做」区的展开状态：只存内存、不落盘 ——
    它回答的是「这次想不想看」，下次打开回到收起；落盘就又变成"一屏全是今天不做的东西"。 */
-var _habitOffOpen = false;
+var _habitOffOpen = false; window.__habitUiReset = function () { _habitOffOpen = false; if (typeof renderHabits === 'function') renderHabits(); };
 function toggleHabitOffSection() {
   _habitOffOpen = !_habitOffOpen;
   renderHabits();
@@ -888,7 +888,7 @@ function openHabitDetail(id) {
        「编辑」会被顶到弹窗外面（实测 right 406 > 390）。 */
     + `<div class="setting-row habit-rep-stack">`
     + `<div class="habit-rep-head"><div class="setting-label" style="flex:0 0 auto">节奏</div>`
-    + `<button class="btn-small" onclick="closeModal('habitDetailModal');openHabitEditModal(${idArg(h.id)})">编辑</button></div>`
+    + `<button class="btn-small" data-act="closeModal" data-act-args='["habitDetailModal"]' data-after="openHabitEditModal" data-after-args='[${escapeHtml(JSON.stringify(h.id))}]'>编辑</button></div>`
     /* 七格周芯片 —— 一眼看出「一三五」还是「每天」，不用把「每周 3 次」在脑子里换算。
        芯片只读（没有 onclick），改节奏的唯一入口是第一行那个「编辑」，
        那里就是计划页同一套勾选（可多选周几 / 每月几号 / 每隔 N 天）。 */
@@ -906,7 +906,7 @@ function openHabitDetail(id) {
     + `<div class="setting-row setting-row--goal"><div class="setting-label">用于目标</div><div class="tf-chips" id="habitDetailGoals">${habitGoalChipsHtml(h)}</div></div>`
     /* 备注只读展示：详情页不再是第二个编辑界面（那两套表单会各自改一半字段） */
     + (h.note ? `<div class="habit-detail-note">${escapeHtml(h.note)}</div>` : '')
-    + `<div class="modal-buttons" style="margin-top:var(--sp-10)"><button class="modal-btn secondary" onclick="toggleHabitArchive(${idArg(id)})">${h.archived ? '♻️ 恢复习惯' : '📦 归档习惯'}</button><button class="modal-btn danger" onclick="deleteHabit(${idArg(id)})">删除习惯</button></div><div class="settings-group"><h3>补打卡</h3><div style="display:flex;gap:var(--sp-8);align-items:center;margin-bottom:var(--sp-10);"><input type="date" id="habitBackfillDate" value="${getTodayStr()}" max="${getTodayStr()}" style="flex:1;padding:var(--sp-8);border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-size:var(--fs-title);"><button class="modal-btn green" style="flex:0 0 auto" onclick="backfillHabit(${idArg(id)})">补打卡</button></div><div style="font-size:var(--fs-title);color:var(--text-light);margin-bottom:var(--sp-8);">选择日期后点击补打卡，可补打历史日期；不能打卡未来日期</div><h3 style="margin-top:var(--sp-12);">历史打卡（${logs.length}天，点击可取消）</h3>${logs.length ? logs.map(d => `<div class="harvest-item" style="cursor:pointer;" onclick="toggleHabit(${idArg(id)},'${d}');openHabitDetail(${idArg(id)})">${d} ✓</div>`).join('') : '<div style="text-align:center;color:var(--text-light);padding:var(--sp-16);">暂无记录</div>'}</div>`;
+    + `<div class="modal-buttons" style="margin-top:var(--sp-10)"><button class="modal-btn secondary" onclick="toggleHabitArchive(${idArg(id)})">${h.archived ? '♻️ 恢复习惯' : '📦 归档习惯'}</button><button class="modal-btn danger" onclick="deleteHabit(${idArg(id)})">删除习惯</button></div><div class="settings-group"><h3>补打卡</h3><div style="display:flex;gap:var(--sp-8);align-items:center;margin-bottom:var(--sp-10);"><input type="date" id="habitBackfillDate" value="${getTodayStr()}" max="${getTodayStr()}" style="flex:1;padding:var(--sp-8);border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-size:var(--fs-title);"><button class="modal-btn green" style="flex:0 0 auto" onclick="backfillHabit(${idArg(id)})">补打卡</button></div><div style="font-size:var(--fs-title);color:var(--text-light);margin-bottom:var(--sp-8);">选择日期后点击补打卡，可补打历史日期；不能打卡未来日期</div><h3 style="margin-top:var(--sp-12);">历史打卡（${logs.length}天，点击可取消）</h3>${logs.length ? logs.map(d => `<div class="harvest-item" style="cursor:pointer;" data-act="toggleHabit" data-act-args='[${escapeHtml(JSON.stringify(id))},"${d}"]' data-after="openHabitDetail" data-after-args='[${escapeHtml(JSON.stringify(id))}]'>${d} ✓</div>`).join('') : '<div style="text-align:center;color:var(--text-light);padding:var(--sp-16);">暂无记录</div>'}</div>`;
   showModal('habitDetailModal');
 }
 /* ---------- 习惯 ↔ 目标（2026-10-30 修）----------
@@ -1374,9 +1374,9 @@ function renderHabitDayPlanBox() {
         '<input class="tf-input tf-input--time" type="time" id="habit_dp_end" value="' + defE + '" title="这天到几点结束">' +
       '</div>' +
       '<div class="tf-dp-line">' +
-        '<button class="btn-small" style="padding:var(--sp-6) var(--sp-14)" onclick="event.stopPropagation();habitDayPlanApply(' + idArg(h.id) + ')" ' +
+        '<button class="btn-small" style="padding:var(--sp-6) var(--sp-14)" data-act="habitDayPlanApply" data-act-args=\'[' + escapeHtml(JSON.stringify(h.id)) + ']\' data-stop="1" ' +
           'title="把这段时间排到这一天：这天的时段整组换成这个，规则时段和别的日子都不动。">排到这天</button>' +
-        '<button class="btn-small" style="padding:var(--sp-6) var(--sp-12);margin-left:var(--sp-6)" onclick="event.stopPropagation();habitDayPlanArm(' + idArg(h.id) + ')" ' +
+        '<button class="btn-small" style="padding:var(--sp-6) var(--sp-12);margin-left:var(--sp-6)" data-act="habitDayPlanArm" data-act-args=\'[' + escapeHtml(JSON.stringify(h.id)) + ']\' data-stop="1" ' +
           'title="不用手输：去日程表点两格，选中的那一天就按你点的那段排">在日程表选</button>' +
       '</div>' +
     '</div>' +
@@ -1402,7 +1402,7 @@ function habitBlocksRowHtml(h) {
      ★ 不在详情里再放一套可编辑的时间框：两处能改同一件事，必然出现"改了这边没生效"。 */
   return '<div class="tf-chips habit-block-row">' + (chips || '<span class="tf-chip tf-chip--muted">还没定几点</span>') +
     dpChips +
-    '<span class="tf-chip tf-chip--action" onclick="closeModal(\'habitDetailModal\');openHabitEditModal(' + idArg(h.id) + ')">' +
+    '<span class="tf-chip tf-chip--action" data-act="closeModal" data-act-args=\'["habitDetailModal"]\' data-after="openHabitEditModal" data-after-args=\'[' + escapeHtml(JSON.stringify(h.id)) + ']\'>' +
     (bs.length ? '改时段' : '＋ 排时段') + '</span></div>';
 }
 function habitSubDetailHtml(h, today) {
@@ -1470,7 +1470,7 @@ function _hsubFormHtml(h) {
   return '<div class="tf-sub-add">' +
     '<input class="tf-input hsub-form-text" type="text" maxlength="' + HABIT_SUB_TEXT_MAX + '"' +
     ' placeholder="添加子计划…" value="' + escapeHtml(d.text || '') + '"' +
-    ' oninput="hsubFormDraftSet(\'text\',this.value)" onkeydown="if(event.key===\'Enter\')confirmHabitSubForm(' + idArg(h.id) + ')">' +
+    ' data-input="hsubFormDraftSet" data-input-args=\'["text","@value"]\' data-keydown="confirmHabitSubForm" data-keydown-args=\'[' + escapeHtml(JSON.stringify(h.id)) + ']\' data-keys="Enter">' +
     '<button class="btn-small" onclick="confirmHabitSubForm(' + idArg(h.id) + ')">＋ 添加</button>' +
     '</div>' +
     '<div class="tf-hint">点名字可改哪天做</div>';

@@ -1307,7 +1307,7 @@
   window.tbOpenDatePicker = tbOpenDatePicker;
   window.tbGoToday = tbGoToday;
   window.tbFocusPlan = tbFocusPlan;
-  window.tbColorKeyOf = tbColorKeyOf;
+  window.tbColorKeyOf = tbColorKeyOf; window.tbAssignColorsFor = tbAssignColorsFor;
   window.tbPalette = tbPalette;
   /* 块内竖排字幕的两个纯工具：实测字步进 / 按段分配字数。
      给用例量「跨行的块到底剩几个字」用，也让字号档改动后有可回归的口径。 */

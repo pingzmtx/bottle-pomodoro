@@ -156,7 +156,10 @@
       _mode0 !== 'weekdays' ? true : _after0 === gp821, _after0 + ' vs ' + gp821);
     ok('D13 改规则不动历史打卡', JSON.stringify(appData.habitLogs[9801]) === logs821);
     ok('D14 updatedAt 刷新了', h821.updatedAt > updBefore, h821.updatedAt + ' vs ' + updBefore);
-    ok('D15 改成工作日后：周六不算该做、工作日算', habitDueOn(h821, '2026-10-17') === false && habitDueOn(h821, '2026-10-16') === true);
+    var _sat = today, _fri = today;
+    for (var _di = 0; _di < 7; _di++) { var _dd = addDaysStr(today, -_di); if (isoWeekday(_dd) === 6) { _sat = _dd; _fri = addDaysStr(_dd, -1); break; } }
+    ok('D15 改成工作日后：周六不算该做、工作日算', habitDueOn(h821, _sat) === false && habitDueOn(h821, _fri) === true,
+      _sat + '/' + _fri);
 
     /* 详情弹窗：节奏行在，不再同时摆「目标频次」（两套口径不许同时看起来生效） */
     openHabitDetail(9801);

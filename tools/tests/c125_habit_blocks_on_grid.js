@@ -174,7 +174,7 @@
       det ? det.textContent.replace(/\s+/g, ' ').slice(0, 60) : '');
     ok('5b 详情里的入口是「改时段」→ 编辑弹窗',
       !!det && /改时段|排时段/.test(det.textContent) &&
-      det.querySelectorAll('[onclick*="openHabitEditModal"]').length >= 1,
+      det.querySelectorAll('[data-after="openHabitEditModal"], [data-act="openHabitEditModal"]').length >= 1,
       det ? det.textContent.replace(/\s+/g, ' ').slice(-40) : '');
     closeModal('habitDetailModal');
 

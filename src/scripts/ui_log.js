@@ -1289,8 +1289,8 @@ const upcomingAll = all
         /* 未到期也能点开过一遍：只看不改 —— openReviewDay 只切到日详情视图，不碰排期。
            以前这里是一行纯文本，想提前复习只能干等。 */
         return (
-          '<div class="review-up-row" role="button" tabindex="0" onclick="openReviewDay(\'' + d + '\')"' +
-          ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openReviewDay(\'' + d + '\');}"' +
+          '<div class="review-up-row" role="button" tabindex="0" data-act="openReviewDay" data-act-args=\'["' + d + '"]\'' +
+          ' data-keydown="openReviewDay" data-keydown-args=\'["' + d + '"]\' data-keys="Enter Space"' +
           ' title="点开提前过一遍（不会改动排期）"><span class="review-up-date">' + escapeHtml(fmtDayLabel(d)) + '</span>' +
           '<span class="review-up-stage">' + escapeHtml(ebStageName(st.level)) + '</span>' +
           '<span class="review-up-next">' + escapeHtml(st.next.slice(5)) + ' 再见</span></div>'

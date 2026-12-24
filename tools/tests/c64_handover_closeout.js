@@ -34,9 +34,17 @@
     appData.reviewStages[d2] = { level: 7, last: '2026-02-01', next: null }; /* 老数据：没有 reason */
     renderReviewSettingsModal();
     var setBox = document.getElementById('reviewSettingsBody');
-    ok('★ A1 合并成一组（不再有独立的「已掌握」「已斩掉」两组）',
-      !!setBox && setBox.innerHTML.indexOf('已到顶 / 已斩掉') >= 0 && setBox.innerHTML.indexOf('已掌握') < 0);
-    ok('★ A2 斩掉与练到顶同组，计数 2 天', !!setBox && setBox.innerHTML.indexOf('2 天') >= 0);
+    ok('★ A1 毕业名单按同一套两类切换（我斩掉的 / 练到顶的），不再有独立的「已掌握」组',
+      !!setBox && setBox.innerHTML.indexOf('我斩掉的') >= 0 && setBox.innerHTML.indexOf('练到顶的') >= 0 &&
+      setBox.innerHTML.indexOf('已掌握') < 0);
+    ok('★ A2 斩掉 1 天 + 练到顶 1 天（老数据无 reason 归练到顶，不误报成斩掉）',
+      !!setBox && (setBox.innerHTML.match(/<b>1<\/b>/g) || []).length === 2);
+    /* 两类各自点开：我斩掉的 → 只列 d1；练到顶的 → 只列 d2（老数据无 reason） */
+    switchGradCat('auto');
+    ok('★ A2b 切到「练到顶的」只列老数据 d2（不出现 d1）',
+      setBox.innerHTML.indexOf('title="2026-01-02"') >= 0 && setBox.innerHTML.indexOf('title="2026-01-01"') < 0,
+      setBox.innerHTML.slice(0, 80));
+    switchGradCat('mastered');
     ok('A3 分组辅助函数已删除', typeof graduatedReviewGroups === 'undefined');
 
     /* 自评「记牢」到顶也要落 solid-top；直接自评「斩掉」落 mastered（reason 仍写入，供未来复用） */
@@ -62,7 +70,9 @@
     appData.reviewStages[past] = { level: 1, last: past, next: '2099-01-01' };
     renderReviewModal();
     var rBox = document.getElementById('reviewModalBody');
-    ok('B1 已排期行可点（绑了 openReviewDay）', !!rBox && rBox.innerHTML.indexOf("openReviewDay('" + past + "')") >= 0);
+    ok('B1 已排期行可点（data-act / data-keydown 都绑了 openReviewDay）',
+      !!rBox && rBox.innerHTML.indexOf('data-act="openReviewDay"') >= 0 &&
+      rBox.innerHTML.indexOf('data-keydown="openReviewDay"') >= 0 && rBox.innerHTML.indexOf(past) >= 0);
     ok('B2 行上写明不会改动排期', !!rBox && rBox.innerHTML.indexOf('不会改动排期') >= 0);
     ok('B3 行可键盘操作（role/tabindex）', !!rBox && rBox.innerHTML.indexOf('tabindex="0"') >= 0);
     var _stBefore = JSON.stringify(appData.reviewStages);

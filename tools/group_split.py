@@ -42,7 +42,9 @@ TPL = os.path.join(SRC, "template.html")
 GROUPS = [
     ("core", ["pure_core"]),
     ("base", ["delegate", "ui_facade"]),
-    ("engine", ["engine_prelude", "storage", "engine_data", "achievements", "engine_timer",
+    ("engine", ["engine_prelude", "storage", "engine_data",
+                "engine_data_storage", "engine_data_save", "engine_data_backup", "achievements",
+                "engine_timer", "engine_timer_lifecycle", "engine_timer_flow", "engine_timer_break", "engine_timer_api",
                 "engine_features", "engine_record_link", "engine_plan_analysis",
                 "engine_tree_rank", "engine_rank_schedule", "engine_day_rollover",
                 "engine_task_exchange", "engine_rank_bot", "engine_tree_shop",

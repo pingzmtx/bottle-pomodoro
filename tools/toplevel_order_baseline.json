@@ -1,6 +1,6 @@
 {
  "_note": "顶层加载期引用边（不含行号）。新增边必须显式 --update，diff 可见。",
- "count": 11,
+ "count": 17,
  "edges": [
   [
    "archive_proto_boot",
@@ -48,6 +48,11 @@
    "POMO_DEFAULT_MINUTES"
   ],
   [
+   "engine_data_backup",
+   "engine_data",
+   "STORAGE_KEY"
+  ],
+  [
    "engine_init",
    "pure_core",
    "getTodayStr"
@@ -56,6 +61,31 @@
    "engine_init",
    "ui_fx",
    "ensureSfxResumed"
+  ],
+  [
+   "ui_todo_actions",
+   "ui_todo",
+   "_readAddTodoDraft"
+  ],
+  [
+   "ui_todo_actions",
+   "ui_todo",
+   "tbAddDraftExtraBlock"
+  ],
+  [
+   "ui_todo_actions",
+   "ui_todo",
+   "tbDraftExtraBlocks"
+  ],
+  [
+   "ui_todo_actions",
+   "ui_todo",
+   "tbOpenAddTodoWithDraft"
+  ],
+  [
+   "ui_todo_actions",
+   "ui_todo",
+   "tbRemoveDraftExtraBlock"
   ]
  ]
 }

@@ -380,7 +380,7 @@
     ok('E24 详情里有「排期」行 + 「改时段」回编辑弹窗',
       !!det && typeof renderHabitBlockBox === 'function' &&
       !!document.querySelector('#habitDetailBody .habit-block-stack .habit-block-row') &&
-      document.querySelectorAll('#habitDetailBody [onclick*="openHabitEditModal"]').length >= 1);
+      document.querySelectorAll('#habitDetailBody [data-after="openHabitEditModal"], #habitDetailBody [data-act="openHabitEditModal"]').length >= 1);
     var rblk = habitAddBlockMinutes(9812, 420, 480);
     ok('E25 加一段时段（7:00-8:00）',
       !!rblk && rblk.ok === true && habitBlocksOf(h2).length === 1,

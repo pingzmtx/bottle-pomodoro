@@ -77,8 +77,8 @@
       mkRec(9003, 'incomplete', 0, 1320, 11)  /* 22 分钟，没折算成番茄，但真的坐了 */
     ];
     var st = logDayStats(appData.records);
-    ok('A1 日志页「专注」= 实际 72 分钟（未完成的 22 分也算，它真的坐了）',
-      parseDur(st.focus.num + st.focus.unit) === 72, st.focus.num + st.focus.unit);
+    ok('A1 日志页「专注」= 完成型 50 分钟（未完成的 22 分不计入专注，只进记录时长）',
+      parseDur(st.focus.num + st.focus.unit) === 50, st.focus.num + st.focus.unit);
     ok('A2 日志页「记录时长」同样 72 分钟（这一组没有「仅记录」）',
       parseDur(st.dur.num + st.dur.unit) === 72, st.dur.num + st.dur.unit);
     /* 「仅记录」是记录，不是专注：它进「记录时长」，不进「专注时长」 */
@@ -95,11 +95,17 @@
     var c = renderToday();
     ok('B1 日记总结能渲染出专注时长卡', !!c);
     var cardMin = c ? parseDur(c.main) : -1;
-    ok('B2 ★ 日记总结主数字 = 72 分钟（与日志页同口径，不再用番茄账折出 50）', cardMin === 72, c && c.main);
+    ok('B2 ★ 日记总结主数字 = 50 分钟（与日志页同口径：只算完成型）', cardMin === 50, c && c.main);
 
     /* ===== C 番茄账降级成补充小字 ===== */
+    /* 造一组「实际时长 ≠ 番茄账」的数据：25 分钟记 1🍅 + 15 分钟自评半个🍅 */
+    appData.records = [
+      mkRec(9001, 'full', 1, 1500, 9),
+      mkRec(9002, 'half', 0.5, 900, 10)
+    ];
+    c = renderToday();
     ok('C1 番茄账与时长不等时出「🍅 折算 …」小字', !!(c && c.note), c && c.all);
-    ok('C2 折算小字 = 50 分钟（2 个整番茄）', !!(c && noteMin(c.all) === 50), c && noteMin(c.all));
+    ok('C2 折算小字 = 38 分钟（1.5 个🍅）', !!(c && noteMin(c.all) === 38), c && noteMin(c.all));
 
     /* ===== D 两个数一致就别多那一行 ===== */
     appData.records = [
@@ -132,8 +138,8 @@
     var pomoSum = 0;
     appData.records.forEach(function (r) { pomoSum += getPomos(r); });
     var focusMin4 = parseDur(st4.focus.num + st4.focus.unit);
-    ok('F1 没有「仅记录」时专注时长 = 记录时长 = 53 分钟',
-      focusMin4 === 53 && parseDur(st4.dur.num + st4.dur.unit) === 53, st4.focus.num + st4.focus.unit);
+    ok('F1 没有「仅记录」时：专注 40 分钟（不含未完成）/ 记录 53 分钟',
+      focusMin4 === 40 && parseDur(st4.dur.num + st4.dur.unit) === 53, st4.focus.num + st4.focus.unit);
     ok('F2 番茄账同一批数据折出 38 分钟（1.5🍅），与 53 分钟不是同一个数',
       Math.round(pomosToMinutes(pomoSum)) === 38, pomosToMinutes(pomoSum));
     var c4 = renderToday();

@@ -4,7 +4,7 @@
 > 本文件是**技术宪法**（代码怎么组织、哪些坑不能踩）。两份一起读。
 >
 > 任何 AI 进入本项目、开始任何改动前，必须先读完本文件并遵守。
-> 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/`（121 个 JS + 29 个模板片段）是唯一真源，
+> 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/`（140 个 JS + 29 个模板片段）是唯一真源，
 > `tools/build.py` 产出 `public/`（35 个文件：ES 模块 `assets/{app,base,core,engine}.js` + 事件委托），
 > `tools/promote.py --apply` 再把 `public/` 同步到仓库根（`index.html` / `assets/` / `sw.js`… = GitHub Pages 发布层）。
 > 单文件 `index.html` 已停用，只剩 `build.py --single` 现场生成的本地预览态。安卓宿主在 `bottle-android/`（当前发布工程，1.x / 64 个 Kotlin 文件）；

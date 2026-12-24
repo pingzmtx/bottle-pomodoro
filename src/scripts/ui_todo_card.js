@@ -42,11 +42,12 @@ function todoCardP4Html(t, p) {
   const tDone = !!t.done;
   const _idArg = idArg(t.id);
   const _sid = escapeHtml(String(t.id == null ? '' : t.id));
-  /* 左侧 4px 色线：优先用分类标签的散列色（与描边签同色，方案 P4 的 --pc）；
-     没标签再退回日程网格里的任务色；都没有用主色。卡面一律纯白（不再铺 10% 整卡底色）。 */
-  const _pc = (t.tag && typeof window.tbTagColorOfText === 'function') ? window.tbTagColorOfText(t.tag) : '';
-  const _tb = (!_pc && t.tbColor && typeof window.tbColorOfId === 'function') ? window.tbColorOfId(t.id) : '';
-  const _style = '--pc:' + (_pc || _tb || 'var(--primary)') + ';';
+  /* 左侧 4px 色线 = 这条计划自己的身份色（16 色板里按任务分配、同屏不重色）。
+     ★ 不能用标签散列色：同一标签（如「学习」）下的每条计划会被染成同一个色，
+       整列卡片看着像同一个模子。标签色只给上面的描边签用（同标签同色是标签的语义）。
+     色源与日程网格同源（tbColorOfId → t.tbColor），列表与网格一个计划一个色。 */
+  const _pc = (typeof window.tbColorOfId === 'function') ? (window.tbColorOfId(t.id) || '') : '';
+  const _style = '--pc:' + (_pc || 'var(--primary)') + ';';
 
   /* —— 第一行：分类签 + 宋体标题（重复只留 🔄 符号，说明在 title/aria 里）+ 右上预计盒 —— */
   const _tag = t.tag
