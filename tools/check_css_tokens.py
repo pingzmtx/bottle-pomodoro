@@ -167,6 +167,28 @@ def parse(src):
     return bad, tokens
 
 
+VAR_DEF = re.compile(r"(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+);")
+
+
+def find_self_ref():
+    """自定义属性自引用检查（2026-12-24 补）。
+
+    为什么：`--wb-bg-0: var(--wb-bg-0);` 这种写法语法合法、也不触发颜色计数，
+    但会让该令牌整条失效、引用处回落初始值——曾把整个烦恼瓶覆盖层的背景
+    变透明、药丸配色全丢（用户实测才发现）。颜色门禁只管"字面量多少"，
+    管不了"令牌能不能用"，所以单列这一段：定义值里直接引用自己即失败。
+    """
+    hits = []
+    for f in all_files():
+        src = strip_noise(open(f, encoding="utf-8").read())
+        for m in VAR_DEF.finditer(src):
+            name, val = m.group(1), m.group(2)
+            if re.search(r"var\(\s*%s\s*[,)]" % re.escape(name), val):
+                line = src[: m.start()].count("\n") + 1
+                hits.append((os.path.basename(f), line, name, re.sub(r"\s+", " ", val).strip()))
+    return hits
+
+
 def scan_file(path):
     src = open(path, encoding="utf-8").read()
     bad, tokens = parse(src)
@@ -323,6 +345,13 @@ def main():
             print("%-26s %4d" % (os.path.basename(f), c))
         print("口径 A（全量裸 hex，含注释/选择器/主题块）= %d" % total)
         return 0
+
+    selfref = find_self_ref()
+    if selfref:
+        print("✗ 自定义属性自引用（会让整条令牌失效）：")
+        for name, line, var, val in selfref:
+            print("   src/template/%s:%d  %s: %s" % (name, line, var, val[:80]))
+        return 1
 
     cur, tokens = measure()
     if "--stats" in argv:

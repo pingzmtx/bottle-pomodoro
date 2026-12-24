@@ -1,15 +1,23 @@
 {
-  "versionCode": 149,
-  "versionName": "2026.12.24.3",
-  "apkUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/download/v2026.12.24.3/bottle-focus-2026.12.24.3.apk",
-  "releaseUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.24.3",
+  "versionCode": 150,
+  "versionName": "2026.12.24.4",
+  "apkUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/download/v2026.12.24.4/bottle-focus-2026.12.24.4.apk",
+  "releaseUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.24.4",
   "publishedAt": "2026-12-24",
   "changelog": [
-    "纯函数核心 pure_core.js（原 3841 行）按职责拆为 8 个同层文件（base / coin / habit / habit_sub / plan / schedule / growth / sync），入口文件只做 Node 聚合装载；全仓最大源文件降为 engine_init.js（2434 行）",
-    "CSS 颜色债务：worry 覆盖层 82 处裸色值全部收进局部色板（--wb-*）并令牌化；可复现裸色值口径 305 → 223，颜色门禁基线下调；并修正门禁对覆盖层局部色板的误判",
-    "门禁与测试同步适配拆分：core 分组、覆盖率聚合、纯函数单测与两个 VM 测试装载、顶层顺序基线、文档数字（148 个源文件 / L0 16）"
+    "修复「烦恼瓶」背景变透明、纸团发灰：上一版整理颜色令牌时 23 个局部色板变量（背景 / 纸色 / 纸团 / 面板…）被误写成自引用，整条令牌失效；已恢复原值，覆盖层观感与改前逐条一致",
+    "颜色门禁新增「自定义属性自引用」检查：--x: var(--x) 这类语法合法但会让令牌静默失效的写法，构建校验直接拦下"
   ],
   "announcements": [
+    {
+      "id": "2026-12-24-worry-bg-fix",
+      "title": "烦恼瓶背景修复",
+      "date": "2026-12-24",
+      "content": "修好了一个上一版带出来的问题：\n\n· 烦恼瓶打开后背景变成了透明、能看见底下的页面，纸团也发灰没颜色。原因是整理颜色令牌时把 23 个局部颜色变量误写成了「引用自己」，浏览器判定无效后整条令牌失效。现已全部恢复为原来的色值，效果和之前一致。\n· 颜色门禁补了一条检查：变量定义里引用自己会被构建直接拦下，不再靠眼睛发现。\n· 界面行为没有其他变化。",
+      "link": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.24.4",
+      "linkText": "查看发布页",
+      "active": true
+    },
     {
       "id": "2026-12-24-pure-core-css",
       "title": "纯函数核心拆分与颜色令牌清理",
