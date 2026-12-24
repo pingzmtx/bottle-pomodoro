@@ -1,16 +1,24 @@
 {
-  "versionCode": 148,
-  "versionName": "2026.12.24.2",
-  "apkUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/download/v2026.12.24.2/bottle-focus-2026.12.24.2.apk",
-  "releaseUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.24.2",
+  "versionCode": 149,
+  "versionName": "2026.12.24.3",
+  "apkUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/download/v2026.12.24.3/bottle-focus-2026.12.24.3.apk",
+  "releaseUrl": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.24.3",
   "publishedAt": "2026-12-24",
   "changelog": [
-    "计划卡左侧色条恢复「一条计划一个颜色」：改用任务自己的身份色（16 色板按任务分配、同屏不重色并写回数据），同一标签（如「学习」）下的计划不再整列同色；标签描边签仍保持同标签同色",
-    "代码体检（二）：ui_misc / ui_todo / engine_timer / engine_data / engine_immersive 五个超大文件按职责拆分为 19 个更小的子文件（纯移动、不改行为），单文件规模基线同步收紧",
-    "历史 13 条冒烟失败全部清零：过期测试口径对齐现行实现（专注时长不含未完成、回顾毕业两类分组、习惯节奏相对日期），补上习惯折叠复位口，9 处残留内联事件改为 data-* 委托；冒烟已知失败基线归零",
-    "文档数字同步到当前事实（140 个源文件 / 3008 顶层函数 / 构建产物约 7.07 MB）"
+    "纯函数核心 pure_core.js（原 3841 行）按职责拆为 8 个同层文件（base / coin / habit / habit_sub / plan / schedule / growth / sync），入口文件只做 Node 聚合装载；全仓最大源文件降为 engine_init.js（2434 行）",
+    "CSS 颜色债务：worry 覆盖层 82 处裸色值全部收进局部色板（--wb-*）并令牌化；可复现裸色值口径 305 → 223，颜色门禁基线下调；并修正门禁对覆盖层局部色板的误判",
+    "门禁与测试同步适配拆分：core 分组、覆盖率聚合、纯函数单测与两个 VM 测试装载、顶层顺序基线、文档数字（148 个源文件 / L0 16）"
   ],
   "announcements": [
+    {
+      "id": "2026-12-24-pure-core-css",
+      "title": "纯函数核心拆分与颜色令牌清理",
+      "date": "2026-12-24",
+      "content": "这一版没有新功能，继续清理代码债，界面与行为不变：\n\n· 纯函数核心（原 3800 多行）按日期/金币/习惯/计划/排期/同步等职责拆成 8 个文件，入口文件只负责聚合；单文件更好读、更好测，纯函数单测 1106 条全过。\n· 睡前「烦恼瓶」覆盖层的颜色全部换成该模块自己的色板令牌（82 处），并修正颜色门禁把它误判成裸色值的问题；全仓裸色值从 305 处降到 223 处，门禁基线同步下调。\n· 构建、覆盖率、冒烟与文档数字同步更新。",
+      "link": "https://github.com/pingzmtx/bottle-pomodoro/releases/tag/v2026.12.24.3",
+      "linkText": "查看发布页",
+      "active": true
+    },
     {
       "id": "2026-12-24-plan-color-debt",
       "title": "计划卡颜色修复与工程债清理",

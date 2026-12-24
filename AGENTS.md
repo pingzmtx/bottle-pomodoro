@@ -4,7 +4,7 @@
 > 本文件是**技术宪法**（代码怎么组织、哪些坑不能踩）。两份一起读。
 >
 > 任何 AI 进入本项目、开始任何改动前，必须先读完本文件并遵守。
-> 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/`（140 个 JS + 29 个模板片段）是唯一真源，
+> 用户是 B 站 up「瓶子满天星」，产品是**番茄钟 PWA**：`src/`（148 个 JS + 29 个模板片段）是唯一真源，
 > `tools/build.py` 产出 `public/`（35 个文件：ES 模块 `assets/{app,base,core,engine}.js` + 事件委托），
 > `tools/promote.py --apply` 再把 `public/` 同步到仓库根（`index.html` / `assets/` / `sw.js`… = GitHub Pages 发布层）。
 > 单文件 `index.html` 已停用，只剩 `build.py --single` 现场生成的本地预览态。安卓宿主在 `bottle-android/`（当前发布工程，1.x / 64 个 Kotlin 文件）；
@@ -90,7 +90,7 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
    - `--new-only` = 只看「有没有被我改坏」，历史已知失败不啰嗦。
    - **「反向验证」（故意造错看断言报不报）每个修复做一次就够**，别每次改都全套重来。
 2b. **发布/大改前才要求全绿**：`tools/build.py --lint` → `tools/build.py` → `tools/promote.py --apply` → `tools/run_smoke.py`（全绿、0 JS 异常）→ `node tools/tests/unit_pure.js`。一键链 = `tools/verify.py --e2e`（41 段 + `e2e`/`perf`/`viewport` = 44 段，段表以 `gen_verify_chain.py` 生成与运行输出为准）。
-3. **不引入新屎山**：新全局名先 grep；新纯函数进 `pure_core.js`；新 UI 组件走 `registerComponent()`；不带 `try/catch` 吞异常裸奔。
+3. **不引入新屎山**：新全局名先 grep；新纯函数进 `pure_core_*.js` 对应分片（入口 `pure_core.js`）；新 UI 组件走 `registerComponent()`；不带 `try/catch` 吞异常裸奔。
 
 ## 0.5 红线索引（动代码前 1 分钟过一遍；引用不复制，完整规则见 §1/§2 与 `docs/references/ARCHITECTURE.md` §5）
 
@@ -111,7 +111,7 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 
 | 区域 | 文件 | AI 权限 |
 |---|---|---|
-| 纯函数 | `pure_core.js` | **只允许纯函数**（不碰 DOM/appData/存储）；`--lint` 守卫会拦截违规 |
+| 纯函数 | `pure_core*.js` | **只允许纯函数**（不碰 DOM/appData/存储）；`--lint` 守卫会拦截违规 |
 | 核心引擎 | `engine_prelude` … `engine_init` | 能改，但**必须**：先给方案→回归先跑基线→小步改→全绿 |
 | 增强模块 | `02/03/04/05/06/07/08` | 能改；保持"整段可回退"注释 |
 | 结构重灾区 | journey 解锁、统计折叠、年度热力图 | **只允许小步修复 + 当轮回归**；禁止借机重构 |
@@ -128,11 +128,11 @@ python3 tools/run_smoke.py --affected   # ② 浏览器冒烟：只跑「本次�
 |---|---|
 | 修 bug / 小改既有功能的内部逻辑 | 进该功能所属的既有模块文件 |
 | **新玩法 / 新页面块 / 新独立功能** | **默认新建独立文件** `NN_主题.js`，按上方"新增槽规范步骤"登记，禁止塞进引擎段或增强模块里当"加段" |
-| 新纯函数 | 一律进 `pure_core.js`（守卫自动拦） |
+| 新纯函数 | 进 `pure_core_*.js` 对应分片（9 个文件同属 L0，守卫自动拦） |
 | 新 UI 组件 | 走 `registerComponent()`（槽 8），组件自带样式/挂载/联动，不必为此开新文件 |
 | 新数据键/新设置项 | 跟随所属功能模块，别散落 |
 
-容量参考（prettier 后行数）：01e≈4.0k / 01d≈5.8k / 01f≈3.5k——那是拆分前的历史文件，现已按渲染域拆成多个子文件。**全仓最大源文件 3,842 行（`pure_core.js`，以 `docs/FACTS.md` 为准）**。历史大文件只允许小修，禁止再塞新玩法；独立模块文件若接近或超过 3000 行，应拆成"主文件 + 子文件"或按子功能另开文件并登记进同一槽的 files[] 或新槽——拆完必须回归全绿 + `--check` 逐字节一致。
+容量参考（prettier 后行数）：01e≈4.0k / 01d≈5.8k / 01f≈3.5k——那是拆分前的历史文件，现已按渲染域拆成多个子文件。**全仓最大源文件 2,434 行（`engine_init.js`，以 `docs/FACTS.md` 为准）**。历史大文件只允许小修，禁止再塞新玩法；独立模块文件若接近或超过 3000 行，应拆成"主文件 + 子文件"或按子功能另开文件并登记进同一槽的 files[] 或新槽——拆完必须回归全绿 + `--check` 逐字节一致。
 
 > 判断口诀：**这是"改旧"还是"加新"？加新 = 默认新文件。**系统本身不拦你（你拦得住自己才叫制度）。
 

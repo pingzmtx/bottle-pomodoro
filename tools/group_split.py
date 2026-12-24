@@ -40,7 +40,9 @@ TPL = os.path.join(SRC, "template.html")
 # 这样给 ui_tree 改个名字，只需要动 manifest + 移动文件，
 # 这张表不用改。全名的职责只剩 manifest 一处。
 GROUPS = [
-    ("core", ["pure_core"]),
+    ("core", ["pure_core", "pure_core_base", "pure_core_coin", "pure_core_habit",
+              "pure_core_habit_sub", "pure_core_plan", "pure_core_schedule",
+              "pure_core_growth", "pure_core_sync"]),
     ("base", ["delegate", "ui_facade"]),
     ("engine", ["engine_prelude", "storage", "engine_data",
                 "engine_data_storage", "engine_data_save", "engine_data_backup", "achievements",

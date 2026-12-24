@@ -164,6 +164,14 @@ const DEFAULT_FILES = [
   /* pure_core 必须先于 engine_data：后者顶层 `defaultSettings` 直接读
      `POMO_DEFAULT_MINUTES`（浏览器里 pure_core 在更早的 core.js 里已加载）。 */
   'pure_core.js',
+  'pure_core_base.js',
+  'pure_core_coin.js',
+  'pure_core_habit.js',
+  'pure_core_habit_sub.js',
+  'pure_core_plan.js',
+  'pure_core_schedule.js',
+  'pure_core_growth.js',
+  'pure_core_sync.js',
   'engine_data.js',
   'engine_data_storage.js',
   'engine_data_save.js',

@@ -76,6 +76,7 @@ THEME_PART = re.compile(
     r":root"
     r"|(?:html|body)(?:\.dark-mode)?(?:\[(?:data-skin|data-theme)[^\]]*\])*"
     r"|\[(?:data-skin|data-theme)[^\]]*\]"
+    r"|#worryOverlay"   # 2026-12-24：独立覆盖层的局部配色词汇表（--wb-*，见 19_worry.css）
     r")$"
 )
 

@@ -503,9 +503,10 @@ def lint():
         errs.append("合并产物未以 </html> 结尾")
     # 纯函数守卫：pure_core 禁止沾染浏览器/数据依赖（M5 制度）
     import re as _re2
-    pure = open(os.path.join(SCRIPTS, FM.path("pure_core")), encoding="utf-8").read()
-    if _re2.search(r"(document\.|localStorage\.|sessionStorage\.|appData\.)", pure):
-        errs.append(FM.path("pure_core") + " 混入浏览器/数据依赖（须保持纯函数）")
+    for _pf in sorted(f for f in os.listdir(SCRIPTS) if f.startswith("pure_core") and f.endswith(".js")):
+        pure = open(os.path.join(SCRIPTS, _pf), encoding="utf-8").read()
+        if _re2.search(r"(document\.|localStorage\.|sessionStorage\.|appData\.)", pure):
+            errs.append(_pf + " 混入浏览器/数据依赖（须保持纯函数）")
     # ===== W6-补：逐文件 JS 语法检查（门禁补漏）=====
     # 为什么必须有这一段：此前 lint 只查"结构一致性"（文件是否登记、标记是否齐全），
     # **不看语法**。结果是：一次批量注释清理误删了注释块的 */ 结束符，把后续代码整个
@@ -779,9 +780,9 @@ PUB = os.path.join(ROOT, "public")
 
 # 独立模块清单（--split）：源文件 → 模块名。只放**已验证无对外依赖**的叶子层。
 # 第一块是 pure_core（callgraph 实测 out-edges = 0），后续按层往上加。
-SPLIT_MODULES = {
-    "pure_core": "core",   # 语义键（filemap.key）：改名不用动这里
-}
+# 2026-12-24：pure_core 拆成 8 个分片后由 group_split 统一成 core 模块，
+# 这里不再单独出 core.<hash>.js（单文件入口无顶层声明，无法生成导出）。
+SPLIT_MODULES = {}
 
 
 def _node_exports(path):

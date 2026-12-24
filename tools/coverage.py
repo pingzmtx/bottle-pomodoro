@@ -40,6 +40,12 @@ import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGET_REL = 'src/scripts/' + FM.path('pure_core')
+# 2026-12-24 拆分：pure_core.js 变成 Node 聚合装载器（vm 执行同目录 8 个分片），
+# V8 覆盖率把函数挂在 bundle 虚拟脚本上；这里按同一装载顺序拼回源码做行号映射。
+PURE_PARTS = ['src/scripts/pure_core_base.js', 'src/scripts/pure_core_coin.js',
+              'src/scripts/pure_core_habit.js', 'src/scripts/pure_core_habit_sub.js',
+              'src/scripts/pure_core_plan.js', 'src/scripts/pure_core_schedule.js',
+              'src/scripts/pure_core_growth.js', 'src/scripts/pure_core_sync.js']
 BASELINE = os.path.join(ROOT, 'tools', 'coverage_baseline.json')
 UNIT_REL = 'tools/tests/unit_pure.js'
 GOAL_PCT = 90.0          # 企业级目标（显示差距用，不作硬门禁）
@@ -58,25 +64,51 @@ def collect():
 
         # 合并所有 coverage-*.json（Node 可能分片）
         entries, target = [], None
+        bundle_key = TARGET_REL.replace('pure_core.js', 'pure_core.bundle.js')
         for n in sorted(os.listdir(cov_dir)):
             if not n.endswith('.json'):
                 continue
             data = json.load(io.open(os.path.join(cov_dir, n), encoding='utf-8'))
             for e in data.get('result', []):
                 u = urllib.parse.unquote(e.get('url', ''))
-                if u.endswith(TARGET_REL.replace('/', os.sep)) or u.endswith('/' + TARGET_REL):
+                # 优先取 bundle（分片拼接后的真实执行体），旧形态回落到 pure_core.js
+                if u.endswith(bundle_key.replace('/', os.sep)) or u.endswith('/' + bundle_key):
                     target = e
+        if target is None:
+            for n in sorted(os.listdir(cov_dir)):
+                if not n.endswith('.json'):
+                    continue
+                data = json.load(io.open(os.path.join(cov_dir, n), encoding='utf-8'))
+                for e in data.get('result', []):
+                    u = urllib.parse.unquote(e.get('url', ''))
+                    if u.endswith(TARGET_REL.replace('/', os.sep)) or u.endswith('/' + TARGET_REL):
+                        target = e
         if target is None:
             raise SystemExit('覆盖率数据里找不到 %s' % TARGET_REL)
 
-        src = io.open(os.path.join(ROOT, TARGET_REL), encoding='utf-8').read()
+        # 与 pure_core.js 装载器一致：'(function... {\n' + 分片（join '\n;\n'）+ '\n})'
+        src = '\n;\n'.join(io.open(os.path.join(ROOT, part), encoding='utf-8').read()
+                            for part in PURE_PARTS)
         line_starts = [0]
         for i, ch in enumerate(src):
             if ch == '\n':
                 line_starts.append(i + 1)
+        part_at = []   # bundle 行号（从 1 起）→ (分片文件, 分片内行号)
+        ln = 1
+        for part in PURE_PARTS:
+            plines = io.open(os.path.join(ROOT, part), encoding='utf-8').read().count('\n')
+            for i in range(1, plines + 2):
+                part_at.append((os.path.basename(part), i))
+            ln += plines
+        # join 中间多出的 ';' 行：按原文件行号粗略折算，仅用于补测定位提示
 
         def ln_of(off):
-            return bisect.bisect_right(line_starts, off)
+            blob = bisect.bisect_right(line_starts, off)   # 虚拟脚本第几行（1 起）
+            # 虚拟脚本首行是 '(function ... {'，故 blob-1 对应拼接源码的行
+            k = max(0, blob - 2)
+            if k < len(part_at):
+                return part_at[k][1]
+            return blob
 
         covered, uncovered, zero_branches = 0, [], 0
         for f in target.get('functions', []):

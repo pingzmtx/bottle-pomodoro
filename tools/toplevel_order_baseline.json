@@ -44,7 +44,7 @@
   ],
   [
    "engine_data",
-   "pure_core",
+   "pure_core_base",
    "POMO_DEFAULT_MINUTES"
   ],
   [
@@ -54,7 +54,7 @@
   ],
   [
    "engine_init",
-   "pure_core",
+   "pure_core_base",
    "getTodayStr"
   ],
   [

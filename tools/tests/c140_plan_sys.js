@@ -126,8 +126,10 @@ function load(opts) {
   }
 
   vm.createContext(ctx);
-  /* 真身：整份 pure_core.js */
-  vm.runInContext(readScript('pure_core.js'), ctx, { filename: 'pure_core.js' });
+  /* 真身：pure_core.js（入口）+ 8 个同层分片（2026-12-24 拆分，按原文件顺序） */
+  const pureFiles = ['pure_core.js', 'pure_core_base.js', 'pure_core_coin.js', 'pure_core_habit.js',
+    'pure_core_habit_sub.js', 'pure_core_plan.js', 'pure_core_schedule.js', 'pure_core_growth.js', 'pure_core_sync.js'];
+  for (const f of pureFiles) vm.runInContext(readScript(f), ctx, { filename: f });
   /* 被测：整份 plan_sys.js（一个字节都不改） */
   vm.runInContext(readScript('plan_sys.js'), ctx, { filename: 'plan_sys.js' });
   return ctx;

@@ -35,10 +35,10 @@ SRC = ROOT / 'src' / 'scripts'
 
 # (概念, 定义正则, {权威名: 权威所在文件})
 CONCEPTS = [
-    ('补零', r'^[ \t]*function\s+(_p2|_pad|pad2|p2)\s*\(', {'_p2': FM.path('pure_core')}),
+    ('补零', r'^[ \t]*function\s+(_p2|_pad|pad2|p2)\s*\(', {'_p2': FM.path('pure_core_base')}),
     ('取今天(字符串)', r'^[ \t]*function\s+(getTodayStr|_todayStr|todayStr)\s*\(',
-     {'getTodayStr': FM.path('pure_core')}),
-    ('时间戳→日期', r'^[ \t]*function\s+(getDateStr|_dstr)\s*\(', {'getDateStr': FM.path('pure_core')}),
+     {'getTodayStr': FM.path('pure_core_base')}),
+    ('时间戳→日期', r'^[ \t]*function\s+(getDateStr|_dstr)\s*\(', {'getDateStr': FM.path('pure_core_base')}),
     ('HTML 转义', r'^[ \t]*function\s+(escapeHtml|esc)\s*\(',
      {'escapeHtml': FM.path('dom_util')}),   # 2026-11-16：从 01eQ 上移，引擎层直调，不走 UIFX
 ]

@@ -41,6 +41,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src' / 'scripts'
 PURE = SRC / FM.path('pure_core')
+PURE_ALL = sorted(SRC.glob('pure_core*.js'))
 
 # R1：直接写余额（`.coins` 后跟可选 +/- 再跟 =）
 WRITE_RE = re.compile(r'\.coins\s*[-+]?=')
@@ -58,9 +59,9 @@ ENTRIES = ['coinEarn', 'coinSpend', 'coinUndo', 'coinLedgerCheck']
 
 def coin_types():
     """从 pure_core 抓 COIN_TX_TYPES 的键集合"""
-    if not PURE.exists():
+    if not PURE_ALL:
         return set()
-    src = PURE.read_text(encoding='utf-8')
+    src = '\n'.join(p.read_text(encoding='utf-8') for p in PURE_ALL)
     m = re.search(r'const COIN_TX_TYPES\s*=\s*\{(.*?)\n\};', src, re.S)
     if not m:
         return set()

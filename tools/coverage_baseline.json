@@ -1,19 +1,27 @@
 {
-  "covered": 188,
-  "total": 198,
-  "pct": 94.9,
+  "covered": 195,
+  "total": 213,
+  "pct": 91.5,
   "zero_branch_blocks": 119,
   "uncovered": [
+    "todoEyesOff",
     "habitSubsOf",
     "normHabitSubText",
     "normHabitSubDate",
     "normHabitSubTime",
+    "fmtStampHM",
+    "todoSortAnchor",
     "minToHM",
     "normHabitSubs",
     "habitSubsOn",
     "habitSubsSort",
+    "todoHistSchedDate",
     "habitSubsDoneOn",
-    "todoHistSchedDate"
+    "todoRemindSlots",
+    "todoRemindSlotAcked",
+    "fmtPomoGrouped",
+    "fmtMinUnit",
+    "tbMinLabel"
   ],
   "note": "棘轮基线：已覆盖函数数不得低于此值，未进入分支块数不得高于此值。补测后跑 --write 收窄。"
 }
